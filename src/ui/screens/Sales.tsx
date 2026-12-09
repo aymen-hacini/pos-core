@@ -1,0 +1,222 @@
+import { useState } from "react";
+import { useTranslation } from "react-i18next";
+import { getSale, lineNames, listSales, refundSale, voidSale, type PaymentMethod, type SaleDetail } from "../../core/sales";
+import { attempt, Badge, Button, ConfirmReason, cx, Field, fmtDateTime, Input, Modal, Page, Table, today, useLoad, useMoney } from "../components/kit";
+import { printSale } from "../print";
+import { actor, ctx, useCan, usePos } from "../store";
+
+export function Sales() {
+  const { t } = useTranslation();
+  const money = useMoney();
+  const [from, setFrom] = useState(today());
+  const [to, setTo] = useState(today());
+  const [q, setQ] = useState("");
+  const [sales, reload] = useLoad(() => listSales(ctx(), { from, to, search: q }), [from, to, q]);
+  const [open, setOpen] = useState<string | null>(null);
+
+  return (
+    <Page
+      title={t("sales.title")}
+      actions={
+        <>
+          <Input type="date" className="w-40" value={from} onChange={(e) => setFrom(e.target.value)} />
+          <Input type="date" className="w-40" value={to} onChange={(e) => setTo(e.target.value)} />
+          <Input className="w-48" placeholder={t("common.search")} value={q} onChange={(e) => setQ(e.target.value)} />
+        </>
+      }
+    >
+      <Table head={[t("sales.number"), t("common.date"), t("sales.cashier"), t("sales.customer"), t("sales.status"), t("sales.total")]} empty={t("sales.noSales")}>
+        {sales?.map((s) => (
+          <tr key={s.id} className="cursor-pointer hover:bg-slate-50" onClick={() => setOpen(s.id)}>
+            <td className="num px-3 py-2 font-semibold">{s.number}</td>
+            <td className="num px-3 py-2">{fmtDateTime(s.created_at)}</td>
+            <td className="px-3 py-2">{s.cashier_name}</td>
+            <td className="px-3 py-2">{s.customer_name ?? "—"}</td>
+            <td className="px-3 py-2"><StatusBadge kind={s.kind} status={s.status} /></td>
+            <td className={cx("num px-3 py-2 text-end font-bold", s.status === "voided" && "text-slate-400 line-through", s.total < 0 && "text-rose-700")}>{money(s.total)}</td>
+          </tr>
+        ))}
+      </Table>
+      {open && <SaleModal id={open} onClose={() => setOpen(null)} onChanged={reload} onOpen={setOpen} />}
+    </Page>
+  );
+}
+
+function StatusBadge({ kind, status }: { kind: string; status: string }) {
+  const { t } = useTranslation();
+  if (kind === "refund") return <Badge tone="amber">{t("sales.refund")}</Badge>;
+  if (status === "voided") return <Badge tone="red">{t("sales.voided")}</Badge>;
+  if (status === "refunded") return <Badge tone="amber">{t("sales.refunded")}</Badge>;
+  return <Badge tone="green">{t("sales.completed")}</Badge>;
+}
+
+function SaleModal({ id, onClose, onChanged, onOpen }: { id: string; onClose: () => void; onChanged: () => void; onOpen: (id: string) => void }) {
+  const { t, i18n } = useTranslation();
+  const money = useMoney();
+  const shift = usePos((s) => s.shift);
+  const canVoid = useCan("sale.void");
+  const canRefund = useCan("sale.refund");
+  const [sale, reload] = useLoad(() => getSale(ctx(), id), [id]);
+  const [voiding, setVoiding] = useState(false);
+  const [refunding, setRefunding] = useState(false);
+  if (!sale) return null;
+  const isSale = sale.kind === "sale" && sale.status === "completed";
+  const voidable = isSale && canVoid && shift?.id === sale.shift_id && sale.refunds.length === 0;
+
+  return (
+    <Modal
+      wide
+      title={`${t("sales.detail")} · ${sale.number}`}
+      onClose={onClose}
+      footer={
+        <>
+          {sale.refund_of_id && <Button variant="ghost" onClick={() => onOpen(sale.refund_of_id!)}>↩ {sale.refund_of_id && t("sales.detail")}</Button>}
+          <Button onClick={() => printSale(sale.id, { reprint: true })}>🖨 {t("common.reprint")}</Button>
+          {isSale && canRefund && shift && <Button variant="secondary" onClick={() => setRefunding(true)}>↩ {t("sales.refundSale")}</Button>}
+          {voidable && <Button variant="danger" onClick={() => setVoiding(true)}>{t("sales.void")}</Button>}
+        </>
+      }
+    >
+      <div className="mb-3 flex flex-wrap items-center gap-3 text-sm">
+        <StatusBadge kind={sale.kind} status={sale.status} />
+        <span className="num">{fmtDateTime(sale.created_at)}</span>
+        <span>{t("sales.cashier")}: <b>{sale.cashier_name}</b></span>
+        {sale.customer_name && <span>{t("sales.customer")}: <b>{sale.customer_name}</b></span>}
+        {sale.void_reason && <span className="text-rose-700">{t("common.reason")}: {sale.void_reason}</span>}
+        {sale.kind === "refund" && sale.note && <span className="text-amber-700">{t("common.reason")}: {sale.note}</span>}
+      </div>
+      <Table head={[t("sales.lines"), t("common.qty"), t("common.price"), t("checkout.discount"), t("checkout.lineStaff"), t("common.total")]}>
+        {sale.lines.map((l) => {
+          const n = lineNames(l.name_snapshot);
+          return (
+            <tr key={l.id}>
+              <td className="px-3 py-2">{i18n.language === "ar" ? n.ar : n.fr}</td>
+              <td className="num px-3 py-2">{l.qty}</td>
+              <td className="num px-3 py-2">{money(l.unit_price)}</td>
+              <td className="num px-3 py-2">{l.discount ? money(l.discount) : "—"}</td>
+              <td className="px-3 py-2">{l.staff_name ?? "—"}</td>
+              <td className="num px-3 py-2 text-end font-semibold">{money(l.line_total)}</td>
+            </tr>
+          );
+        })}
+      </Table>
+      <div className="mt-4 grid gap-4 md:grid-cols-2">
+        <div className="space-y-1 rounded-xl bg-slate-50 p-3 text-sm">
+          <Row label={t("checkout.subtotal")} value={money(sale.subtotal)} />
+          {sale.discount !== 0 && <Row label={t("checkout.discount")} value={money(-sale.discount)} />}
+          {sale.rounding !== 0 && <Row label={t("checkout.rounding")} value={money(sale.rounding)} />}
+          <Row label={t("common.total")} value={money(sale.total)} bold />
+        </div>
+        <div className="space-y-1 rounded-xl bg-slate-50 p-3 text-sm">
+          <div className="font-semibold">{t("sales.payments")}</div>
+          {sale.payments.map((p) => (
+            <Row key={p.id} label={`${t(`checkout.${p.method}`)}${p.reference ? ` (${p.reference})` : ""}${p.change ? ` · ${t("checkout.change")} ${money(p.change)}` : ""}`} value={money(p.amount)} />
+          ))}
+        </div>
+      </div>
+      {sale.refunds.length > 0 && (
+        <div className="mt-4">
+          <div className="mb-1 font-semibold">{t("sales.refunds")}</div>
+          {sale.refunds.map((r) => (
+            <button key={r.id} onClick={() => onOpen(r.id)} className="flex w-full justify-between rounded-lg px-2 py-1 text-sm hover:bg-slate-50">
+              <span className="num">{r.number} · {fmtDateTime(r.created_at)} · {r.note}</span>
+              <span className="num font-semibold text-rose-700">{money(r.total)}</span>
+            </button>
+          ))}
+        </div>
+      )}
+      {!voidable && isSale && canVoid && <p className="mt-3 text-xs text-slate-500">{t("sales.voidHint")}</p>}
+
+      {voiding && (
+        <ConfirmReason
+          danger
+          title={t("sales.voidReason")}
+          onClose={() => setVoiding(false)}
+          onConfirm={async (reason) => {
+            const ok = await attempt(() => voidSale(ctx(), actor(), sale.id, reason));
+            if (ok) { reload(); onChanged(); }
+            return ok;
+          }}
+        />
+      )}
+      {refunding && <RefundDialog sale={sale} onClose={() => setRefunding(false)} onDone={(newId) => { setRefunding(false); onChanged(); onOpen(newId); }} />}
+    </Modal>
+  );
+}
+
+function Row({ label, value, bold }: { label: string; value: string; bold?: boolean }) {
+  return (
+    <div className={cx("flex justify-between gap-2", bold && "text-base font-bold")}>
+      <span>{label}</span>
+      <span className="num">{value}</span>
+    </div>
+  );
+}
+
+function RefundDialog({ sale, onClose, onDone }: { sale: SaleDetail; onClose: () => void; onDone: (id: string) => void }) {
+  const { t, i18n } = useTranslation();
+  const [qty, setQty] = useState<Record<string, number>>({});
+  // A sale paid on kridi is refunded by lowering the debt, not with cash from the drawer.
+  const [method, setMethod] = useState<PaymentMethod>(sale.payments.some((p) => p.method === "credit") ? "credit" : "cash");
+  const [reason, setReason] = useState("");
+  const [busy, setBusy] = useState(false);
+  const any = Object.values(qty).some((q) => q > 0);
+  return (
+    <Modal
+      title={t("sales.refundTitle")}
+      onClose={onClose}
+      footer={
+        <>
+          <Button onClick={onClose}>{t("common.cancel")}</Button>
+          <Button
+            variant="primary"
+            disabled={!any || !reason.trim() || busy}
+            onClick={async () => {
+              setBusy(true);
+              let res: { id: string } | undefined;
+              const ok = await attempt(async () => {
+                res = await refundSale(ctx(), actor(), {
+                  saleId: sale.id,
+                  lines: Object.entries(qty).filter(([, q]) => q > 0).map(([saleLineId, q]) => ({ saleLineId, qty: q })),
+                  method,
+                  reason,
+                });
+              });
+              setBusy(false);
+              if (ok && res) {
+                void printSale(res.id, { openDrawer: method === "cash" });
+                onDone(res.id);
+              }
+            }}
+          >
+            {t("sales.refundSale")}
+          </Button>
+        </>
+      }
+    >
+      <div className="space-y-3">
+        <div className="flex justify-end">
+          <Button size="sm" onClick={() => setQty(Object.fromEntries(sale.lines.map((l) => [l.id, l.qty - l.refunded_qty])))}>{t("sales.refundAll")}</Button>
+        </div>
+        {sale.lines.filter((l) => l.qty - l.refunded_qty > 0).map((l) => {
+          const n = lineNames(l.name_snapshot);
+          const left = l.qty - l.refunded_qty;
+          return (
+            <div key={l.id} className="flex items-center justify-between gap-3">
+              <span className="flex-1">{i18n.language === "ar" ? n.ar : n.fr} <span className="num text-slate-500">×{left}</span></span>
+              <Input type="number" min={0} max={left} className="num w-24" value={qty[l.id] ?? 0} onChange={(e) => setQty({ ...qty, [l.id]: Math.max(0, Math.min(left, Number(e.target.value) || 0)) })} />
+            </div>
+          );
+        })}
+        <Field label={t("sales.refundMethod")}>
+          <div className="flex gap-2">
+            {(["cash", "transfer", ...(sale.customer_id ? ["credit"] : [])] as PaymentMethod[]).map((m) => (
+              <button key={m} onClick={() => setMethod(m)} className={cx("rounded-lg border-2 px-3 py-2 font-semibold", method === m ? "border-brand-600 bg-brand-50" : "border-slate-200")}>{t(`checkout.${m}`)}</button>
+            ))}
+          </div>
+        </Field>
+        <Field label={t("common.reason")}><Input value={reason} onChange={(e) => setReason(e.target.value)} /></Field>
+      </div>
+    </Modal>
+  );
+}

@@ -1,0 +1,309 @@
+/**
+ * Core schema, version 1. Core tables never change per vertical; modules add
+ * their own tables that point at core rows (see src/modules/<name>/schema.ts).
+ *
+ * Conventions (from the spec):
+ * - text UUID primary keys, so rows made offline on two devices never collide
+ * - created_at / updated_at as ISO-8601 UTC text
+ * - deleted_at only where past sales must keep pointing at the row
+ * - money is an INTEGER number of dinars
+ * - a completed sale is never edited: sale_line and payment are append-only,
+ *   and the only allowed change to a sale is completed -> voided/refunded
+ */
+export const CORE_SCHEMA_V1 = /* sql */ `
+CREATE TABLE shop (
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  address TEXT NOT NULL DEFAULT '',
+  phone TEXT NOT NULL DEFAULT '',
+  nif TEXT NOT NULL DEFAULT '',
+  rc TEXT NOT NULL DEFAULT '',
+  business_type TEXT NOT NULL,
+  language TEXT NOT NULL DEFAULT 'ar' CHECK (language IN ('ar','fr')),
+  numerals TEXT NOT NULL DEFAULT 'latin' CHECK (numerals IN ('latin','arabic')),
+  rounding_step INTEGER NOT NULL DEFAULT 1 CHECK (rounding_step >= 1),
+  receipt_footer TEXT NOT NULL DEFAULT '',
+  receipt_bilingual INTEGER NOT NULL DEFAULT 0 CHECK (receipt_bilingual IN (0,1)),
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+
+CREATE TABLE device (
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  code TEXT NOT NULL UNIQUE CHECK (length(code) BETWEEN 1 AND 3),
+  is_primary INTEGER NOT NULL DEFAULT 0 CHECK (is_primary IN (0,1)),
+  is_local INTEGER NOT NULL DEFAULT 0 CHECK (is_local IN (0,1)),
+  last_seen_at TEXT,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+CREATE UNIQUE INDEX device_one_local ON device(is_local) WHERE is_local = 1;
+
+CREATE TABLE module_setting (
+  module_key TEXT PRIMARY KEY,
+  enabled INTEGER NOT NULL CHECK (enabled IN (0,1)),
+  config_json TEXT NOT NULL DEFAULT '{}',
+  updated_at TEXT NOT NULL
+);
+
+CREATE TABLE app_setting (
+  key TEXT PRIMARY KEY,
+  value_json TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+
+CREATE TABLE staff (
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  role TEXT NOT NULL CHECK (role IN ('owner','manager','cashier','staff')),
+  pin_hash TEXT,
+  color TEXT NOT NULL DEFAULT '#64748b',
+  language TEXT CHECK (language IN ('ar','fr')),
+  active INTEGER NOT NULL DEFAULT 1 CHECK (active IN (0,1)),
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  deleted_at TEXT
+);
+
+CREATE TABLE permission (
+  role TEXT NOT NULL CHECK (role IN ('owner','manager','cashier','staff')),
+  action TEXT NOT NULL,
+  allowed INTEGER NOT NULL CHECK (allowed IN (0,1)),
+  PRIMARY KEY (role, action)
+);
+
+CREATE TABLE category (
+  id TEXT PRIMARY KEY,
+  name_ar TEXT NOT NULL,
+  name_fr TEXT NOT NULL,
+  sort_order INTEGER NOT NULL DEFAULT 0,
+  color TEXT NOT NULL DEFAULT '#64748b',
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  deleted_at TEXT
+);
+
+CREATE TABLE item (
+  id TEXT PRIMARY KEY,
+  category_id TEXT REFERENCES category(id),
+  name_ar TEXT NOT NULL,
+  name_fr TEXT NOT NULL,
+  kind TEXT NOT NULL CHECK (kind IN ('product','service')),
+  price INTEGER NOT NULL CHECK (price >= 0),
+  cost INTEGER CHECK (cost IS NULL OR cost >= 0),
+  barcode TEXT,
+  track_stock INTEGER NOT NULL DEFAULT 0 CHECK (track_stock IN (0,1)),
+  color TEXT NOT NULL DEFAULT '#64748b',
+  icon TEXT NOT NULL DEFAULT '',
+  sort_order INTEGER NOT NULL DEFAULT 0,
+  active INTEGER NOT NULL DEFAULT 1 CHECK (active IN (0,1)),
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  deleted_at TEXT
+);
+CREATE INDEX item_category ON item(category_id);
+CREATE UNIQUE INDEX item_barcode ON item(barcode) WHERE barcode IS NOT NULL AND deleted_at IS NULL;
+
+CREATE TABLE customer (
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  phone TEXT NOT NULL DEFAULT '',
+  credit_limit INTEGER CHECK (credit_limit IS NULL OR credit_limit >= 0),
+  notes TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  deleted_at TEXT
+);
+CREATE INDEX customer_phone ON customer(phone);
+
+CREATE TABLE shift (
+  id TEXT PRIMARY KEY,
+  device_id TEXT NOT NULL REFERENCES device(id),
+  opened_by TEXT NOT NULL REFERENCES staff(id),
+  opened_at TEXT NOT NULL,
+  business_date TEXT NOT NULL,
+  opening_float INTEGER NOT NULL CHECK (opening_float >= 0),
+  closed_by TEXT REFERENCES staff(id),
+  closed_at TEXT,
+  counted_cash INTEGER CHECK (counted_cash IS NULL OR counted_cash >= 0),
+  counted_json TEXT,
+  expected_cash INTEGER,
+  note TEXT NOT NULL DEFAULT '',
+  CHECK ((closed_at IS NULL) = (closed_by IS NULL)),
+  CHECK (closed_at IS NULL OR (counted_cash IS NOT NULL AND expected_cash IS NOT NULL))
+);
+CREATE UNIQUE INDEX shift_one_open_per_device ON shift(device_id) WHERE closed_at IS NULL;
+
+CREATE TRIGGER shift_closed_is_final BEFORE UPDATE ON shift
+WHEN OLD.closed_at IS NOT NULL
+BEGIN SELECT RAISE(ABORT, 'shift is closed'); END;
+
+CREATE TABLE sale (
+  id TEXT PRIMARY KEY,
+  number TEXT NOT NULL UNIQUE,
+  kind TEXT NOT NULL DEFAULT 'sale' CHECK (kind IN ('sale','refund')),
+  refund_of_id TEXT REFERENCES sale(id),
+  device_id TEXT NOT NULL REFERENCES device(id),
+  shift_id TEXT NOT NULL REFERENCES shift(id),
+  cashier_id TEXT NOT NULL REFERENCES staff(id),
+  customer_id TEXT REFERENCES customer(id),
+  status TEXT NOT NULL DEFAULT 'completed' CHECK (status IN ('completed','voided','refunded')),
+  subtotal INTEGER NOT NULL,
+  discount INTEGER NOT NULL DEFAULT 0,
+  rounding INTEGER NOT NULL DEFAULT 0,
+  total INTEGER NOT NULL,
+  business_date TEXT NOT NULL,
+  note TEXT NOT NULL DEFAULT '',
+  void_reason TEXT,
+  voided_by TEXT REFERENCES staff(id),
+  voided_at TEXT,
+  created_at TEXT NOT NULL,
+  CHECK (total = subtotal - discount + rounding),
+  CHECK ((kind = 'sale' AND refund_of_id IS NULL AND total >= 0)
+      OR (kind = 'refund' AND refund_of_id IS NOT NULL AND total <= 0)),
+  CHECK (kind = 'sale' OR status = 'completed'),
+  CHECK ((status = 'voided') = (voided_at IS NOT NULL))
+);
+CREATE INDEX sale_shift ON sale(shift_id);
+CREATE INDEX sale_business_date ON sale(business_date);
+CREATE INDEX sale_customer ON sale(customer_id);
+CREATE INDEX sale_refund_of ON sale(refund_of_id);
+
+-- A completed sale is never edited. The only allowed update is the status
+-- change completed -> voided (with void fields) or completed -> refunded.
+CREATE TRIGGER sale_is_immutable BEFORE UPDATE ON sale
+WHEN NOT (
+  OLD.status = 'completed' AND NEW.status IN ('voided','refunded')
+  AND NEW.id = OLD.id AND NEW.number = OLD.number AND NEW.kind = OLD.kind
+  AND NEW.total = OLD.total AND NEW.subtotal = OLD.subtotal
+  AND NEW.discount = OLD.discount AND NEW.rounding = OLD.rounding
+  AND NEW.shift_id = OLD.shift_id AND NEW.created_at = OLD.created_at
+  AND NEW.cashier_id = OLD.cashier_id AND COALESCE(NEW.customer_id,'') = COALESCE(OLD.customer_id,'')
+)
+BEGIN SELECT RAISE(ABORT, 'a completed sale cannot be edited'); END;
+
+CREATE TRIGGER sale_no_delete BEFORE DELETE ON sale
+BEGIN SELECT RAISE(ABORT, 'sales cannot be deleted'); END;
+
+CREATE TABLE sale_line (
+  id TEXT PRIMARY KEY,
+  sale_id TEXT NOT NULL REFERENCES sale(id),
+  item_id TEXT REFERENCES item(id),
+  refund_of_line_id TEXT REFERENCES sale_line(id),
+  name_snapshot TEXT NOT NULL,
+  kind_snapshot TEXT NOT NULL CHECK (kind_snapshot IN ('product','service')),
+  category_id_snapshot TEXT,
+  qty INTEGER NOT NULL CHECK (qty <> 0),
+  unit_price INTEGER NOT NULL CHECK (unit_price >= 0),
+  list_price INTEGER NOT NULL CHECK (list_price >= 0),
+  discount INTEGER NOT NULL DEFAULT 0,
+  line_total INTEGER NOT NULL,
+  staff_id TEXT REFERENCES staff(id),
+  position INTEGER NOT NULL,
+  CHECK (line_total = qty * unit_price - discount)
+);
+CREATE INDEX sale_line_sale ON sale_line(sale_id);
+CREATE INDEX sale_line_item ON sale_line(item_id);
+CREATE INDEX sale_line_staff ON sale_line(staff_id);
+CREATE INDEX sale_line_refund_of ON sale_line(refund_of_line_id);
+
+CREATE TRIGGER sale_line_append_only_u BEFORE UPDATE ON sale_line
+BEGIN SELECT RAISE(ABORT, 'sale lines are append-only'); END;
+CREATE TRIGGER sale_line_append_only_d BEFORE DELETE ON sale_line
+BEGIN SELECT RAISE(ABORT, 'sale lines are append-only'); END;
+
+CREATE TABLE payment (
+  id TEXT PRIMARY KEY,
+  sale_id TEXT NOT NULL REFERENCES sale(id),
+  method TEXT NOT NULL CHECK (method IN ('cash','transfer','credit')),
+  amount INTEGER NOT NULL,
+  tendered INTEGER,
+  change INTEGER NOT NULL DEFAULT 0 CHECK (change >= 0),
+  reference TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL,
+  CHECK (method = 'cash' OR (tendered IS NULL AND change = 0)),
+  CHECK (tendered IS NULL OR tendered - change = amount)
+);
+CREATE INDEX payment_sale ON payment(sale_id);
+
+CREATE TRIGGER payment_append_only_u BEFORE UPDATE ON payment
+BEGIN SELECT RAISE(ABORT, 'payments are append-only'); END;
+CREATE TRIGGER payment_append_only_d BEFORE DELETE ON payment
+BEGIN SELECT RAISE(ABORT, 'payments are append-only'); END;
+
+-- Kridi. Positive amount = customer owes more. Balance = SUM(amount).
+CREATE TABLE customer_ledger (
+  id TEXT PRIMARY KEY,
+  customer_id TEXT NOT NULL REFERENCES customer(id),
+  sale_id TEXT REFERENCES sale(id),
+  shift_id TEXT REFERENCES shift(id),
+  kind TEXT NOT NULL CHECK (kind IN ('credit_sale','repayment','adjustment')),
+  method TEXT CHECK (method IS NULL OR method IN ('cash','transfer')),
+  amount INTEGER NOT NULL CHECK (amount <> 0),
+  note TEXT NOT NULL DEFAULT '',
+  staff_id TEXT REFERENCES staff(id),
+  created_at TEXT NOT NULL,
+  CHECK (kind <> 'repayment' OR (amount < 0 AND method IS NOT NULL AND shift_id IS NOT NULL))
+);
+CREATE INDEX customer_ledger_customer ON customer_ledger(customer_id);
+CREATE INDEX customer_ledger_shift ON customer_ledger(shift_id);
+
+CREATE TRIGGER customer_ledger_append_only_u BEFORE UPDATE ON customer_ledger
+BEGIN SELECT RAISE(ABORT, 'ledger entries are append-only'); END;
+CREATE TRIGGER customer_ledger_append_only_d BEFORE DELETE ON customer_ledger
+BEGIN SELECT RAISE(ABORT, 'ledger entries are append-only'); END;
+
+CREATE TABLE cash_movement (
+  id TEXT PRIMARY KEY,
+  shift_id TEXT NOT NULL REFERENCES shift(id),
+  kind TEXT NOT NULL CHECK (kind IN ('in','out')),
+  reason TEXT NOT NULL,
+  amount INTEGER NOT NULL CHECK (amount > 0),
+  staff_id TEXT NOT NULL REFERENCES staff(id),
+  created_at TEXT NOT NULL
+);
+CREATE INDEX cash_movement_shift ON cash_movement(shift_id);
+
+CREATE TRIGGER cash_movement_append_only_u BEFORE UPDATE ON cash_movement
+BEGIN SELECT RAISE(ABORT, 'cash movements are append-only'); END;
+CREATE TRIGGER cash_movement_append_only_d BEFORE DELETE ON cash_movement
+BEGIN SELECT RAISE(ABORT, 'cash movements are append-only'); END;
+
+CREATE TABLE audit_log (
+  id TEXT PRIMARY KEY,
+  staff_id TEXT REFERENCES staff(id),
+  action TEXT NOT NULL,
+  entity TEXT NOT NULL,
+  entity_id TEXT,
+  before_json TEXT,
+  after_json TEXT,
+  created_at TEXT NOT NULL
+);
+CREATE INDEX audit_log_created ON audit_log(created_at);
+
+CREATE TRIGGER audit_log_append_only_u BEFORE UPDATE ON audit_log
+BEGIN SELECT RAISE(ABORT, 'audit log is append-only'); END;
+CREATE TRIGGER audit_log_append_only_d BEFORE DELETE ON audit_log
+BEGIN SELECT RAISE(ABORT, 'audit log is append-only'); END;
+
+-- Filled when cloud sync arrives (phase 3); the table exists now so the
+-- schema does not need a breaking change later.
+CREATE TABLE sync_outbox (
+  id TEXT PRIMARY KEY,
+  entity TEXT NOT NULL,
+  entity_id TEXT NOT NULL,
+  op TEXT NOT NULL CHECK (op IN ('insert','update','delete')),
+  payload_json TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  synced_at TEXT
+);
+
+CREATE TABLE held_cart (
+  id TEXT PRIMARY KEY,
+  label TEXT NOT NULL,
+  payload_json TEXT NOT NULL,
+  staff_id TEXT REFERENCES staff(id),
+  created_at TEXT NOT NULL
+);
+`;

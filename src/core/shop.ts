@@ -1,0 +1,145 @@
+import type { PosContext } from "./context";
+import { one } from "./db/types";
+import { setModuleEnabled } from "./modules";
+import { seedPermissions } from "./permissions";
+import { hashPin, isValidPin } from "./pin";
+import { PRESETS, type BusinessType, type Vocabulary } from "./presets";
+import { assert, isoNow, newId } from "./util";
+
+export interface Shop {
+  id: string;
+  name: string;
+  address: string;
+  phone: string;
+  nif: string;
+  rc: string;
+  business_type: BusinessType;
+  language: "ar" | "fr";
+  numerals: "latin" | "arabic";
+  rounding_step: number;
+  receipt_footer: string;
+  receipt_bilingual: number;
+}
+
+export interface Device {
+  id: string;
+  name: string;
+  code: string;
+  is_primary: number;
+}
+
+export async function getShop(ctx: PosContext): Promise<Shop | undefined> {
+  return one<Shop>(ctx.db, "SELECT * FROM shop LIMIT 1");
+}
+
+export async function getLocalDevice(ctx: PosContext): Promise<Device> {
+  const d = await one<Device>(ctx.db, "SELECT * FROM device WHERE is_local = 1");
+  assert(d, "no_local_device", "shop is not set up");
+  return d;
+}
+
+export function vocabularyFor(type: BusinessType): Vocabulary {
+  return PRESETS[type].vocabulary;
+}
+
+export interface SetupInput {
+  shopName: string;
+  businessType: BusinessType;
+  language: "ar" | "fr";
+  ownerName: string;
+  ownerPin: string;
+  deviceName?: string;
+  seedCatalog?: boolean;
+}
+
+/** First-launch setup. Runs once, in one transaction. */
+export async function setupShop(ctx: PosContext, input: SetupInput): Promise<{ ownerId: string }> {
+  assert(input.shopName.trim(), "shop_name_required");
+  assert(input.ownerName.trim(), "owner_name_required");
+  assert(isValidPin(input.ownerPin), "invalid_pin");
+  const preset = PRESETS[input.businessType];
+  assert(preset, "unknown_business_type");
+  const pinHash = await hashPin(input.ownerPin);
+  const now = isoNow(ctx.clock);
+  const ownerId = newId();
+
+  await ctx.db.transaction(async (tx) => {
+    const existing = await one(tx, "SELECT id FROM shop LIMIT 1");
+    assert(!existing, "already_set_up");
+    await tx.execute(
+      `INSERT INTO shop (id, name, business_type, language, rounding_step, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      [newId(), input.shopName.trim(), input.businessType, input.language, preset.roundingStep, now, now],
+    );
+    await tx.execute(
+      `INSERT INTO device (id, name, code, is_primary, is_local, created_at, updated_at)
+       VALUES (?, ?, 'A', 1, 1, ?, ?)`,
+      [newId(), input.deviceName?.trim() || "Caisse 1", now, now],
+    );
+    await tx.execute(
+      `INSERT INTO staff (id, name, role, pin_hash, color, created_at, updated_at)
+       VALUES (?, ?, 'owner', ?, '#0f172a', ?, ?)`,
+      [ownerId, input.ownerName.trim(), pinHash, now, now],
+    );
+    const registered = ctx.registry.all();
+    for (const m of registered) {
+      await setModuleEnabled(tx, m.key, preset.modules.includes(m.key), now);
+    }
+    await seedPermissions(tx, registered);
+
+    if (input.seedCatalog !== false) {
+      let catOrder = 0;
+      for (const c of preset.categories) {
+        const catId = newId();
+        await tx.execute(
+          `INSERT INTO category (id, name_ar, name_fr, sort_order, color, created_at, updated_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?)`,
+          [catId, c.name_ar, c.name_fr, catOrder++, c.color, now, now],
+        );
+        let itemOrder = 0;
+        for (const it of c.items) {
+          await tx.execute(
+            `INSERT INTO item (id, category_id, name_ar, name_fr, kind, price, color, sort_order, created_at, updated_at)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+            [newId(), catId, it.name_ar, it.name_fr, it.kind, it.price, c.color, itemOrder++, now, now],
+          );
+        }
+      }
+    }
+  });
+  return { ownerId };
+}
+
+export type ShopPatch = Partial<
+  Pick<Shop, "name" | "address" | "phone" | "nif" | "rc" | "language" | "numerals" | "rounding_step" | "receipt_footer" | "receipt_bilingual">
+>;
+
+export async function updateShop(ctx: PosContext, patch: ShopPatch): Promise<void> {
+  const allowed = ["name", "address", "phone", "nif", "rc", "language", "numerals", "rounding_step", "receipt_footer", "receipt_bilingual"] as const;
+  const sets: string[] = [];
+  const params: (string | number)[] = [];
+  for (const k of allowed) {
+    const v = patch[k];
+    if (v !== undefined) {
+      sets.push(`${k} = ?`);
+      params.push(v);
+    }
+  }
+  if (!sets.length) return;
+  sets.push("updated_at = ?");
+  params.push(isoNow(ctx.clock));
+  await ctx.db.execute(`UPDATE shop SET ${sets.join(", ")}`, params);
+}
+
+export async function getSetting<T>(ctx: PosContext, key: string, fallback: T): Promise<T> {
+  const row = await one<{ value_json: string }>(ctx.db, "SELECT value_json FROM app_setting WHERE key = ?", [key]);
+  return row ? (JSON.parse(row.value_json) as T) : fallback;
+}
+
+export async function setSetting(ctx: PosContext, key: string, value: unknown): Promise<void> {
+  await ctx.db.execute(
+    `INSERT INTO app_setting (key, value_json, updated_at) VALUES (?, ?, ?)
+     ON CONFLICT(key) DO UPDATE SET value_json = excluded.value_json, updated_at = excluded.updated_at`,
+    [key, JSON.stringify(value), isoNow(ctx.clock)],
+  );
+}
