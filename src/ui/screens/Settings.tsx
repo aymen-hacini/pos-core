@@ -8,6 +8,7 @@ import { isoNow } from "../../core/util";
 import { registry } from "../../modules";
 import { listSystemPrinters, type PrinterConfig, type PrinterTarget } from "../../printing/printer";
 import { attempt, Button, Card, cx, Field, Input, Page, Select, Toggle, useLoad } from "../components/kit";
+import { Icon } from "../components/icons";
 import { printTest } from "../print";
 import { ctx, usePos } from "../store";
 
@@ -31,7 +32,7 @@ function ShopSettings() {
   const [v, setV] = useState<Shop>(shop);
   const set = <K extends keyof Shop>(k: K, val: Shop[K]) => setV({ ...v, [k]: val });
   return (
-    <Card title={t("settings.shop")} actions={<Button variant="primary" size="sm" onClick={async () => {
+    <Card tour="settings-shop" title={t("settings.shop")} actions={<Button variant="primary" size="sm" onClick={async () => {
       const ok = await attempt(() => updateShop(ctx(), {
         name: v.name, address: v.address, phone: v.phone, nif: v.nif, rc: v.rc, language: v.language, numerals: v.numerals,
         rounding_step: v.rounding_step, receipt_footer: v.receipt_footer, receipt_bilingual: v.receipt_bilingual,
@@ -85,10 +86,11 @@ function PrinterSettings() {
   };
   return (
     <Card
+      tour="settings-printer"
       title={t("settings.printer")}
       actions={
         <>
-          <Button size="sm" onClick={async () => { await save(); await printTest(); }}>🖨 {t("settings.testPrint")}</Button>
+          <Button data-tour="test-print" size="sm" onClick={async () => { await save(); await printTest(); }}><Icon name="print" className="size-4" /> {t("settings.testPrint")}</Button>
           <Button variant="primary" size="sm" onClick={save}>{t("common.save")}</Button>
         </>
       }
@@ -128,7 +130,7 @@ function PrinterSettings() {
         <Field label={t("settings.paper")}>
           <div className="flex gap-2">
             {([58, 80] as const).map((p) => (
-              <button key={p} onClick={() => setCfg({ ...cfg, paper: p })} className={cx("rounded-lg border-2 px-4 py-2 font-bold", cfg.paper === p ? "border-brand-600 bg-brand-50" : "border-slate-200")}>{p} mm</button>
+              <button key={p} onClick={() => setCfg({ ...cfg, paper: p })} className={cx("rounded-lg border-2 px-4 py-2 font-bold", cfg.paper === p ? "border-brand-600 bg-brand-50" : "border-line")}>{p} mm</button>
             ))}
           </div>
         </Field>
@@ -155,7 +157,7 @@ function ModuleSettings() {
           }}
         />
       ))}
-      <p className="mt-2 text-sm text-slate-500">{t("settings.unavailableModules")}</p>
+      <p className="mt-2 text-sm text-muted">{t("settings.unavailableModules")}</p>
     </Card>
   );
 }
@@ -166,9 +168,9 @@ function BackupSettings() {
   const current = usePos((s) => s.backupDir);
   const [dir, setDir] = useState(current);
   return (
-    <Card title={t("settings.backup")}>
+    <Card tour="settings-backup" title={t("settings.backup")}>
       <div className="space-y-3">
-        <p className="text-sm text-slate-600">{t("settings.backupHint")}</p>
+        <p className="text-sm text-muted">{t("settings.backupHint")}</p>
         <Field label={t("settings.backupDir")}><Input dir="ltr" placeholder="E:\\POS-backup" value={dir} onChange={(e) => setDir(e.target.value)} /></Field>
         <div className="flex gap-2">
           <Button onClick={async () => { if (await attempt(() => setSetting(ctx(), "backup_dir", dir.trim()), t("common.saved"))) await usePos.getState().refresh(); }}>{t("common.save")}</Button>

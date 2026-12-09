@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { deleteCategory, deleteItem, itemName, listCategories, listItems, saveCategory, saveItem, type Category, type Item } from "../../core/catalog";
 import { getServiceDuration, setServiceDuration, SERVICES_KEY } from "../../modules/services";
 import { attempt, Badge, Button, cx, Field, Input, Modal, MoneyInput, Page, Select, Table, Toggle, useLoad, useMoney } from "../components/kit";
+import { Icon } from "../components/icons";
 import { actor, ctx, usePos } from "../store";
 
 const COLORS = ["#2563eb", "#16a34a", "#9333ea", "#ea580c", "#db2777", "#0891b2", "#ca8a04", "#64748b", "#dc2626", "#0f766e"];
@@ -25,26 +26,26 @@ export function Catalog() {
       actions={
         <>
           <Input className="w-56" placeholder={t("common.search")} value={q} onChange={(e) => setQ(e.target.value)} />
-          <Button onClick={() => setEditCat({})}>+ {t("catalog.newCategory")}</Button>
-          <Button variant="primary" onClick={() => setEditItem({ category_id: cat !== "all" && cat !== "none" ? cat : null, kind: "service", price: 0 })}>+ {t("catalog.newItem")}</Button>
+          <Button onClick={() => setEditCat({})}><Icon name="plus" className="size-4" /> {t("catalog.newCategory")}</Button>
+          <Button data-tour="item-add" variant="primary" onClick={() => setEditItem({ category_id: cat !== "all" && cat !== "none" ? cat : null, kind: "service", price: 0 })}><Icon name="plus" className="size-4" /> {t("catalog.newItem")}</Button>
         </>
       }
     >
       <div className="flex gap-5">
-        <aside className="w-56 shrink-0 space-y-1">
+        <aside data-tour="categories" className="w-56 shrink-0 space-y-1">
           <CatButton active={cat === "all"} onClick={() => setCat("all")} label={t("common.all")} />
           {cats?.map((c) => (
             <div key={c.id} className="group flex items-center gap-1">
               <CatButton active={cat === c.id} onClick={() => setCat(c.id)} label={lang === "ar" ? c.name_ar : c.name_fr} color={c.color} />
-              <button className="invisible rounded px-1 text-slate-500 group-hover:visible" onClick={() => setEditCat(c)}>✎</button>
+              <button className="invisible rounded px-1 text-muted group-hover:visible" onClick={() => setEditCat(c)}><Icon name="edit" className="size-4" /></button>
             </div>
           ))}
           <CatButton active={cat === "none"} onClick={() => setCat("none")} label={t("catalog.noCategory")} />
         </aside>
         <div className="min-w-0 flex-1">
-          <Table head={[t("common.name"), t("catalog.kind"), t("common.category"), t("common.price"), t("common.status")]}>
+          <Table tour="items-table" head={[t("common.name"), t("catalog.kind"), t("common.category"), t("common.price"), t("common.status")]}>
             {shown.map((i) => (
-              <tr key={i.id} className="cursor-pointer hover:bg-slate-50" onClick={() => setEditItem(i)}>
+              <tr key={i.id} className="cursor-pointer hover:bg-surface" onClick={() => setEditItem(i)}>
                 <td className="px-3 py-2 font-semibold"><span className="me-2 inline-block size-3 rounded-full" style={{ background: i.color }} />{itemName(i, lang)}</td>
                 <td className="px-3 py-2">{t(`catalog.${i.kind}`)}</td>
                 <td className="px-3 py-2">{(() => { const c = cats?.find((x) => x.id === i.category_id); return c ? (lang === "ar" ? c.name_ar : c.name_fr) : "—"; })()}</td>
@@ -63,7 +64,7 @@ export function Catalog() {
 
 function CatButton({ active, onClick, label, color }: { active: boolean; onClick: () => void; label: string; color?: string }) {
   return (
-    <button onClick={onClick} className={cx("flex w-full items-center gap-2 rounded-lg px-3 py-2 text-start font-semibold", active ? "bg-slate-800 text-white" : "hover:bg-slate-200")}>
+    <button onClick={onClick} className={cx("flex w-full items-center gap-2 rounded-lg px-3 py-2 text-start font-semibold", active ? "bg-ink text-white" : "hover:bg-white")}>
       {color && <span className="size-3 rounded-full" style={{ background: color }} />}
       {label}
     </button>
@@ -74,7 +75,7 @@ function ColorPicker({ value, onChange }: { value: string; onChange: (c: string)
   return (
     <div className="flex flex-wrap gap-2">
       {COLORS.map((c) => (
-        <button key={c} onClick={() => onChange(c)} className={cx("size-8 rounded-full border-4", value === c ? "border-slate-900" : "border-white")} style={{ background: c }} />
+        <button key={c} onClick={() => onChange(c)} className={cx("size-8 rounded-full border-4", value === c ? "border-ink" : "border-white")} style={{ background: c }} />
       ))}
     </div>
   );

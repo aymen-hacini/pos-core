@@ -6,6 +6,7 @@ import { zReport, type ZReport } from "../../core/reports";
 import { addCashMovement, cashBreakdown, closeShift, listCashMovements, listShifts, openShift } from "../../core/shifts";
 import { kickDrawer } from "../../printing/printer";
 import { attempt, Badge, Button, Card, cx, Field, fmtDateTime, fmtTime, Input, Modal, MoneyInput, Page, Stat, Table, useLoad, useMoney } from "../components/kit";
+import { Icon } from "../components/icons";
 import { printZ } from "../print";
 import { actor, ctx, useCan, usePos } from "../store";
 
@@ -29,7 +30,7 @@ function OpenForm() {
   const canOpen = useCan("shift.open");
   const [float, setFloat] = useState<number | null>(null);
   return (
-    <Card title={t("shift.open")}>
+    <Card tour="open-shift" title={t("shift.open")}>
       <div className="flex max-w-md items-end gap-3">
         <Field label={t("shift.openingFloat")}>
           <MoneyInput autoFocus value={float} onChange={setFloat} className="h-12 text-xl" />
@@ -74,22 +75,23 @@ function OpenShift({ onClosed }: { onClosed: (shiftId: string) => void }) {
         {seeExpected && <Stat label={t("shift.expected")} value={money(cash?.expected ?? 0)} />}
       </div>
       <Card
+        tour="cash-moves"
         title={t("shift.movements")}
         actions={
           <>
-            <Button disabled={!canMove} onClick={() => setMoving("in")}>＋ {t("shift.cashIn")}</Button>
-            <Button disabled={!canMove} onClick={() => setMoving("out")}>－ {t("shift.cashOut")}</Button>
-            <Button variant="danger" disabled={!canClose} onClick={() => setClosing(true)}>{t("shift.close")}</Button>
+            <Button disabled={!canMove} onClick={() => setMoving("in")}><Icon name="plus" className="size-4" /> {t("shift.cashIn")}</Button>
+            <Button disabled={!canMove} onClick={() => setMoving("out")}><Icon name="minus" className="size-4" /> {t("shift.cashOut")}</Button>
+            <Button data-tour="close-shift" variant="danger" disabled={!canClose} onClick={() => setClosing(true)}>{t("shift.close")}</Button>
           </>
         }
       >
         {!moves?.length ? (
-          <p className="text-slate-500">{t("common.none")}</p>
+          <p className="text-muted">{t("common.none")}</p>
         ) : (
-          <ul className="divide-y">
+          <ul className="divide-y divide-line">
             {moves.map((m) => (
               <li key={m.id} className="flex justify-between py-2">
-                <span>{fmtTime(m.created_at)} · {m.reason} · <span className="text-slate-500">{m.staff_name}</span></span>
+                <span>{fmtTime(m.created_at)} · {m.reason} · <span className="text-muted">{m.staff_name}</span></span>
                 <span className={cx("num font-semibold", m.kind === "out" ? "text-rose-700" : "text-emerald-700")}>{m.kind === "out" ? "−" : "+"}{money(m.amount)}</span>
               </li>
             ))}
@@ -160,14 +162,14 @@ function CloseDialog({ expected, onClose, onDone }: { expected: number | null; o
 
   const group = (kind: "note" | "coin") => (
     <div className="space-y-2">
-      <div className="font-semibold text-slate-600">{kind === "note" ? t("shift.notes") : t("shift.coins")}</div>
+      <div className="font-semibold text-muted">{kind === "note" ? t("shift.notes") : t("shift.coins")}</div>
       {counts.map((c, i) => c.kind === kind && (
         <div key={`${c.kind}${c.value}`} className="flex items-center gap-2" dir="ltr">
           <span className="num w-20 font-bold">{c.value}</span>
           <Button size="sm" onClick={() => setCount(i, c.count - 1)}>−</Button>
           <Input inputMode="numeric" className="num w-20 text-center" value={c.count || ""} placeholder="0" onChange={(e) => setCount(i, Number(e.target.value.replace(/\D/g, "")) || 0)} />
           <Button size="sm" onClick={() => setCount(i, c.count + 1)}>+</Button>
-          <span className="num ms-auto text-sm text-slate-500">{money(c.value * c.count)}</span>
+          <span className="num ms-auto text-sm text-muted">{money(c.value * c.count)}</span>
         </div>
       ))}
     </div>
@@ -210,7 +212,7 @@ function History({ onView }: { onView: (id: string) => void }) {
   const shift = usePos((s) => s.shift);
   const [rows] = useLoad(() => listShifts(ctx(), 30), [shift?.id]);
   return (
-    <Card title={t("shift.history")}>
+    <Card tour="shift-history" title={t("shift.history")}>
       <Table head={[t("common.date"), t("shift.openedBy"), t("shift.counted"), t("shift.expected"), t("shift.difference"), ""]}>
         {rows?.filter((r) => r.closed_at).map((r) => {
           const diff = (r.counted_cash ?? 0) - (r.expected_cash ?? 0);
@@ -237,7 +239,7 @@ export function ZModal({ shiftId, onClose }: { shiftId: string; onClose: () => v
   if (!z) return null;
   const diff = z.cash.difference;
   return (
-    <Modal wide title={`${t("shift.zReport")} · ${z.shift.business_date}`} onClose={onClose} footer={<Button variant="primary" onClick={() => printZ(shiftId)}>🖨 {t("shift.printZ")}</Button>}>
+    <Modal wide title={`${t("shift.zReport")} · ${z.shift.business_date}`} onClose={onClose} footer={<Button variant="primary" onClick={() => printZ(shiftId)}><Icon name="print" className="size-4" /> {t("shift.printZ")}</Button>}>
       <div className="grid gap-3 md:grid-cols-4">
         <Stat label={`${t("reports.sales")} (${z.summary.saleCount})`} value={money(z.summary.netSales)} />
         <Stat label={`${t("reports.refunds")} (${z.summary.refundCount})`} value={money(z.summary.refundTotal)} />
@@ -248,7 +250,7 @@ export function ZModal({ shiftId, onClose }: { shiftId: string; onClose: () => v
         <Card title={t("reports.byPayment")}>
           {z.payments.map((p) => <div key={p.method} className="flex justify-between"><span>{t(`checkout.${p.method}`)}</span><span className="num">{money(p.amount)}</span></div>)}
           {z.credit.repaymentsCash + z.credit.repaymentsTransfer > 0 && (
-            <div className="flex justify-between text-sm text-slate-600"><span>{t("receipt.repayments")}</span><span className="num">{money(z.credit.repaymentsCash + z.credit.repaymentsTransfer)}</span></div>
+            <div className="flex justify-between text-sm text-muted"><span>{t("receipt.repayments")}</span><span className="num">{money(z.credit.repaymentsCash + z.credit.repaymentsTransfer)}</span></div>
           )}
         </Card>
         <Card title={t("shift.expected")}>

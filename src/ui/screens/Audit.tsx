@@ -25,7 +25,7 @@ export function Audit() {
             <td className="px-3 py-2">{r.staff_name ?? "—"}</td>
             <td className="num px-3 py-2 font-semibold">{r.action}</td>
             <td className="px-3 py-2">{r.entity}</td>
-            <td className="px-3 py-2 text-xs text-slate-500">{brief(r.before_json)}{r.before_json && r.after_json ? " → " : ""}{brief(r.after_json)}</td>
+            <td className="px-3 py-2 text-xs text-muted">{brief(r.before_json)}{r.before_json && r.after_json ? " → " : ""}{brief(r.after_json)}</td>
           </tr>
         ))}
       </Table>

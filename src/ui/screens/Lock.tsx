@@ -36,7 +36,9 @@ export function Lock() {
 
   useEffect(() => {
     const h = (e: KeyboardEvent) => {
-      if (/^\d$/.test(e.key)) void press(e.key);
+      // AZERTY keyboards send "&é\"'(" on the top row without Shift; read the physical key instead.
+      const digit = /^(Digit|Numpad)(\d)$/.exec(e.code)?.[2] ?? (/^\d$/.test(e.key) ? e.key : null);
+      if (digit) void press(digit);
       else if (e.key === "Backspace") void press("⌫");
       else if (e.key === "Escape") void press("C");
       else if (e.key === "Enter" && pin.length >= 4) { setWrong(true); setPin(""); }
@@ -53,17 +55,17 @@ export function Lock() {
         <div className="grid gap-6 rounded-2xl bg-white/95 p-6 shadow-2xl md:grid-cols-2">
           <div className="grid max-h-96 auto-rows-min grid-cols-2 gap-2 overflow-y-auto">
             {staff?.map((s) => (
-              <button key={s.id} onClick={() => { setPicked(s); setPin(""); setWrong(false); }} className={cx("rounded-xl border-2 p-4 text-start", picked?.id === s.id ? "border-brand-600 bg-brand-50" : "border-slate-200 hover:bg-slate-50")}>
+              <button key={s.id} onClick={() => { setPicked(s); setPin(""); setWrong(false); }} className={cx("rounded-xl p-4 text-start transition-all", picked?.id === s.id ? "bg-brand-50 ring-2 ring-brand-600" : "ring-1 ring-line hover:bg-surface")}>
                 <div className="mb-2 size-8 rounded-full" style={{ background: s.color }} />
                 <div className="font-bold">{s.name}</div>
-                <div className="text-xs text-slate-500">{t(`staff.roles.${s.role}`)}</div>
+                <div className="text-xs text-muted">{t(`staff.roles.${s.role}`)}</div>
               </button>
             ))}
           </div>
           <div className={cx(!picked && "pointer-events-none opacity-40")}>
             <div className="mb-3 flex h-14 items-center justify-center gap-3" dir="ltr">
               {Array.from({ length: Math.max(4, pin.length) }).map((_, i) => (
-                <span key={i} className={cx("size-4 rounded-full", i < pin.length ? "bg-brand-600" : "bg-slate-200")} />
+                <span key={i} className={cx("size-4 rounded-full", i < pin.length ? "bg-brand-600" : "bg-line")} />
               ))}
             </div>
             {wrong && <p className="mb-2 text-center font-semibold text-rose-600">{t("lock.wrong")}</p>}

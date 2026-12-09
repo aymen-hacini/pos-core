@@ -7,7 +7,12 @@ import { migrate } from "../core/db/migrate";
 import { systemClock } from "../core/util";
 import { registry } from "../modules";
 import { setPreviewHandler } from "../printing/printer";
-import { Button, cx, Modal, Toasts } from "./components/kit";
+import { cx, Modal, Toasts } from "./components/kit";
+import { Icon } from "./components/icons";
+import { Guide, ShortcutSheet } from "./screens/Guide";
+import { useHotkeys } from "./shortcuts";
+import { onSoundChange, play, setSoundEnabled, soundEnabled } from "./sound";
+import { TourOverlay } from "./tour/Tour";
 import { Audit } from "./screens/Audit";
 import { Catalog } from "./screens/Catalog";
 import { Checkout } from "./screens/Checkout";
@@ -62,42 +67,51 @@ export function App() {
       {!shop ? <Setup /> : !user ? <Lock /> : <Shell />}
       {preview && (
         <Modal title={t("common.print")} onClose={() => setPreview(null)}>
-          <div className="flex justify-center bg-slate-100 p-3">
-            <img src={preview} alt="receipt preview" className="w-[300px] bg-white shadow" />
+          <div className="flex justify-center rounded-xl bg-surface p-4">
+            <img src={preview} alt="receipt preview" className="w-[300px] animate-rise bg-white shadow-lg" />
           </div>
         </Modal>
       )}
       <Toasts />
+      <TourOverlay />
     </>
   );
 }
 
-const NAV: { screen: Screen; icon: string; action?: Parameters<typeof useCan>[0] }[] = [
-  { screen: "checkout", icon: "🛒" },
-  { screen: "sales", icon: "🧾" },
-  { screen: "shift", icon: "💵" },
-  { screen: "customers", icon: "👥" },
-  { screen: "catalog", icon: "✂️", action: "catalog.manage" },
-  { screen: "staff", icon: "🧑‍🔧", action: "staff.manage" },
-  { screen: "reports", icon: "📊", action: "reports.view" },
-  { screen: "settings", icon: "⚙️", action: "settings.manage" },
-  { screen: "audit", icon: "🛡️", action: "audit.view" },
+const NAV: { screen: Screen; action?: Parameters<typeof useCan>[0] }[] = [
+  { screen: "checkout" },
+  { screen: "sales" },
+  { screen: "shift" },
+  { screen: "customers" },
+  { screen: "catalog", action: "catalog.manage" },
+  { screen: "staff", action: "staff.manage" },
+  { screen: "reports", action: "reports.view" },
+  { screen: "settings", action: "settings.manage" },
+  { screen: "audit", action: "audit.view" },
 ];
 
-function NavButton({ screen, icon, action }: (typeof NAV)[number]) {
+function useAllowedScreens(): Screen[] {
+  const perms = usePos((s) => s.permissions);
+  const owner = usePos((s) => s.user?.role === "owner");
+  return NAV.filter((n) => !n.action || owner || perms[n.action]).map((n) => n.screen);
+}
+
+function NavButton({ screen, index }: { screen: Screen; index?: number }) {
   const { t } = useTranslation();
   const current = usePos((s) => s.screen);
-  const allowed = useCan(action ?? "sale.create") || !action;
-  if (!allowed) return null;
+  const active = current === screen;
   return (
     <button
-      onClick={() => usePos.getState().go(screen)}
+      data-tour={`nav-${screen}`}
+      onClick={() => { play("tap"); usePos.getState().go(screen); }}
+      title={index !== undefined ? `Ctrl+${index + 1}` : undefined}
       className={cx(
-        "flex w-full flex-col items-center gap-0.5 rounded-xl px-1 py-2 text-xs font-semibold",
-        current === screen ? "bg-brand-600 text-white" : "text-slate-300 hover:bg-slate-800",
+        "relative flex w-full flex-col items-center gap-1 rounded-xl px-1 py-2 text-[11px] font-semibold transition-colors",
+        active ? "bg-white/10 text-white" : "text-slate-400 hover:bg-white/5 hover:text-slate-200",
       )}
     >
-      <span className="text-xl leading-none">{icon}</span>
+      {active && <span className="absolute inset-y-2 start-0 w-1 rounded-full bg-brand-500" />}
+      <Icon name={screen} className="size-[22px]" />
       {t(`nav.${screen}`)}
     </button>
   );
@@ -108,20 +122,33 @@ function Shell() {
   const screen = usePos((s) => s.screen);
   const user = usePos((s) => s.user)!;
   const demo = usePos((s) => s.demo);
+  const allowed = useAllowedScreens();
+  const [help, setHelp] = useState(false);
+  const [sound, setSound] = useState(soundEnabled());
+  useEffect(() => onSoundChange(setSound), []);
+
+  useHotkeys([
+    ...allowed.map((s, i) => ({ keys: `Mod+${i + 1}`, run: () => usePos.getState().go(s) })),
+    { keys: "F1", run: () => setHelp(true) },
+    { keys: "Mod+m", run: () => setSoundEnabled(!soundEnabled()) },
+    { keys: "Mod+l", run: () => usePos.getState().logout() },
+  ]);
+
   return (
     <div className="flex h-full">
-      <nav className="flex w-24 shrink-0 flex-col gap-1 bg-slate-900 p-2">
-        {NAV.map((n) => <NavButton key={n.screen} {...n} />)}
-        <div className="mt-auto space-y-1 text-center">
-          <div className="truncate px-1 text-xs text-slate-400" title={user.name}>{user.name}</div>
-          <Button variant="ghost" size="sm" className="w-full text-slate-200 hover:bg-slate-800" onClick={() => usePos.getState().logout()}>
-            🔒 {t("nav.lock")}
-          </Button>
+      <nav className="flex w-[84px] shrink-0 flex-col gap-0.5 bg-ink p-2">
+        {allowed.map((s, i) => <NavButton key={s} screen={s} index={i} />)}
+        <div className="my-1 h-px bg-white/10" />
+        <NavButton screen="guide" />
+        <div className="mt-auto space-y-0.5">
+          <SideIcon tour="nav-shortcuts" icon="keyboard" label={t("shortcuts.short")} onClick={() => setHelp(true)} />
+          <SideIcon tour="nav-sound" icon={sound ? "sound" : "mute"} label={sound ? t("sound.on") : t("sound.off")} onClick={() => setSoundEnabled(!sound)} />
+          <SideIcon icon="lock" label={user.name} onClick={() => usePos.getState().logout()} title={t("nav.lock")} />
         </div>
       </nav>
-      <main className="min-w-0 flex-1">
-        {demo && <div className="bg-amber-100 px-4 py-1 text-center text-xs text-amber-900">{t("app.demo")}</div>}
-        <div className={demo ? "h-[calc(100%-24px)]" : "h-full"}>
+      <main className="flex min-w-0 flex-1 flex-col">
+        {demo && <div className="bg-brass-soft px-4 py-1 text-center text-xs text-brass">{t("app.demo")}</div>}
+        <div key={screen} className="min-h-0 flex-1 animate-fade">
           {screen === "checkout" && <Checkout />}
           {screen === "sales" && <Sales />}
           {screen === "shift" && <ShiftScreen />}
@@ -131,8 +158,23 @@ function Shell() {
           {screen === "reports" && <Reports />}
           {screen === "settings" && <Settings />}
           {screen === "audit" && <Audit />}
+          {screen === "guide" && <Guide />}
         </div>
       </main>
+      {help && (
+        <Modal wide title={t("shortcuts.title")} onClose={() => setHelp(false)}>
+          <ShortcutSheet />
+        </Modal>
+      )}
     </div>
+  );
+}
+
+function SideIcon({ icon, label, onClick, title, tour }: { icon: string; label: string; onClick: () => void; title?: string; tour?: string }) {
+  return (
+    <button data-tour={tour} title={title ?? label} onClick={() => { play("tap"); onClick(); }} className="flex w-full flex-col items-center gap-0.5 rounded-xl px-1 py-1.5 text-[10px] text-slate-400 transition-colors hover:bg-white/5 hover:text-slate-200">
+      <Icon name={icon} className="size-5" />
+      <span className="w-full truncate">{label}</span>
+    </button>
   );
 }
