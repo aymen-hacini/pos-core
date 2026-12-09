@@ -1,22 +1,66 @@
 @import "tailwindcss";
 @import "@fontsource/cairo/400.css";
+@import "@fontsource/cairo/500.css";
 @import "@fontsource/cairo/600.css";
 @import "@fontsource/cairo/700.css";
 
+/*
+ * Design tokens. Quiet, cool surfaces so the money stays the loudest thing
+ * on screen: teal is for actions, brass only for totals and change due.
+ */
 @theme {
   --font-sans: "Cairo", "Segoe UI", Tahoma, sans-serif;
-  --color-brand-50: #f0fdfa;
-  --color-brand-100: #ccfbf1;
-  --color-brand-500: #14b8a6;
-  --color-brand-600: #0d9488;
-  --color-brand-700: #0f766e;
-  --color-brand-800: #115e59;
+
+  --color-ink: #13232d;          /* sidebar, primary text on light */
+  --color-ink-soft: #1d3240;
+  --color-surface: #eef2f1;      /* app background */
+  --color-line: #dde4e2;         /* hairlines */
+  --color-muted: #6b7c85;        /* secondary text */
+  --color-brass: #b7832f;        /* money moments only */
+  --color-brass-soft: #f6eedf;
+
+  --color-brand-50: #effaf8;
+  --color-brand-100: #d3f1ec;
+  --color-brand-500: #17a596;
+  --color-brand-600: #0e8a7e;
+  --color-brand-700: #0c7067;
+  --color-brand-800: #0d5953;
+
+  --radius-ctl: 0.625rem;
+  --radius-box: 0.875rem;
+
+  --animate-pop: pop 160ms cubic-bezier(.2,.9,.3,1.2);
+  --animate-fade: fade 140ms ease-out;
+  --animate-rise: rise 220ms cubic-bezier(.2,.8,.2,1);
+  --animate-flash: flash 600ms ease-out;
+  --animate-ripple: ripple 520ms ease-out forwards;
+
+  @keyframes pop { from { opacity: 0; transform: scale(.96) translateY(6px); } to { opacity: 1; transform: none; } }
+  @keyframes fade { from { opacity: 0; } to { opacity: 1; } }
+  @keyframes rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+  @keyframes flash { from { background-color: var(--color-brand-100); } to { background-color: transparent; } }
+  @keyframes ripple { from { transform: scale(.3); opacity: .55; } to { transform: scale(2.4); opacity: 0; } }
 }
 
 html, body, #root { height: 100%; }
 body {
-  @apply bg-slate-100 text-slate-900 antialiased select-none;
+  @apply bg-surface text-ink antialiased select-none;
   font-feature-settings: "tnum";
 }
 input, textarea, select { @apply select-text; }
 .num { font-variant-numeric: tabular-nums; direction: ltr; unicode-bidi: isolate; }
+
+:focus-visible { outline: 2px solid var(--color-brand-500); outline-offset: 2px; }
+button:focus:not(:focus-visible) { outline: none; }
+
+kbd {
+  @apply inline-flex min-w-5 items-center justify-center rounded-md border border-current/25 px-1 text-[11px] leading-4 font-semibold opacity-70;
+  font-family: inherit;
+}
+
+/* Thin scrollbars that do not eat space on 1366x768 screens. */
+* { scrollbar-width: thin; scrollbar-color: #c3cdca transparent; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 1ms !important; transition-duration: 1ms !important; }
+}

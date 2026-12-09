@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { getCustomer, ledger, listCustomers, recordAdjustment, recordRepayment, saveCustomer, type Customer } from "../../core/customers";
 import { attempt, Badge, Button, cx, Field, fmtDateTime, Input, Modal, MoneyInput, Page, Stat, Table, Toggle, useLoad, useMoney } from "../components/kit";
+import { Icon } from "../components/icons";
 import { printStatement } from "../print";
 import { actor, ctx, useCan, usePos } from "../store";
 
@@ -22,15 +23,15 @@ export function Customers() {
       actions={
         <>
           <Input className="w-56" placeholder={t("common.search")} value={q} onChange={(e) => setQ(e.target.value)} />
-          <Toggle checked={debtOnly} onChange={setDebtOnly} label={t("customers.withDebt")} />
-          <Button variant="primary" disabled={!canManage} onClick={() => setEditing({})}>+ {t("customers.new")}</Button>
+          <span data-tour="debt-filter"><Toggle checked={debtOnly} onChange={setDebtOnly} label={t("customers.withDebt")} /></span>
+          <Button data-tour="customer-add" variant="primary" disabled={!canManage} onClick={() => setEditing({})}><Icon name="plus" className="size-4" /> {t("customers.new")}</Button>
         </>
       }
     >
       {debtOnly && <div className="mb-4 max-w-xs"><Stat label={t("reports.creditOutstanding")} value={money(totalDebt)} /></div>}
-      <Table head={[t("common.name"), t("common.phone"), t("customers.creditLimit"), t("customers.balance")]} empty={t("customers.noCustomers")}>
+      <Table head={[t("common.name"), t("common.phone"), t("customers.creditLimit"), t("customers.balance")]} empty={t("customers.noCustomers")} tour="customers-table">
         {list?.map((c) => (
-          <tr key={c.id} className="cursor-pointer hover:bg-slate-50" onClick={() => setOpen(c.id)}>
+          <tr key={c.id} className="cursor-pointer hover:bg-surface" onClick={() => setOpen(c.id)}>
             <td className="px-3 py-2 font-semibold">{c.name}</td>
             <td className="num px-3 py-2">{c.phone}</td>
             <td className="num px-3 py-2">{c.credit_limit === null ? "—" : money(c.credit_limit)}</td>
@@ -89,7 +90,7 @@ function CustomerModal({ id, onClose, onEdit }: { id: string; onClose: () => voi
       footer={
         <>
           {canManage && <Button onClick={() => { onClose(); onEdit(c); }}>{t("common.edit")}</Button>}
-          <Button onClick={() => printStatement(c.id)}>🖨 {t("customers.statement")}</Button>
+          <Button onClick={() => printStatement(c.id)}><Icon name="print" className="size-4" /> {t("customers.statement")}</Button>
           {canAdjust && <Button onClick={() => setMode("adjust")}>{t("customers.recordAdjustment")}</Button>}
           {canRepay && <Button variant="primary" disabled={!shift} onClick={() => setMode("repay")}>{t("customers.recordRepayment")}</Button>}
         </>
@@ -139,7 +140,7 @@ function LedgerDialog({ mode, customerId, balance, onClose, onDone }: { mode: "r
         {mode === "repay" && (
           <div className="flex gap-2">
             {(["cash", "transfer"] as const).map((m) => (
-              <button key={m} onClick={() => setMethod(m)} className={cx("rounded-lg border-2 px-3 py-2 font-semibold", method === m ? "border-brand-600 bg-brand-50" : "border-slate-200")}>{t(`checkout.${m}`)}</button>
+              <button key={m} onClick={() => setMethod(m)} className={cx("rounded-lg border-2 px-3 py-2 font-semibold", method === m ? "border-brand-600 bg-brand-50" : "border-line")}>{t(`checkout.${m}`)}</button>
             ))}
           </div>
         )}

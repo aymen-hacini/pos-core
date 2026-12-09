@@ -1,4 +1,6 @@
-import { useCallback, useEffect, useRef, useState, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ButtonHTMLAttributes, type ComponentProps, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
+import { LayerContext, topLayer, useLayer } from "../shortcuts";
+import { play } from "../sound";
 import { useTranslation } from "react-i18next";
 import { formatDzd } from "../../core/money";
 import { PosError } from "../../core/util";
@@ -79,53 +81,86 @@ export function fmtDateTime(iso: string): string {
 
 type Variant = "primary" | "secondary" | "danger" | "ghost" | "success";
 const VARIANTS: Record<Variant, string> = {
-  primary: "bg-brand-600 text-white hover:bg-brand-700 disabled:bg-slate-300",
-  success: "bg-emerald-600 text-white hover:bg-emerald-700 disabled:bg-slate-300",
-  secondary: "bg-white text-slate-800 border border-slate-300 hover:bg-slate-50 disabled:text-slate-400",
-  danger: "bg-rose-600 text-white hover:bg-rose-700 disabled:bg-slate-300",
-  ghost: "text-slate-700 hover:bg-slate-200/70 disabled:text-slate-400",
+  primary: "bg-brand-600 text-white shadow-sm shadow-brand-900/10 hover:bg-brand-700 disabled:bg-slate-200 disabled:text-slate-400 disabled:shadow-none",
+  success: "bg-brand-700 text-white shadow-sm shadow-brand-900/15 hover:bg-brand-800 disabled:bg-slate-200 disabled:text-slate-400 disabled:shadow-none",
+  secondary: "bg-white text-ink ring-1 ring-line hover:bg-slate-50 hover:ring-slate-300 disabled:text-slate-400",
+  danger: "bg-white text-rose-700 ring-1 ring-rose-200 hover:bg-rose-50 disabled:text-slate-400 disabled:ring-line",
+  ghost: "text-ink/80 hover:bg-ink/5 disabled:text-slate-400",
 };
 
 export function Button({
   variant = "secondary",
   size = "md",
   className,
+  kbd,
+  onClick,
+  children,
   ...rest
-}: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: Variant; size?: "sm" | "md" | "lg" | "xl" }) {
+}: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: Variant; size?: "sm" | "md" | "lg" | "xl"; kbd?: string }) {
   const sizes = { sm: "h-8 px-3 text-sm", md: "h-10 px-4", lg: "h-12 px-5 text-lg", xl: "h-16 px-6 text-xl" };
   return (
     <button
       type="button"
-      className={cx("inline-flex items-center justify-center gap-2 rounded-lg font-semibold transition-colors active:scale-[.98] disabled:cursor-not-allowed", VARIANTS[variant], sizes[size], className)}
+      className={cx(
+        "inline-flex items-center justify-center gap-2 rounded-[var(--radius-ctl)] font-semibold transition-[background-color,box-shadow,transform] duration-100 active:scale-[.97] disabled:cursor-not-allowed disabled:active:scale-100",
+        VARIANTS[variant],
+        sizes[size],
+        className,
+      )}
+      onClick={(e) => { play("tap"); onClick?.(e); }}
       {...rest}
-    />
+    >
+      {children}
+      {kbd && <kbd className="ms-1 hidden lg:inline-flex">{kbd}</kbd>}
+    </button>
   );
 }
 
-export function Input({ className, ...rest }: InputHTMLAttributes<HTMLInputElement>) {
+export function Input({ className, ...rest }: ComponentProps<"input">) {
   const width = /(^|\s)w-/.test(className ?? "") ? "" : "w-full";
-  return <input className={cx("h-10 rounded-lg border border-slate-300 bg-white px-3 outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-100", width, className)} {...rest} />;
+  return <input className={cx("h-10 rounded-[var(--radius-ctl)] border border-line bg-white px-3 outline-none transition-shadow placeholder:text-muted/70 focus:border-brand-500 focus:ring-4 focus:ring-brand-100", width, className)} {...rest} />;
 }
 
-export function MoneyInput({ value, onChange, className, autoFocus, placeholder }: { value: number | null; onChange: (v: number | null) => void; className?: string; autoFocus?: boolean; placeholder?: string }) {
+/**
+ * Amount field. On AZERTY keyboards the top-row keys type "&é\"'(" without
+ * Shift; this maps the physical digit keys to digits so cashiers never have
+ * to hold Shift.
+ */
+export function MoneyInput({ value, onChange, className, autoFocus, placeholder, onEnter, id }: { value: number | null; onChange: (v: number | null) => void; className?: string; autoFocus?: boolean; placeholder?: string; onEnter?: () => void; id?: string }) {
+  const text = value === null ? "" : String(value);
+  const parse = (raw: string) => {
+    const digits = raw.replace(/[٠-٩]/g, (d) => String("٠١٢٣٤٥٦٧٨٩".indexOf(d))).replace(/[^\d-]/g, "");
+    onChange(digits === "" || digits === "-" ? null : Number(digits));
+  };
+  const onKeyDown = (e: ReactKeyboardEvent<HTMLInputElement>) => {
+    if (e.key === "Enter" && onEnter) { e.preventDefault(); onEnter(); return; }
+    const m = /^(?:Digit|Numpad)(\d)$/.exec(e.code);
+    if (m && !/\d/.test(e.key) && !e.ctrlKey && !e.altKey) {
+      e.preventDefault();
+      const el = e.currentTarget;
+      const start = el.selectionStart ?? el.value.length;
+      const end = el.selectionEnd ?? el.value.length;
+      parse(el.value.slice(0, start) + m[1] + el.value.slice(end));
+    }
+  };
   return (
     <Input
+      id={id}
       inputMode="numeric"
       className={cx("num text-end", className)}
       autoFocus={autoFocus}
       placeholder={placeholder}
-      value={value === null ? "" : String(value)}
-      onChange={(e) => {
-        const digits = e.target.value.replace(/[٠-٩]/g, (d) => String("٠١٢٣٤٥٦٧٨٩".indexOf(d))).replace(/[^\d-]/g, "");
-        onChange(digits === "" || digits === "-" ? null : Number(digits));
-      }}
+      value={text}
+      onKeyDown={onKeyDown}
+      onFocus={(e) => e.currentTarget.select()}
+      onChange={(e) => parse(e.target.value)}
     />
   );
 }
 
 export function Select({ className, children, ...rest }: React.SelectHTMLAttributes<HTMLSelectElement>) {
   return (
-    <select className={cx("h-10 w-full rounded-lg border border-slate-300 bg-white px-2 outline-none focus:border-brand-500", className)} {...rest}>
+    <select className={cx("h-10 w-full rounded-[var(--radius-ctl)] border border-line bg-white px-2 outline-none focus:border-brand-500 focus:ring-4 focus:ring-brand-100", className)} {...rest}>
       {children}
     </select>
   );
@@ -134,9 +169,9 @@ export function Select({ className, children, ...rest }: React.SelectHTMLAttribu
 export function Field({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
   return (
     <label className="block space-y-1">
-      <span className="text-sm font-semibold text-slate-600">{label}</span>
+      <span className="text-sm font-medium text-muted">{label}</span>
       {children}
-      {hint && <span className="block text-xs text-slate-500">{hint}</span>}
+      {hint && <span className="block text-xs text-muted">{hint}</span>}
     </label>
   );
 }
@@ -144,57 +179,53 @@ export function Field({ label, hint, children }: { label: string; hint?: string;
 export function Toggle({ checked, onChange, label }: { checked: boolean; onChange: (v: boolean) => void; label: string }) {
   return (
     <label className="flex cursor-pointer items-center gap-3 py-1">
-      <input type="checkbox" className="size-5 accent-brand-600" checked={checked} onChange={(e) => onChange(e.target.checked)} />
+      <input type="checkbox" className="size-5 accent-brand-600" checked={checked} onChange={(e) => { play("tap"); onChange(e.target.checked); }} />
       <span>{label}</span>
     </label>
   );
 }
 
-/** Open modals, newest last: Escape closes only the top one. */
-const modalStack: symbol[] = [];
-
 export function Modal({ title, onClose, children, footer, wide }: { title: string; onClose: () => void; children: ReactNode; footer?: ReactNode; wide?: boolean }) {
+  const depth = useLayer();
   const closeRef = useRef(onClose);
   closeRef.current = onClose;
   useEffect(() => {
-    const me = Symbol("modal");
-    modalStack.push(me);
+    play("open");
     const h = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && modalStack[modalStack.length - 1] === me) {
-        e.stopImmediatePropagation();
+      if (e.key === "Escape" && depth === topLayer()) {
+        e.preventDefault();
         closeRef.current();
       }
     };
     window.addEventListener("keydown", h);
-    return () => {
-      window.removeEventListener("keydown", h);
-      modalStack.splice(modalStack.indexOf(me), 1);
-    };
-  }, []);
+    return () => window.removeEventListener("keydown", h);
+  }, [depth]);
   return (
-    <div className="fixed inset-0 z-40 flex items-center justify-center bg-slate-900/50 p-4" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className={cx("flex max-h-full w-full flex-col rounded-2xl bg-white shadow-2xl", wide ? "max-w-4xl" : "max-w-lg")}>
-        <div className="flex items-center justify-between border-b px-5 py-3">
-          <h2 className="text-lg font-bold">{title}</h2>
-          <button className="rounded-lg px-2 text-2xl leading-none text-slate-500 hover:bg-slate-100" onClick={onClose} aria-label="close">×</button>
+    <LayerContext.Provider value={depth}>
+      <div className="fixed inset-0 z-40 flex animate-fade items-center justify-center bg-ink/40 p-4 backdrop-blur-[2px]" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+        <div role="dialog" aria-modal="true" aria-label={title} className={cx("flex max-h-full w-full animate-pop flex-col rounded-[var(--radius-box)] bg-white shadow-2xl shadow-ink/20", wide ? "max-w-4xl" : "max-w-lg")}>
+          <div className="flex items-center justify-between px-6 pt-5 pb-3">
+            <h2 className="text-lg font-bold">{title}</h2>
+            <button data-tour="modal-close" className="grid size-8 place-items-center rounded-full text-xl leading-none text-muted transition-colors hover:bg-ink/5 hover:text-ink" onClick={onClose} aria-label="close">×</button>
+          </div>
+          <div className="min-h-0 flex-1 overflow-y-auto px-6 pb-5">{children}</div>
+          {footer && <div className="flex flex-wrap justify-end gap-2 rounded-b-[var(--radius-box)] bg-surface/60 px-6 py-3">{footer}</div>}
         </div>
-        <div className="min-h-0 flex-1 overflow-y-auto p-5">{children}</div>
-        {footer && <div className="flex justify-end gap-2 border-t px-5 py-3">{footer}</div>}
       </div>
-    </div>
+    </LayerContext.Provider>
   );
 }
 
-export function Card({ title, actions, children, className }: { title?: ReactNode; actions?: ReactNode; children: ReactNode; className?: string }) {
+export function Card({ title, actions, children, className, tour }: { title?: ReactNode; actions?: ReactNode; children: ReactNode; className?: string; tour?: string }) {
   return (
-    <section className={cx("rounded-xl border border-slate-200 bg-white", className)}>
+    <section data-tour={tour} className={cx("rounded-[var(--radius-box)] bg-white ring-1 ring-line", className)}>
       {(title || actions) && (
-        <div className="flex items-center justify-between gap-2 border-b px-4 py-2.5">
+        <div className="flex items-center justify-between gap-2 px-5 pt-4 pb-1">
           <h3 className="font-bold">{title}</h3>
           <div className="flex gap-2">{actions}</div>
         </div>
       )}
-      <div className="p-4">{children}</div>
+      <div className="px-5 pt-2 pb-5">{children}</div>
     </section>
   );
 }
@@ -202,26 +233,26 @@ export function Card({ title, actions, children, className }: { title?: ReactNod
 export function Page({ title, actions, children }: { title: string; actions?: ReactNode; children: ReactNode }) {
   return (
     <div className="flex h-full flex-col">
-      <header className="flex items-center justify-between gap-3 border-b bg-white px-5 py-3">
-        <h1 className="text-xl font-bold">{title}</h1>
+      <header className="flex min-h-16 items-center justify-between gap-3 px-6 pt-4 pb-2">
+        <h1 className="text-2xl font-bold tracking-tight">{title}</h1>
         <div className="flex flex-wrap items-center justify-end gap-2">{actions}</div>
       </header>
-      <div className="min-h-0 flex-1 overflow-y-auto p-5">{children}</div>
+      <div className="min-h-0 flex-1 overflow-y-auto px-6 pt-2 pb-6">{children}</div>
     </div>
   );
 }
 
-export function Table({ head, children, empty }: { head: ReactNode[]; children: ReactNode; empty?: string }) {
+export function Table({ head, children, empty, tour }: { head: ReactNode[]; children: ReactNode; empty?: string; tour?: string }) {
   const hasRows = Array.isArray(children) ? children.length > 0 : Boolean(children);
   return (
-    <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
+    <div data-tour={tour} className="overflow-x-auto rounded-[var(--radius-box)] bg-white ring-1 ring-line">
       <table className="w-full text-sm">
-        <thead className="bg-slate-50 text-slate-600">
-          <tr>{head.map((h, i) => <th key={i} className="px-3 py-2 text-start font-semibold">{h}</th>)}</tr>
+        <thead className="text-muted">
+          <tr>{head.map((h, i) => <th key={i} className="border-b border-line px-3 py-2.5 text-start text-xs font-semibold">{h}</th>)}</tr>
         </thead>
-        <tbody className="divide-y divide-slate-100">{children}</tbody>
+        <tbody className="divide-y divide-line/70 [&_tr]:transition-colors">{children}</tbody>
       </table>
-      {!hasRows && empty && <p className="p-6 text-center text-slate-500">{empty}</p>}
+      {!hasRows && empty && <p className="p-10 text-center text-muted">{empty}</p>}
     </div>
   );
 }
@@ -231,11 +262,11 @@ export function Badge({ children, tone = "slate" }: { children: ReactNode; tone?
   return <span className={cx("inline-block rounded-full px-2 py-0.5 text-xs font-semibold", tones[tone])}>{children}</span>;
 }
 
-export function Stat({ label, value, tone }: { label: string; value: ReactNode; tone?: "good" | "bad" }) {
+export function Stat({ label, value, tone }: { label: string; value: ReactNode; tone?: "good" | "bad" | "money" }) {
   return (
-    <div className="rounded-xl border border-slate-200 bg-white p-4">
-      <div className="text-sm text-slate-500">{label}</div>
-      <div className={cx("num mt-1 text-2xl font-bold", tone === "good" && "text-emerald-700", tone === "bad" && "text-rose-700")}>{value}</div>
+    <div className={cx("rounded-[var(--radius-box)] p-4 ring-1", tone === "money" ? "bg-brass-soft ring-brass/25" : "bg-white ring-line")}>
+      <div className="text-sm text-muted">{label}</div>
+      <div className={cx("num mt-1 text-2xl font-bold tracking-tight", tone === "good" && "text-brand-700", tone === "bad" && "text-rose-700", tone === "money" && "text-brass")}>{value}</div>
     </div>
   );
 }
@@ -246,7 +277,7 @@ export function Keypad({ onKey }: { onKey: (k: string) => void }) {
   return (
     <div className="grid grid-cols-3 gap-2" dir="ltr">
       {keys.map((k) => (
-        <button key={k} type="button" onClick={() => onKey(k)} className="h-16 rounded-xl border border-slate-200 bg-white text-2xl font-bold shadow-sm hover:bg-slate-50 active:bg-slate-100">
+        <button key={k} type="button" onClick={() => { play("tap"); onKey(k); }} className="h-16 rounded-[var(--radius-box)] bg-white text-2xl font-semibold ring-1 ring-line transition-transform hover:bg-slate-50 active:scale-95 active:bg-brand-50">
           {k}
         </button>
       ))}
@@ -259,7 +290,9 @@ export function Toasts() {
   return (
     <div className="pointer-events-none fixed inset-x-0 bottom-4 z-50 flex flex-col items-center gap-2">
       {toasts.map((t) => (
-        <div key={t.id} className={cx("rounded-xl px-5 py-3 font-semibold text-white shadow-lg", t.kind === "ok" ? "bg-emerald-600" : "bg-rose-600")}>{t.text}</div>
+        <div key={t.id} role="status" className={cx("animate-rise rounded-full px-5 py-2.5 font-semibold text-white shadow-lg shadow-ink/20", t.kind === "ok" ? "bg-ink" : "bg-rose-700")}>
+          {t.kind === "ok" ? "✓ " : ""}{t.text}
+        </div>
       ))}
     </div>
   );

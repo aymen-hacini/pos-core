@@ -28,11 +28,11 @@ export function Setup() {
         <div className="mb-6 flex items-start justify-between gap-4">
           <div>
             <h1 className="text-3xl font-bold">{t("setup.title")}</h1>
-            <p className="text-slate-600">{t("setup.subtitle")}</p>
+            <p className="text-muted">{t("setup.subtitle")}</p>
           </div>
           <div className="flex rounded-lg border p-1">
             {(["ar", "fr"] as const).map((l) => (
-              <button key={l} onClick={() => { setLang(l); applyLanguage(l); }} className={cx("rounded-md px-3 py-1 font-semibold", lang === l ? "bg-brand-600 text-white" : "text-slate-600")}>
+              <button key={l} onClick={() => { setLang(l); applyLanguage(l); }} className={cx("rounded-md px-3 py-1 font-semibold", lang === l ? "bg-brand-600 text-white" : "text-muted")}>
                 {l === "ar" ? "العربية" : "Français"}
               </button>
             ))}
@@ -45,7 +45,7 @@ export function Setup() {
           <Field label={t("setup.businessType")}>
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
               {TYPES.map((ty) => (
-                <button key={ty} onClick={() => setType(ty)} className={cx("rounded-xl border-2 p-3 text-start font-semibold", type === ty ? "border-brand-600 bg-brand-50" : "border-slate-200")}>
+                <button key={ty} onClick={() => setType(ty)} className={cx("rounded-xl border-2 p-3 text-start font-semibold", type === ty ? "border-brand-600 bg-brand-50" : "border-line")}>
                   {t(`setup.types.${ty}`)}
                 </button>
               ))}

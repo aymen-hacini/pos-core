@@ -17,7 +17,7 @@ export const fr = {
     status: "Statut", actions: "Actions", today: "Aujourd'hui", optional: "facultatif", saved: "Enregistré",
   },
   nav: {
-    checkout: "Caisse", sales: "Ventes", shift: "Caisse du jour", customers: "Clients", catalog: "Catalogue",
+    guide: "Guide", checkout: "Caisse", sales: "Ventes", shift: "Caisse du jour", customers: "Clients", catalog: "Catalogue",
     staff: "Équipe", reports: "Rapports", settings: "Paramètres", audit: "Journal", lock: "Verrouiller",
   },
   setup: {
@@ -116,6 +116,106 @@ export const fr = {
     repayments: "Remboursements kridi", openingFloat: "Fond de caisse", cashSales: "Ventes espèces", cashRefunds: "Remb. espèces",
     cashIn: "Entrées", cashOut: "Sorties", expectedCash: "Espèces attendues", countedCash: "Espèces comptées", difference: "Écart",
     byStaff: "Par employé", commission: "Commission", byCategory: "Par catégorie", testPage: "Test d'impression",
+  },
+  sound: { on: "Son", off: "Muet" },
+  shortcuts: {
+    title: "Raccourcis clavier", short: "Clavier",
+    groups: { checkout: "À la caisse", payment: "Paiement", anywhere: "Partout" },
+    items: {
+      search: "Chercher un article", moveTiles: "Se déplacer entre les articles", addItem: "Ajouter l'article choisi",
+      pickStaff: "Choisir le coiffeur 1 à 9", qty: "Quantité de la dernière ligne", removeLast: "Retirer la dernière ligne",
+      customer: "Choisir le client", discount: "Remise", hold: "Mettre en attente", recall: "Ventes en attente", pay: "Encaisser",
+      exact: "Montant exact", quickCash: "Billets rapides", method: "Espèces / virement / crédit", confirm: "Valider", close: "Fermer",
+      screens: "Changer d'écran", help: "Afficher cette aide", sound: "Couper ou remettre le son", lock: "Verrouiller",
+    },
+  },
+  tour: {
+    title: "Guide", intro: "Choisissez une leçon : une flèche vous montre chaque bouton, pas à pas. Rien n'est enregistré pendant une leçon et votre panier est remis ensuite.",
+    watch: "Regarder · {{n}} étapes", next: "Suivant", prev: "Retour", pause: "Pause", play: "Lecture", exit: "Quitter", done: "Terminé",
+    needShift: "Cette leçon se passe à la caisse. Ouvrez d'abord la caisse ici avec votre fond de caisse, puis relancez la leçon.",
+    lessons: {
+      sale: {
+        title: "Faire une vente", summary: "Du choix du coiffeur au ticket.",
+        staff: "Commencez par le coiffeur qui a fait le service. Raccourci : Alt + son numéro.",
+        staffPick: "Touchez son nom : chaque service ajouté lui sera attribué.",
+        add: "Touchez un service ou un produit pour l'ajouter au panier.",
+        addMore: "Touchez encore pour en ajouter d'autres. Le même article deux fois augmente la quantité.",
+        cart: "Le panier montre chaque ligne, qui l'a faite et le total en bas.",
+        qty: "Changez la quantité avec − et +, ou les touches − et + du clavier.",
+        pay: "Encaisser ouvre le paiement. Raccourci : F12.",
+        quick: "Touchez le billet que le client vous donne : la monnaie s'affiche tout de suite.",
+        given: "Ou tapez le montant reçu, puis Entrée.",
+        confirm: "Valider enregistre la vente, imprime le ticket et ouvre le tiroir.",
+      },
+      discount: {
+        title: "Remises et prix", summary: "Remise sur une ligne ou sur tout le panier.",
+        add: "Ajoutez d'abord un article.", line: "Touchez une ligne du panier pour la modifier.",
+        price: "Changez le prix ici (selon vos permissions).", lineDiscount: "Ou mettez une remise sur cette ligne seulement.",
+        cartDiscount: "Remise sur tout le panier, en dinars ou en pourcentage. Raccourci : F4.",
+      },
+      split: {
+        title: "Paiement partagé", summary: "Une partie en espèces, le reste en virement.",
+        add: "Ajoutez un article.", pay: "Ouvrez le paiement.",
+        methods: "Choisissez le mode : espèces, virement BaridiMob ou crédit. Raccourcis : Alt+1, Alt+2, Alt+3.",
+        partial: "Entrez une partie du montant, validez, puis choisissez un autre mode pour le reste.",
+        list: "Le reste à payer se met à jour à chaque paiement.",
+      },
+      credit: {
+        title: "Vendre à crédit (kridi)", summary: "Le client paie plus tard, son solde est suivi.",
+        customer: "Choisissez le client. Raccourci : F3.", search: "Cherchez par nom ou téléphone.",
+        create: "Nouveau client en deux champs : nom et téléphone.", close: "Fermez quand le client est choisi.",
+        method: "Au paiement, choisissez Crédit (kridi). Le plafond du client est vérifié.",
+      },
+      hold: {
+        title: "Mettre en attente", summary: "Garder un panier pendant que le client attend.",
+        add: "Ajoutez un article.", hold: "Mettre en attente range le panier et libère la caisse. Raccourci : F8.",
+        recall: "Retrouvez les paniers en attente ici. Raccourci : F9.",
+      },
+      voidRefund: {
+        title: "Annuler ou rembourser", summary: "Corriger une vente sans effacer l'historique.",
+        list: "Toutes les ventes du jour sont ici.", filter: "Changez les dates pour voir d'autres jours.",
+        open: "Touchez une vente pour voir le détail, réimprimer, annuler ou rembourser.",
+        rules: "Annuler : seulement pendant la caisse en cours. Après, on rembourse. Les deux demandent un motif.",
+      },
+      shift: {
+        title: "Caisse du jour", summary: "Ouvrir, sorties d'argent, fermer et rapport Z.",
+        open: "Le matin, entrez le fond de caisse et ouvrez la caisse.",
+        moves: "Notez chaque entrée ou sortie d'argent (café, retrait) pour que le tiroir reste juste.",
+        close: "Le soir, comptez les billets et pièces : l'écart s'affiche et le rapport Z s'imprime.",
+        history: "Les caisses fermées et leurs rapports Z restent ici.",
+      },
+      customers: {
+        title: "Clients et dettes", summary: "Suivre qui doit combien.",
+        list: "Vos clients et leur solde.", debt: "N'affichez que ceux qui doivent de l'argent.",
+        new: "Ajoutez un client. Touchez une ligne pour enregistrer un remboursement ou imprimer son relevé.",
+      },
+      catalog: {
+        title: "Services et produits", summary: "Prix, catégories et couleurs.",
+        cats: "Les catégories rangent la grille de la caisse.", items: "Touchez un article pour changer son prix ou le désactiver.",
+        new: "Ajoutez un service ou un produit avec son nom en arabe et en français.",
+      },
+      staff: {
+        title: "Équipe et commissions", summary: "Coiffeurs, codes PIN et commissions.",
+        list: "Votre équipe. Un coiffeur sans PIN ne peut pas se connecter mais reçoit ses ventes.",
+        new: "Ajoutez un membre et choisissez son rôle.", commissions: "Fixez les commissions : pourcentage ou montant fixe par service.",
+        permissions: "Choisissez ce que chaque rôle a le droit de faire.",
+      },
+      reports: {
+        title: "Rapports", summary: "Chiffre du jour, de la semaine, du mois.",
+        range: "Choisissez la période.", numbers: "Le net, le nombre de ventes et le panier moyen.",
+        export: "Exportez vers Excel (CSV).",
+      },
+      settings: {
+        title: "Paramètres", summary: "Commerce, imprimante, sauvegarde.",
+        shop: "Nom, adresse et mentions imprimés sur le ticket.", printer: "Choisissez l'imprimante et la largeur du papier (58 ou 80 mm).",
+        test: "Imprimez un test pour vérifier l'arabe et le tiroir.", backup: "Choisissez une clé USB pour les sauvegardes automatiques.",
+      },
+      shortcuts: {
+        title: "Raccourcis clavier", summary: "Aller plus vite aux heures de pointe.",
+        open: "Ce bouton (ou F1) affiche tous les raccourcis.", read: "Les plus utiles : F12 pour encaisser, F5 pour le montant exact, Alt+chiffre pour le coiffeur.",
+        sound: "Coupez ou remettez les sons ici (Ctrl+M).",
+      },
+    },
   },
 };
 

@@ -5,6 +5,7 @@ import { can, ROLES, setPermission, type Role } from "../../core/permissions";
 import { createStaff, deleteStaff, listStaff, updateStaff, type Staff } from "../../core/staff";
 import { deleteRule, listRules, saveRule, SERVICES_KEY } from "../../modules/services";
 import { attempt, Badge, Button, Card, cx, Field, Input, Modal, MoneyInput, Page, Select, Table, Toggle, useLoad, useMoney } from "../components/kit";
+import { Icon } from "../components/icons";
 import { actor, ctx, useCan, usePos } from "../store";
 
 const COLORS = ["#2563eb", "#16a34a", "#9333ea", "#ea580c", "#db2777", "#0891b2", "#ca8a04", "#0f172a"];
@@ -18,11 +19,11 @@ export function StaffScreen() {
   const [editing, setEditing] = useState<Partial<Staff> | null>(null);
 
   return (
-    <Page title={t("staff.title")} actions={<Button variant="primary" onClick={() => setEditing({ role: "staff" })}>+ {t("staff.new")}</Button>}>
+    <Page title={t("staff.title")} actions={<Button data-tour="staff-add" variant="primary" onClick={() => setEditing({ role: "staff" })}><Icon name="plus" className="size-4" /> {t("staff.new")}</Button>}>
       <div className="space-y-5">
-        <Table head={[t("common.name"), t("staff.role"), t("staff.pin"), t("common.status")]}>
+        <Table tour="staff-table" head={[t("common.name"), t("staff.role"), t("staff.pin"), t("common.status")]}>
           {staff?.map((s) => (
-            <tr key={s.id} className="cursor-pointer hover:bg-slate-50" onClick={() => setEditing(s)}>
+            <tr key={s.id} className="cursor-pointer hover:bg-surface" onClick={() => setEditing(s)}>
               <td className="px-3 py-2 font-semibold"><span className="me-2 inline-block size-3 rounded-full" style={{ background: s.color }} />{s.name}</td>
               <td className="px-3 py-2">{t(`staff.roles.${s.role}`)}</td>
               <td className="px-3 py-2">{s.has_pin ? "••••" : "—"}</td>
@@ -90,7 +91,7 @@ function StaffEditor({ value, onClose, onSaved }: { value: Partial<Staff>; onClo
         </Field>
         <Field label={t("common.color")}>
           <div className="flex gap-2">
-            {COLORS.map((c) => <button key={c} onClick={() => setColor(c)} className={cx("size-8 rounded-full border-4", color === c ? "border-slate-900" : "border-white")} style={{ background: c }} />)}
+            {COLORS.map((c) => <button key={c} onClick={() => setColor(c)} className={cx("size-8 rounded-full border-4", color === c ? "border-ink" : "border-white")} style={{ background: c }} />)}
           </div>
         </Field>
         {value.id && <Toggle checked={active} onChange={setActive} label={t("common.active")} />}
@@ -114,8 +115,8 @@ function Commissions({ staff }: { staff: Staff[] }) {
   const name = (both: string | null) => (both ? (lang === "ar" ? both.split(" | ")[1] ?? both : both.split(" | ")[0]) : null);
 
   return (
-    <Card title={t("staff.commissions")} actions={<Button size="sm" onClick={() => setAdding(true)}>+ {t("staff.newRule")}</Button>}>
-      <p className="mb-3 text-xs text-slate-500">{t("staff.rulesHint")}</p>
+    <Card tour="commissions" title={t("staff.commissions")} actions={<Button size="sm" onClick={() => setAdding(true)}><Icon name="plus" className="size-4" /> {t("staff.newRule")}</Button>}>
+      <p className="mb-3 text-xs text-muted">{t("staff.rulesHint")}</p>
       <Table head={[t("staff.ruleStaff"), t("staff.ruleTarget"), t("staff.value"), ""]}>
         {rules?.map((r) => (
           <tr key={r.id}>
@@ -190,11 +191,11 @@ function Permissions() {
     return m;
   }, []);
   return (
-    <Card title={t("staff.permissions")}>
+    <Card tour="permissions" title={t("staff.permissions")}>
       <Table head={["", ...roles.map((r) => t(`staff.roles.${r}`))]}>
         {MATRIX_ACTIONS.map((a) => (
           <tr key={a}>
-            <td className="num px-3 py-2 text-slate-600">{a}</td>
+            <td className="num px-3 py-2 text-muted">{a}</td>
             {roles.map((r) => (
               <td key={r} className="px-3 py-2">
                 <input type="checkbox" className="size-5 accent-brand-600" checked={Boolean(matrix?.[`${r}|${a}`])} onChange={async (e) => { await attempt(() => setPermission(ctx().db, r, a, e.target.checked)); reload(); }} />

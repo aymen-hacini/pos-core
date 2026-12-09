@@ -4,6 +4,7 @@ import { periodReport, scopeDates, type GroupTotal } from "../../core/reports";
 import { lineNames } from "../../core/sales";
 import { staffEarnings, SERVICES_KEY } from "../../modules/services";
 import { Button, Card, daysAgo, Input, Page, Stat, Table, today, useLoad, useMoney } from "../components/kit";
+import { Icon } from "../components/icons";
 import { ctx, usePos } from "../store";
 
 function downloadCsv(name: string, rows: (string | number)[][]) {
@@ -45,25 +46,27 @@ export function Reports() {
       title={t("reports.title")}
       actions={
         <>
+          <div data-tour="report-range" className="flex flex-wrap items-center gap-2">
           <Button size="sm" onClick={() => { setFrom(today()); setTo(today()); }}>{t("common.today")}</Button>
           <Button size="sm" onClick={() => { setFrom(daysAgo(6)); setTo(today()); }}>{t("reports.thisWeek")}</Button>
           <Button size="sm" onClick={() => { setFrom(today().slice(0, 8) + "01"); setTo(today()); }}>{t("reports.thisMonth")}</Button>
           <Input type="date" className="w-40" value={from} onChange={(e) => setFrom(e.target.value)} />
           <Input type="date" className="w-40" value={to} onChange={(e) => setTo(e.target.value)} />
-          <Button size="sm" disabled={!r} onClick={() => r && downloadCsv(`ventes-${from}-${to}.csv`, [
+          </div>
+          <Button data-tour="report-export" size="sm" disabled={!r} onClick={() => r && downloadCsv(`ventes-${from}-${to}.csv`, [
             [t("common.date"), t("reports.sales"), t("common.total")],
             ...r.byDay.map((d) => [d.day, d.count, d.amount]),
             [],
             [t("reports.byItem"), t("common.qty"), t("common.total")],
             ...r.byItem.map((g) => [label(g.label), g.qty, g.amount]),
-          ])}>⬇ {t("reports.exportCsv")}</Button>
+          ])}><Icon name="download" className="size-4" /> {t("reports.exportCsv")}</Button>
         </>
       }
     >
       {r && (
         <div className="space-y-5">
-          <div className="grid gap-3 md:grid-cols-5">
-            <Stat label={t("reports.net")} value={money(r.summary.net)} />
+          <div data-tour="report-stats" className="grid gap-3 md:grid-cols-5">
+            <Stat tone="money" label={t("reports.net")} value={money(r.summary.net)} />
             <Stat label={`${t("reports.sales")} (${r.summary.saleCount})`} value={money(r.summary.netSales)} />
             <Stat label={t("reports.avgTicket")} value={money(r.summary.averageTicket)} />
             <Stat label={`${t("reports.refunds")} (${r.summary.refundCount})`} value={money(r.summary.refundTotal)} />
@@ -74,8 +77,8 @@ export function Reports() {
               {r.payments.map((p) => (
                 <div key={p.method} className="flex justify-between py-1"><span>{t(`checkout.${p.method}`)} ({p.count})</span><span className="num font-semibold">{money(p.amount)}</span></div>
               ))}
-              <div className="flex justify-between border-t py-1 text-sm text-slate-600"><span>{t("receipt.repayments")}</span><span className="num">{money(r.credit.repaymentsCash + r.credit.repaymentsTransfer)}</span></div>
-              <div className="flex justify-between py-1 text-sm text-slate-600"><span>{t("reports.discounts")}</span><span className="num">{money(r.summary.lineDiscounts + r.summary.cartDiscounts)}</span></div>
+              <div className="flex justify-between border-t py-1 text-sm text-muted"><span>{t("receipt.repayments")}</span><span className="num">{money(r.credit.repaymentsCash + r.credit.repaymentsTransfer)}</span></div>
+              <div className="flex justify-between py-1 text-sm text-muted"><span>{t("reports.discounts")}</span><span className="num">{money(r.summary.lineDiscounts + r.summary.cartDiscounts)}</span></div>
             </Card>
             <Card title={t("reports.byDay")}>
               <ByDayBars rows={r.byDay} money={money} />
@@ -112,8 +115,8 @@ function ByDayBars({ rows, money }: { rows: { day: string; count: number; amount
     <div className="space-y-1.5">
       {rows.map((r) => (
         <div key={r.day} className="flex items-center gap-2 text-sm">
-          <span className="num w-20 shrink-0 text-slate-500">{r.day.slice(5)}</span>
-          <div className="h-5 flex-1 rounded bg-slate-100">
+          <span className="num w-20 shrink-0 text-muted">{r.day.slice(5)}</span>
+          <div className="h-5 flex-1 rounded bg-surface">
             <div className="h-5 rounded bg-brand-500" style={{ width: `${(Math.max(0, r.amount) / max) * 100}%` }} />
           </div>
           <span className="num w-28 shrink-0 text-end font-semibold">{money(r.amount)}</span>

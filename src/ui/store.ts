@@ -7,8 +7,9 @@ import type { Staff } from "../core/staff";
 import { getOpenShift, type Shift } from "../core/shifts";
 import { DEFAULT_PRINTER, type PrinterConfig } from "../printing/printer";
 import { applyLanguage } from "../i18n";
+import { play } from "./sound";
 
-export type Screen = "checkout" | "sales" | "shift" | "customers" | "catalog" | "staff" | "reports" | "settings" | "audit";
+export type Screen = "checkout" | "sales" | "shift" | "customers" | "catalog" | "staff" | "reports" | "settings" | "audit" | "guide";
 
 export interface Toast {
   id: number;
@@ -104,6 +105,7 @@ export const usePos = create<PosState>((set, get) => ({
   },
 
   toast(kind, text) {
+    if (kind === "error") play("error");
     const id = Date.now() + Math.random();
     set({ toasts: [...get().toasts, { id, kind, text }] });
     setTimeout(() => set({ toasts: get().toasts.filter((t) => t.id !== id) }), kind === "error" ? 5000 : 2500);

@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { getSale, lineNames, listSales, refundSale, voidSale, type PaymentMethod, type SaleDetail } from "../../core/sales";
 import { attempt, Badge, Button, ConfirmReason, cx, Field, fmtDateTime, Input, Modal, Page, Table, today, useLoad, useMoney } from "../components/kit";
+import { Icon } from "../components/icons";
 import { printSale } from "../print";
 import { actor, ctx, useCan, usePos } from "../store";
 
@@ -18,22 +19,22 @@ export function Sales() {
     <Page
       title={t("sales.title")}
       actions={
-        <>
+        <div data-tour="sales-dates" className="flex flex-wrap items-center gap-2">
           <Input type="date" className="w-40" value={from} onChange={(e) => setFrom(e.target.value)} />
           <Input type="date" className="w-40" value={to} onChange={(e) => setTo(e.target.value)} />
           <Input className="w-48" placeholder={t("common.search")} value={q} onChange={(e) => setQ(e.target.value)} />
-        </>
+        </div>
       }
     >
-      <Table head={[t("sales.number"), t("common.date"), t("sales.cashier"), t("sales.customer"), t("sales.status"), t("sales.total")]} empty={t("sales.noSales")}>
-        {sales?.map((s) => (
-          <tr key={s.id} className="cursor-pointer hover:bg-slate-50" onClick={() => setOpen(s.id)}>
+      <Table head={[t("sales.number"), t("common.date"), t("sales.cashier"), t("sales.customer"), t("sales.status"), t("sales.total")]} empty={t("sales.noSales")} tour="sales-table">
+        {sales?.map((s, i) => (
+          <tr key={s.id} data-tour={i === 0 ? "sale-row-0" : undefined} className="cursor-pointer hover:bg-surface" onClick={() => setOpen(s.id)}>
             <td className="num px-3 py-2 font-semibold">{s.number}</td>
             <td className="num px-3 py-2">{fmtDateTime(s.created_at)}</td>
             <td className="px-3 py-2">{s.cashier_name}</td>
             <td className="px-3 py-2">{s.customer_name ?? "—"}</td>
             <td className="px-3 py-2"><StatusBadge kind={s.kind} status={s.status} /></td>
-            <td className={cx("num px-3 py-2 text-end font-bold", s.status === "voided" && "text-slate-400 line-through", s.total < 0 && "text-rose-700")}>{money(s.total)}</td>
+            <td className={cx("num px-3 py-2 text-end font-bold", s.status === "voided" && "text-muted line-through", s.total < 0 && "text-rose-700")}>{money(s.total)}</td>
           </tr>
         ))}
       </Table>
@@ -70,9 +71,9 @@ function SaleModal({ id, onClose, onChanged, onOpen }: { id: string; onClose: ()
       onClose={onClose}
       footer={
         <>
-          {sale.refund_of_id && <Button variant="ghost" onClick={() => onOpen(sale.refund_of_id!)}>↩ {sale.refund_of_id && t("sales.detail")}</Button>}
-          <Button onClick={() => printSale(sale.id, { reprint: true })}>🖨 {t("common.reprint")}</Button>
-          {isSale && canRefund && shift && <Button variant="secondary" onClick={() => setRefunding(true)}>↩ {t("sales.refundSale")}</Button>}
+          {sale.refund_of_id && <Button variant="ghost" onClick={() => onOpen(sale.refund_of_id!)}><Icon name="undo" className="size-4" /> {t("sales.detail")}</Button>}
+          <Button onClick={() => printSale(sale.id, { reprint: true })}><Icon name="print" className="size-4" /> {t("common.reprint")}</Button>
+          {isSale && canRefund && shift && <Button variant="secondary" onClick={() => setRefunding(true)}><Icon name="undo" className="size-4" /> {t("sales.refundSale")}</Button>}
           {voidable && <Button variant="danger" onClick={() => setVoiding(true)}>{t("sales.void")}</Button>}
         </>
       }
@@ -101,13 +102,13 @@ function SaleModal({ id, onClose, onChanged, onOpen }: { id: string; onClose: ()
         })}
       </Table>
       <div className="mt-4 grid gap-4 md:grid-cols-2">
-        <div className="space-y-1 rounded-xl bg-slate-50 p-3 text-sm">
+        <div className="space-y-1 rounded-xl bg-surface p-3 text-sm">
           <Row label={t("checkout.subtotal")} value={money(sale.subtotal)} />
           {sale.discount !== 0 && <Row label={t("checkout.discount")} value={money(-sale.discount)} />}
           {sale.rounding !== 0 && <Row label={t("checkout.rounding")} value={money(sale.rounding)} />}
           <Row label={t("common.total")} value={money(sale.total)} bold />
         </div>
-        <div className="space-y-1 rounded-xl bg-slate-50 p-3 text-sm">
+        <div className="space-y-1 rounded-xl bg-surface p-3 text-sm">
           <div className="font-semibold">{t("sales.payments")}</div>
           {sale.payments.map((p) => (
             <Row key={p.id} label={`${t(`checkout.${p.method}`)}${p.reference ? ` (${p.reference})` : ""}${p.change ? ` · ${t("checkout.change")} ${money(p.change)}` : ""}`} value={money(p.amount)} />
@@ -118,14 +119,14 @@ function SaleModal({ id, onClose, onChanged, onOpen }: { id: string; onClose: ()
         <div className="mt-4">
           <div className="mb-1 font-semibold">{t("sales.refunds")}</div>
           {sale.refunds.map((r) => (
-            <button key={r.id} onClick={() => onOpen(r.id)} className="flex w-full justify-between rounded-lg px-2 py-1 text-sm hover:bg-slate-50">
+            <button key={r.id} onClick={() => onOpen(r.id)} className="flex w-full justify-between rounded-lg px-2 py-1 text-sm hover:bg-surface">
               <span className="num">{r.number} · {fmtDateTime(r.created_at)} · {r.note}</span>
               <span className="num font-semibold text-rose-700">{money(r.total)}</span>
             </button>
           ))}
         </div>
       )}
-      {!voidable && isSale && canVoid && <p className="mt-3 text-xs text-slate-500">{t("sales.voidHint")}</p>}
+      {!voidable && isSale && canVoid && <p className="mt-3 text-xs text-muted">{t("sales.voidHint")}</p>}
 
       {voiding && (
         <ConfirmReason
@@ -203,7 +204,7 @@ function RefundDialog({ sale, onClose, onDone }: { sale: SaleDetail; onClose: ()
           const left = l.qty - l.refunded_qty;
           return (
             <div key={l.id} className="flex items-center justify-between gap-3">
-              <span className="flex-1">{i18n.language === "ar" ? n.ar : n.fr} <span className="num text-slate-500">×{left}</span></span>
+              <span className="flex-1">{i18n.language === "ar" ? n.ar : n.fr} <span className="num text-muted">×{left}</span></span>
               <Input type="number" min={0} max={left} className="num w-24" value={qty[l.id] ?? 0} onChange={(e) => setQty({ ...qty, [l.id]: Math.max(0, Math.min(left, Number(e.target.value) || 0)) })} />
             </div>
           );
@@ -211,7 +212,7 @@ function RefundDialog({ sale, onClose, onDone }: { sale: SaleDetail; onClose: ()
         <Field label={t("sales.refundMethod")}>
           <div className="flex gap-2">
             {(["cash", "transfer", ...(sale.customer_id ? ["credit"] : [])] as PaymentMethod[]).map((m) => (
-              <button key={m} onClick={() => setMethod(m)} className={cx("rounded-lg border-2 px-3 py-2 font-semibold", method === m ? "border-brand-600 bg-brand-50" : "border-slate-200")}>{t(`checkout.${m}`)}</button>
+              <button key={m} onClick={() => setMethod(m)} className={cx("rounded-xl px-3 py-2 font-semibold transition-all", method === m ? "bg-brand-50 text-brand-800 ring-2 ring-brand-600" : "bg-white ring-1 ring-line")}>{t(`checkout.${m}`)}</button>
             ))}
           </div>
         </Field>
