@@ -76,6 +76,8 @@ export interface SaleLineRow {
   staff_id: string | null;
   staff_name: string | null;
   position: number;
+  /** Units already given back through refunds (0 on refund rows). */
+  refunded_qty: number;
 }
 
 export interface PaymentRow {
@@ -412,7 +414,9 @@ export async function getSale(ctx: PosContext, id: string): Promise<SaleDetail |
   const sale = await one<SaleRow>(ctx.db, `${SALE_SELECT} WHERE s.id = ?`, [id]);
   if (!sale) return undefined;
   const lines = await ctx.db.select<SaleLineRow>(
-    `SELECT l.*, st.name AS staff_name FROM sale_line l LEFT JOIN staff st ON st.id = l.staff_id WHERE l.sale_id = ? ORDER BY l.position`,
+    `SELECT l.*, st.name AS staff_name,
+       COALESCE((SELECT -SUM(r.qty) FROM sale_line r WHERE r.refund_of_line_id = l.id), 0) AS refunded_qty
+     FROM sale_line l LEFT JOIN staff st ON st.id = l.staff_id WHERE l.sale_id = ? ORDER BY l.position`,
     [id],
   );
   const payments = await ctx.db.select<PaymentRow>("SELECT id, method, amount, tendered, change, reference FROM payment WHERE sale_id = ? ORDER BY created_at, rowid", [id]);

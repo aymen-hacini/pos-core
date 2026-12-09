@@ -1,0 +1,81 @@
+import { customerBalance } from "../core/customers";
+import { zReport } from "../core/reports";
+import { getSale } from "../core/sales";
+import { scopeShift } from "../core/reports";
+import { i18n } from "../i18n";
+import { staffEarnings, SERVICES_KEY } from "../modules/services";
+import { printBlocks } from "../printing/printer";
+import { customerStatement, saleReceipt, zReportReceipt, testPage, type ReceiptLabels, type ReceiptOptions } from "../printing/receipt";
+import { getCustomer, ledger } from "../core/customers";
+import { errorText } from "./components/kit";
+import { ctx, usePos } from "./store";
+
+/** Receipts follow the shop language (not the logged-in user's), optionally bilingual. */
+function receiptOptions(): ReceiptOptions {
+  const shop = usePos.getState().shop!;
+  const lang = shop.language;
+  const other = lang === "ar" ? "fr" : "ar";
+  return {
+    lang,
+    bilingual: shop.receipt_bilingual === 1,
+    numerals: shop.numerals,
+    labels: i18n.getResourceBundle(lang, "translation").receipt as ReceiptLabels,
+    altLabels: i18n.getResourceBundle(other, "translation").receipt as ReceiptLabels,
+  };
+}
+
+async function run(fn: () => Promise<void>): Promise<boolean> {
+  try {
+    await fn();
+    return true;
+  } catch (e) {
+    usePos.getState().toast("error", i18n.t("errors.printer", { message: errorText(e) }));
+    return false;
+  }
+}
+
+export function printSale(saleId: string, opts: { reprint?: boolean; openDrawer?: boolean } = {}) {
+  return run(async () => {
+    const { shop, printer } = usePos.getState();
+    const sale = await getSale(ctx(), saleId);
+    if (!sale || !shop) return;
+    const balance = sale.customer_id ? await customerBalance(ctx().db, sale.customer_id) : undefined;
+    const o = receiptOptions();
+    await printBlocks(printer, saleReceipt(shop, sale, o, { reprint: opts.reprint, customerBalance: balance }), {
+      dir: o.lang === "ar" ? "rtl" : "ltr",
+      openDrawer: opts.openDrawer,
+    });
+  });
+}
+
+export function printZ(shiftId: string) {
+  return run(async () => {
+    const { shop, printer, modules } = usePos.getState();
+    if (!shop) return;
+    const z = await zReport(ctx(), shiftId);
+    const earnings = modules.has(SERVICES_KEY) ? await staffEarnings(ctx().db, scopeShift(shiftId)) : undefined;
+    const o = receiptOptions();
+    await printBlocks(printer, zReportReceipt(shop, z, o, earnings), { dir: o.lang === "ar" ? "rtl" : "ltr" });
+  });
+}
+
+export function printTest() {
+  return run(async () => {
+    const { shop, printer } = usePos.getState();
+    if (!shop) return;
+    const o = receiptOptions();
+    await printBlocks(printer, testPage(shop, o, printer.paper), { dir: o.lang === "ar" ? "rtl" : "ltr", openDrawer: true });
+  });
+}
+
+export function printStatement(customerId: string) {
+  return run(async () => {
+    const { shop, printer } = usePos.getState();
+    const c = await getCustomer(ctx(), customerId);
+    if (!shop || !c) return;
+    const entries = (await ledger(ctx(), customerId)).slice(-40);
+    const o = receiptOptions();
+    const kind = (k: string) => i18n.getFixedT(o.lang)(`customers.kinds.${k}`);
+    await printBlocks(printer, customerStatement(shop, c, entries, o, kind), { dir: o.lang === "ar" ? "rtl" : "ltr" });
+  });
+}
