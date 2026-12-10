@@ -53,7 +53,7 @@
   },
   "plugins": {
     "updater": {
-      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDUyQ0FCMzZDOUI0OEZGMTMKUldRVC8waWJiTFBLVXJKVDFUNW53ZWhVVXU4cHlENmxxNmliZmV6Ky84RVRUUUJyV2JzSG40dy8K",
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDI0NzVBQkIxQzUwNjc2NkUKUldSdWRnYkZzYXQxSk11THBWcEZnYW5ONXQxdVQxNzFSd3NtMjBhdTQ2SGVQdWFlaWxMU1B1anYK",
       "endpoints": [
         "https://github.com/aymen-hacini/pos-core/releases/latest/download/latest.json"
       ],
