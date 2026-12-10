@@ -1,9 +1,14 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { deleteCategory, deleteItem, itemName, listCategories, listItems, saveCategory, saveItem, type Category, type Item } from "../../core/catalog";
+import { deleteCategory, deleteItem, findItemByBarcode, itemName, listCategories, listItems, saveCategory, saveItem, type Category, type Item } from "../../core/catalog";
+import { getItemPhoto, photoMap, setItemPhoto } from "../../core/photos";
+import { BARCODE_KEY, isValidGs1, nextInternalBarcode, normalizeBarcode } from "../../modules/barcode";
 import { getServiceDuration, setServiceDuration, SERVICES_KEY } from "../../modules/services";
 import { attempt, Badge, Button, cx, Field, Input, Modal, MoneyInput, Page, Select, Table, Toggle, useLoad, useMoney } from "../components/kit";
 import { Icon } from "../components/icons";
+import { PhotoPicker } from "../components/PhotoPicker";
+import { ScanListener, useScanner } from "../scanner";
+import { play } from "../sound";
 import { actor, ctx, usePos } from "../store";
 
 const COLORS = ["#2563eb", "#16a34a", "#9333ea", "#ea580c", "#db2777", "#0891b2", "#ca8a04", "#64748b", "#dc2626", "#0f766e"];
@@ -18,6 +23,19 @@ export function Catalog() {
   const [items, reloadItems] = useLoad(() => listItems(ctx(), { includeInactive: true, search: q }), [q]);
   const [editItem, setEditItem] = useState<Partial<Item> | null>(null);
   const [editCat, setEditCat] = useState<Partial<Category> | null>(null);
+  const [photos, reloadPhotos] = useLoad(() => photoMap(ctx().db), []);
+  const barcodeOn = usePos((s) => s.modules.has(BARCODE_KEY));
+  const [scanning, setScanning] = useState(false);
+  /** A scanned code opens that product, or a new product with the code filled in. */
+  const onCode = async (raw: string) => {
+    const code = normalizeBarcode(raw);
+    if (!code) return;
+    setScanning(false);
+    play("tap");
+    const found = await findItemByBarcode(ctx(), code);
+    setEditItem(found ?? { category_id: cat !== "all" && cat !== "none" ? cat : null, kind: "product", price: 0, barcode: code });
+  };
+  useScanner(onCode, barcodeOn && !editItem && !editCat && !scanning);
   const shown = (items ?? []).filter((i) => cat === "all" || (cat === "none" ? !i.category_id : i.category_id === cat));
 
   return (
@@ -26,6 +44,7 @@ export function Catalog() {
       actions={
         <>
           <Input className="w-56" placeholder={t("common.search")} value={q} onChange={(e) => setQ(e.target.value)} />
+          {barcodeOn && <Button data-tour="scan-add" onClick={() => setScanning(true)}><Icon name="scan" className="size-4" /> {t("catalog.scanAdd")}</Button>}
           <Button onClick={() => setEditCat({})}><Icon name="plus" className="size-4" /> {t("catalog.newCategory")}</Button>
           <Button data-tour="item-add" variant="primary" onClick={() => setEditItem({ category_id: cat !== "all" && cat !== "none" ? cat : null, kind: "service", price: 0 })}><Icon name="plus" className="size-4" /> {t("catalog.newItem")}</Button>
         </>
@@ -43,12 +62,20 @@ export function Catalog() {
           <CatButton active={cat === "none"} onClick={() => setCat("none")} label={t("catalog.noCategory")} />
         </aside>
         <div className="min-w-0 flex-1">
-          <Table tour="items-table" head={[t("common.name"), t("catalog.kind"), t("common.category"), t("common.price"), t("common.status")]}>
+          <Table tour="items-table" head={[t("common.name"), t("catalog.kind"), t("common.category"), ...(barcodeOn ? [t("catalog.barcode")] : []), t("common.price"), t("common.status")]}>
             {shown.map((i) => (
               <tr key={i.id} className="cursor-pointer hover:bg-surface" onClick={() => setEditItem(i)}>
-                <td className="px-3 py-2 font-semibold"><span className="me-2 inline-block size-3 rounded-full" style={{ background: i.color }} />{itemName(i, lang)}</td>
+                <td className="px-3 py-2 font-semibold">
+                  <span className="flex items-center gap-2.5">
+                    {photos?.get(i.id)
+                      ? <img src={photos.get(i.id)} alt="" className="size-9 shrink-0 rounded-lg object-cover ring-1 ring-line" />
+                      : <span className="grid size-9 shrink-0 place-items-center"><span className="size-3 rounded-full" style={{ background: i.color }} /></span>}
+                    {itemName(i, lang)}
+                  </span>
+                </td>
                 <td className="px-3 py-2">{t(`catalog.${i.kind}`)}</td>
                 <td className="px-3 py-2">{(() => { const c = cats?.find((x) => x.id === i.category_id); return c ? (lang === "ar" ? c.name_ar : c.name_fr) : "—"; })()}</td>
+                {barcodeOn && <td className="num px-3 py-2 text-sm text-muted" dir="ltr">{i.barcode ?? "—"}</td>}
                 <td className="num px-3 py-2">{money(i.price)}</td>
                 <td className="px-3 py-2">{i.active ? <Badge tone="green">{t("common.active")}</Badge> : <Badge>{t("common.inactive")}</Badge>}</td>
               </tr>
@@ -56,7 +83,8 @@ export function Catalog() {
           </Table>
         </div>
       </div>
-      {editItem && <ItemEditor value={editItem} categories={cats ?? []} onClose={() => setEditItem(null)} onSaved={() => { setEditItem(null); reloadItems(); }} />}
+      {editItem && <ItemEditor value={editItem} categories={cats ?? []} onClose={() => setEditItem(null)} onSaved={() => { setEditItem(null); reloadItems(); reloadPhotos(); }} />}
+      {scanning && <ScanDialog onClose={() => setScanning(false)} onCode={onCode} />}
       {editCat && <CategoryEditor value={editCat} onClose={() => setEditCat(null)} onSaved={() => { setEditCat(null); reloadCats(); reloadItems(); }} />}
     </Page>
   );
@@ -84,6 +112,10 @@ function ColorPicker({ value, onChange }: { value: string; onChange: (c: string)
 function ItemEditor({ value, categories, onClose, onSaved }: { value: Partial<Item>; categories: Category[]; onClose: () => void; onSaved: () => void }) {
   const { t, i18n } = useTranslation();
   const servicesOn = usePos((s) => s.modules.has(SERVICES_KEY));
+  const barcodeOn = usePos((s) => s.modules.has(BARCODE_KEY));
+  const [savedPhoto] = useLoad(() => (value.id ? getItemPhoto(ctx().db, value.id) : Promise.resolve(null)), [value.id]);
+  const [photo, setPhoto] = useState<string | null | undefined>(undefined);
+  const shownPhoto = photo === undefined ? savedPhoto ?? null : photo;
   const [v, setV] = useState({
     name_ar: value.name_ar ?? "",
     name_fr: value.name_fr ?? "",
@@ -109,7 +141,8 @@ function ItemEditor({ value, categories, onClose, onSaved }: { value: Partial<It
           <Button onClick={onClose}>{t("common.cancel")}</Button>
           <Button variant="primary" disabled={!(v.name_ar.trim() || v.name_fr.trim())} onClick={async () => {
             const ok = await attempt(async () => {
-              const id = await saveItem(ctx(), actor(), { ...v, id: value.id, barcode: v.barcode || null });
+              const id = await saveItem(ctx(), actor(), { ...v, id: value.id, barcode: normalizeBarcode(v.barcode) || null });
+              if (photo !== undefined && photo !== (savedPhoto ?? null)) await setItemPhoto(ctx(), actor(), id, photo);
               if (servicesOn && v.kind === "service" && dur !== null) await setServiceDuration(ctx(), actor(), id, dur);
             }, t("common.saved"));
             if (ok) onSaved();
@@ -118,9 +151,12 @@ function ItemEditor({ value, categories, onClose, onSaved }: { value: Partial<It
       }
     >
       <div className="space-y-3">
-        <div className="grid grid-cols-2 gap-3">
-          <Field label={t("common.nameAr")}><Input dir="rtl" autoFocus={i18n.language === "ar"} value={v.name_ar} onChange={(e) => set("name_ar", e.target.value)} /></Field>
-          <Field label={t("common.nameFr")}><Input dir="ltr" autoFocus={i18n.language === "fr"} value={v.name_fr} onChange={(e) => set("name_fr", e.target.value)} /></Field>
+        <div className="flex gap-4">
+          <PhotoPicker value={shownPhoto} onChange={setPhoto} />
+          <div className="min-w-0 flex-1 space-y-3">
+            <Field label={t("common.nameAr")}><Input dir="rtl" autoFocus={i18n.language === "ar"} value={v.name_ar} onChange={(e) => set("name_ar", e.target.value)} /></Field>
+            <Field label={t("common.nameFr")}><Input dir="ltr" autoFocus={i18n.language === "fr"} value={v.name_fr} onChange={(e) => set("name_fr", e.target.value)} /></Field>
+          </div>
         </div>
         <div className="grid grid-cols-3 gap-3">
           <Field label={t("catalog.kind")}>
@@ -142,7 +178,27 @@ function ItemEditor({ value, categories, onClose, onSaved }: { value: Partial<It
           {servicesOn && v.kind === "service" ? (
             <Field label={t("catalog.duration")}><MoneyInput value={dur ?? duration ?? 0} onChange={setDur} /></Field>
           ) : (
-            <Field label={t("catalog.barcode")}><Input value={v.barcode} onChange={(e) => set("barcode", e.target.value)} /></Field>
+            <div data-tour="barcode-field">
+              <Field
+                label={t("catalog.barcode")}
+                hint={v.barcode && /^\d+$/.test(v.barcode) && [8, 12, 13].includes(v.barcode.length) && !isValidGs1(v.barcode) ? t("catalog.barcodeCheck") : undefined}
+              >
+                <div className="flex gap-1.5">
+                  <Input
+                    dir="ltr"
+                    className="num min-w-0 flex-1"
+                    placeholder={barcodeOn ? t("catalog.barcodeScanHere") : ""}
+                    value={v.barcode}
+                    onChange={(e) => set("barcode", e.target.value)}
+                    // A scanner ends with Enter: keep it from submitting anything.
+                    onKeyDown={(e) => { if (e.key === "Enter") e.preventDefault(); }}
+                  />
+                  {barcodeOn && !v.barcode && (
+                    <Button size="sm" className="h-11" title={t("catalog.generateHint")} onClick={async () => set("barcode", await nextInternalBarcode(ctx().db))}>{t("catalog.generate")}</Button>
+                  )}
+                </div>
+              </Field>
+            </div>
           )}
         </div>
         <Field label={t("common.color")}><ColorPicker value={v.color} onChange={(c) => set("color", c)} /></Field>
@@ -173,6 +229,28 @@ function CategoryEditor({ value, onClose, onSaved }: { value: Partial<Category>;
         <Field label={t("common.nameAr")}><Input dir="rtl" value={ar} onChange={(e) => setAr(e.target.value)} /></Field>
         <Field label={t("common.nameFr")}><Input dir="ltr" value={fr} onChange={(e) => setFr(e.target.value)} /></Field>
         <Field label={t("common.color")}><ColorPicker value={color} onChange={setColor} /></Field>
+      </div>
+    </Modal>
+  );
+}
+
+/** Waits for a scan (or a typed code + Enter). */
+function ScanDialog({ onClose, onCode }: { onClose: () => void; onCode: (code: string) => void }) {
+  const { t } = useTranslation();
+  const [code, setCode] = useState("");
+  return (
+    <Modal title={t("catalog.scanAdd")} onClose={onClose}>
+      <ScanListener onScan={onCode} />
+      <div data-tour="scan-box" className="flex flex-col items-center gap-4 py-2 text-center">
+        <span className="relative grid size-24 place-items-center overflow-hidden rounded-3xl bg-brand-50 text-brand-700">
+          <Icon name="barcode" className="size-12" />
+          <span className="absolute inset-x-3 h-0.5 animate-[scanline_1.6s_ease-in-out_infinite] rounded-full bg-rose-500/80 shadow-[0_0_8px_rgba(244,63,94,.8)]" />
+        </span>
+        <p className="max-w-xs text-muted">{t("catalog.scanHint")}</p>
+        <div className="flex w-full max-w-xs gap-2">
+          <Input dir="ltr" className="num flex-1" placeholder={t("catalog.typeCode")} value={code} onChange={(e) => setCode(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && code.trim()) onCode(code); }} />
+          <Button variant="primary" disabled={!code.trim()} onClick={() => onCode(code)}>{t("common.confirm")}</Button>
+        </div>
       </div>
     </Modal>
   );

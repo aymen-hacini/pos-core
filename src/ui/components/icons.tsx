@@ -22,6 +22,10 @@ const paths: Record<string, string> = {
   download: "M12 4v11M7 10l5 5 5-5M5 20h14",
   minus: "M5 12h14",
   edit: "M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4",
+  tables: "M3 9h18M5 9l-1 10M19 9l1 10M8 9v6h8V9M12 5v4M9 5h6",
+  barcode: "M4 5v14M7 5v14M10.5 5v14M13 5v14M16.5 5v14M20 5v14",
+  photo: "M4 6h3l1.5-2h7L17 6h3v13H4zM12 16.5a3.5 3.5 0 1 0 0-7a3.5 3.5 0 0 0 0 7",
+  scan: "M4 8V5h3M17 5h3v3M20 16v3h-3M7 19H4v-3M7 12h10",
 };
 
 export function Icon({ name, className = "size-6" }: { name: keyof typeof paths | string; className?: string }) {

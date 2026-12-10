@@ -5,7 +5,7 @@ import { cx } from "../components/kit";
 import { play } from "../sound";
 import { usePos } from "../store";
 import { topLayer } from "../shortcuts";
-import { LESSONS, type Lesson, type Step } from "./lessons";
+import { LESSONS, lessonAvailable, type Lesson, type Step } from "./lessons";
 
 interface TourState {
   lesson: Lesson | null;
@@ -84,7 +84,7 @@ export function TourOverlay() {
   const [ready, setReady] = useState(false);
   const run = useRef(0);
 
-  const blocked = lesson && ((lesson.needsShift && !shift) || (lesson.needsModule && !modules.has(lesson.needsModule)));
+  const blocked = lesson && ((lesson.needsShift && !shift) || !lessonAvailable(lesson, modules));
   const current: Step | undefined = blocked ? { key: "needShift", screen: "shift", target: "open-shift" } : lesson?.steps[step];
   const textKey = blocked ? "tour.needShift" : lesson ? `tour.lessons.${lesson.id}.${current?.key}` : "";
 

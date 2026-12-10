@@ -120,6 +120,7 @@ export const inventoryModule: ModuleManifest = {
 
 export interface StockRow {
   item_id: string;
+  barcode: string | null;
   name_ar: string;
   name_fr: string;
   category_id: string | null;
@@ -146,11 +147,11 @@ export function listStock(ctx: PosContext, opts: { trackedOnly?: boolean; search
   if (opts.trackedOnly) where.push("i.track_stock = 1");
   if (opts.search?.trim()) {
     const q = opts.search.trim();
-    where.push("(i.name_ar LIKE ? OR i.name_fr LIKE ? OR i.barcode = ?)");
-    params.push(`%${q}%`, `%${q}%`, q);
+    where.push("(i.name_ar LIKE ? OR i.name_fr LIKE ? OR i.barcode LIKE ?)");
+    params.push(`%${q}%`, `%${q}%`, `${q}%`);
   }
   return ctx.db.select<StockRow>(
-    `SELECT i.id AS item_id, i.name_ar, i.name_fr, i.category_id, i.cost, i.price, i.track_stock,
+    `SELECT i.id AS item_id, i.barcode, i.name_ar, i.name_fr, i.category_id, i.cost, i.price, i.track_stock,
        COALESCE((SELECT SUM(qty_delta) FROM stock_movement m WHERE m.item_id = i.id), 0) AS qty,
        COALESCE(ss.min_qty, 0) AS min_qty,
        (SELECT MAX(created_at) FROM stock_movement m WHERE m.item_id = i.id) AS last_movement_at

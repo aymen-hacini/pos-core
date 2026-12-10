@@ -2,17 +2,19 @@ import { useTranslation } from "react-i18next";
 import { Icon } from "../components/icons";
 import { Page } from "../components/kit";
 import { SHORTCUT_SHEET } from "../shortcuts";
-import { LESSONS } from "../tour/lessons";
+import { LESSONS, lessonAvailable } from "../tour/lessons";
+import { usePos } from "../store";
 import { useTour } from "../tour/Tour";
 import { play } from "../sound";
 
 export function Guide() {
   const { t } = useTranslation();
+  const modules = usePos((s) => s.modules);
   return (
     <Page title={t("tour.title")}>
       <p className="mb-5 max-w-2xl text-muted">{t("tour.intro")}</p>
       <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-        {LESSONS.map((l) => (
+        {LESSONS.filter((l) => lessonAvailable(l, modules)).map((l) => (
           <button
             key={l.id}
             data-tour={`lesson-${l.id}`}
@@ -39,7 +41,7 @@ export function Guide() {
 export function ShortcutSheet() {
   const { t } = useTranslation();
   return (
-    <div className="grid gap-4 md:grid-cols-3" data-tour="shortcut-sheet">
+    <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4" data-tour="shortcut-sheet">
       {SHORTCUT_SHEET.map((g) => (
         <section key={g.group} className="rounded-[var(--radius-box)] bg-white p-4 ring-1 ring-line">
           <h3 className="mb-2 font-bold">{t(`shortcuts.groups.${g.group}`)}</h3>
