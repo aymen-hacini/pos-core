@@ -62,5 +62,10 @@ The database is `pos.db` in the app data folder (`%APPDATA%\dz.poscore.app` on W
 
 - **Phase 1 (this):** core, checkout, shifts and Z-report, kridi, services module.
 - **Phase 2:** inventory (done), queue and appointments, second device on the shop network, Excel/PDF export, auto-updater.
-- **Phase 3:** barcode retail module, suppliers, licensing per shop and module, cloud sync.
-- **Phase 4:** tables and kitchen tickets, SMS reminders, multi-branch.
+- **Phase 3:**
+  - Product photos: upload in the product editor, shown on checkout tiles and the stock list (stored locally, works offline).
+  - Barcode retail module (for shops that turn it on): add products by scanning, search and sell by barcode.
+  - Multiple checkout tabs (grocery, fast food, any shop that wants it): serve 2 or 3 customers at once and switch carts in one tap.
+  - Table status (cafés, restaurants): how many tables are free, occupied or reserved.
+  - Suppliers, licensing per shop and module, cloud sync.
+- **Phase 4:** full table service and kitchen tickets, SMS reminders, multi-branch.
