@@ -1,101 +1,27 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { itemName, listCategories, listItems, type Item } from "../../core/catalog";
-import { listCustomers, saveCustomer, type Customer } from "../../core/customers";
+import { findItemByBarcode, itemName, listCategories, listItems, saveItem, type Item } from "../../core/catalog";
+import { listCustomers, saveCustomer } from "../../core/customers";
+import { photoMap, setItemPhoto } from "../../core/photos";
 import { holdCart, listHeldCarts, recallCart } from "../../core/held";
 import { quickCashOptions } from "../../core/money";
 import { PRESETS } from "../../core/presets";
 import { computeTotals, createSale, type PaymentInput, type PaymentMethod } from "../../core/sales";
 import { listStaff, type Staff } from "../../core/staff";
 import { INVENTORY_KEY, stockMap, stockStatus } from "../../modules/inventory";
+import { BARCODE_KEY } from "../../modules/barcode";
 import { SERVICES_KEY } from "../../modules/services";
+import { freeTable, listTables, seatTable, TABLES_KEY, type DiningTable } from "../../modules/tables";
+import { activeTab, closeTab, cycleTab, MAX_TABS, openTab, switchTab, TABS_KEY, updateActive } from "../../modules/tabs";
+import { cartCount, EMPTY, usePersistentTabs, type Cart, type CartLine, type Tabs } from "../carts";
+import { useScanner } from "../scanner";
 import { attempt, Button, cx, errorText, Field, Input, Modal, MoneyInput, useLoad, useMoney, fmtTime } from "../components/kit";
 import { Icon } from "../components/icons";
+import { PhotoPicker } from "../components/PhotoPicker";
 import { useHotkeys } from "../shortcuts";
 import { play } from "../sound";
-import { TOUR_EVENT } from "../tour/Tour";
 import { printSale } from "../print";
 import { actor, ctx, useCan, usePos } from "../store";
-
-interface CartLine {
-  key: string;
-  itemId: string;
-  name_ar: string;
-  name_fr: string;
-  kind: "product" | "service";
-  listPrice: number;
-  unitPrice: number;
-  qty: number;
-  discount: number;
-  staffId: string | null;
-}
-
-interface Cart {
-  lines: CartLine[];
-  discount: number;
-  customer: Pick<Customer, "id" | "name" | "balance" | "credit_limit"> | null;
-}
-
-const EMPTY: Cart = { lines: [], discount: 0, customer: null };
-const STORAGE_KEY = "pos.cart";
-
-/** The cart survives a power cut or restart: it is mirrored to localStorage. */
-function readCart(): Cart {
-  try {
-    return { ...EMPTY, ...(JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "null") ?? {}) };
-  } catch {
-    return EMPTY;
-  }
-}
-
-// Lessons put the real cart aside and bring it back afterwards, whichever screen is open.
-// Registered once at module load, before any screen's listener, so it sees the real cart first.
-const TOUR_STASH = `${STORAGE_KEY}.tour`;
-window.addEventListener(TOUR_EVENT, (e) => {
-  const kind = (e as CustomEvent<string>).detail;
-  if (kind === "start" && localStorage.getItem(TOUR_STASH) === null) {
-    localStorage.setItem(TOUR_STASH, localStorage.getItem(STORAGE_KEY) ?? JSON.stringify(EMPTY));
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(EMPTY));
-  }
-  if (kind === "end") {
-    const saved = localStorage.getItem(TOUR_STASH);
-    if (saved !== null) localStorage.setItem(STORAGE_KEY, saved);
-    localStorage.removeItem(TOUR_STASH);
-  }
-});
-// If the app was closed in the middle of a lesson, restore the real cart on next start.
-if (localStorage.getItem(TOUR_STASH) !== null) {
-  localStorage.setItem(STORAGE_KEY, localStorage.getItem(TOUR_STASH)!);
-  localStorage.removeItem(TOUR_STASH);
-}
-
-function usePersistentCart(): [Cart, (c: Cart | ((c: Cart) => Cart)) => void] {
-  const [cart, setCart] = useState<Cart>(readCart);
-  useEffect(() => localStorage.setItem(STORAGE_KEY, JSON.stringify(cart)), [cart]);
-  return [cart, setCart];
-}
-
-/** USB barcode scanners type fast and end with Enter; detect that outside of inputs. */
-function useScanner(onScan: (code: string) => void) {
-  const buf = useRef({ text: "", last: 0 });
-  useEffect(() => {
-    const h = (e: KeyboardEvent) => {
-      const target = e.target as HTMLElement;
-      if (target.tagName === "INPUT" || target.tagName === "TEXTAREA") return;
-      const now = Date.now();
-      if (now - buf.current.last > 60) buf.current.text = "";
-      buf.current.last = now;
-      if (e.key === "Enter") {
-        if (buf.current.text.length >= 4) onScan(buf.current.text);
-        buf.current.text = "";
-      } else if (e.key.length === 1) {
-        buf.current.text += e.key;
-      }
-    };
-    window.addEventListener("keydown", h);
-    return () => window.removeEventListener("keydown", h);
-  }, [onScan]);
-}
 
 export function Checkout() {
   const { t, i18n } = useTranslation();
@@ -107,16 +33,26 @@ export function Checkout() {
   const vocab = PRESETS[shop.business_type].vocabulary;
   const servicesOn = modules.has(SERVICES_KEY);
   const inventoryOn = modules.has(INVENTORY_KEY);
+  const barcodeOn = modules.has(BARCODE_KEY);
+  const tablesOn = modules.has(TABLES_KEY);
+  const canCatalog = useCan("catalog.manage");
   const canDiscount = useCan("sale.discount");
   const canOverride = useCan("sale.price_override");
 
   const [categories] = useLoad(() => listCategories(ctx()), []);
-  const [items] = useLoad(() => listItems(ctx()), []);
+  const [items, reloadItems] = useLoad(() => listItems(ctx()), []);
+  const [photos, reloadPhotos] = useLoad(() => photoMap(ctx().db), []);
   const [staff] = useLoad(() => listStaff(ctx()), []);
   const workers = staff ?? [];
   const [cat, setCat] = useState<string | null>(null);
   const [search, setSearch] = useState("");
-  const [cart, setCart] = usePersistentCart();
+  const [tabState, setTabState] = usePersistentTabs();
+  const cart = activeTab(tabState);
+  const setCart = (c: Cart | ((c: Cart) => Cart)) => setTabState((s) => updateActive(s, typeof c === "function" ? c : () => c));
+  // Tables need one cart per table, so they bring tabs with them. Leftover tabs stay visible if the module is turned off.
+  const tabsOn = modules.has(TABS_KEY) || tablesOn || tabState.tabs.length > 1;
+  const [pickTable, setPickTable] = useState(false);
+  const [newProduct, setNewProduct] = useState<string | null>(null);
   const [currentStaff, setCurrentStaff] = useState<string | null>(null);
   const [editing, setEditing] = useState<CartLine | null>(null);
   const [paying, setPaying] = useState(false);
@@ -130,16 +66,49 @@ export function Checkout() {
   const gridRef = useRef<HTMLDivElement>(null);
   const cartEnd = useRef<HTMLLIElement>(null);
 
-  // A lesson may end while this screen is closed; pick the restored cart up then.
+  /** Switches tab. A tab left empty (just paid, or never used) closes, so the strip stays short. */
+  const goTab = (i: number) => {
+    setLastSale(null);
+    setTabState((s) => {
+      if (i === s.active) return s;
+      const left = s.tabs[s.active]!;
+      const next = switchTab(s, i);
+      return !left.lines.length && !left.table && s.tabs.length > 1 ? closeTab(next, s.active, EMPTY) : next;
+    });
+    setTimeout(() => searchRef.current?.focus(), 0);
+  };
+  const newTab = (seed: Cart = EMPTY) => {
+    setLastSale(null);
+    play("tap");
+    const cur = activeTab(tabState);
+    // An empty, unlinked cart is already a fresh tab: reuse it.
+    if (!cur.lines.length && !cur.table && !cur.customer) setTabState((s) => updateActive(s, () => seed));
+    else if (tabState.tabs.length >= MAX_TABS) usePos.getState().toast("error", t("checkout.tabsFull", { n: MAX_TABS }));
+    else setTabState((s) => openTab(s, seed));
+    setTimeout(() => searchRef.current?.focus(), 0);
+  };
+  const closeTabAt = async (i: number) => {
+    const c = tabState.tabs[i];
+    if (!c || c.lines.length) return;
+    play("remove");
+    if (c.table) await attempt(() => freeTable(ctx(), actor(), c.table!.id));
+    setTabState((s) => closeTab(s, i, EMPTY));
+  };
+  /** Opens the tab of a table, or a new tab for it (from the tables screen or the picker). */
+  const openTableTab = (table: { id: string; name: string }) => {
+    const i = tabState.tabs.findIndex((c) => c.table?.id === table.id);
+    if (i >= 0) return goTab(i);
+    newTab({ ...EMPTY, table });
+  };
+  const pending = usePos((s) => s.pendingTable);
   useEffect(() => {
-    const h = (e: Event) => {
-      const kind = (e as CustomEvent<string>).detail;
-      if (kind === "start") { setCart(EMPTY); setLastSale(null); }
-      if (kind === "end") setCart(readCart());
-    };
-    window.addEventListener(TOUR_EVENT, h);
-    return () => window.removeEventListener(TOUR_EVENT, h);
-  }, [setCart]);
+    // Read and clear in one step, so a second run of this effect (React dev mode) opens nothing twice.
+    const p = usePos.getState().pendingTable;
+    if (!p) return;
+    usePos.setState({ pendingTable: null });
+    openTableTab(p);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pending]);
 
   const visible = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -178,10 +147,11 @@ export function Checkout() {
     setCart((c) => ({ ...c, lines: c.lines.map((l) => (l.kind === "service" && !l.staffId ? { ...l, staffId: s.id } : l)) }));
   };
 
-  useScanner((code) => {
-    const item = items?.find((i) => i.barcode === code);
-    if (item) add(item);
-    else usePos.getState().toast("error", `${t("errors.item_unavailable")}: ${code}`);
+  useScanner(async (code) => {
+    const item = items?.find((i) => i.barcode === code) ?? (await findItemByBarcode(ctx(), code));
+    if (item?.active) add(item);
+    else if (barcodeOn && canCatalog && !item) { play("tap"); setNewProduct(code); }
+    else usePos.getState().toast("error", `${t(item ? "errors.item_unavailable" : "checkout.unknownBarcode")}: ${code}`);
   });
 
   const setLine = (key: string, patch: Partial<CartLine>) =>
@@ -195,7 +165,7 @@ export function Checkout() {
   const hold = async () => {
     if (!cart.lines.length) return;
     const label = cart.customer?.name ?? `${fmtTime(new Date().toISOString())} · ${money(totals.total)}`;
-    if (await attempt(() => holdCart(ctx(), label, cart, actor().id))) setCart(EMPTY);
+    if (await attempt(() => holdCart(ctx(), label, cart, actor().id))) setCart(cart.table ? { ...EMPTY, table: cart.table } : EMPTY);
   };
   const canPay = cart.lines.length > 0 && !missingStaff;
 
@@ -220,6 +190,9 @@ export function Checkout() {
     { keys: "F4", run: () => setDiscounting(true), enabled: canDiscount && cart.lines.length > 0 },
     { keys: "F8", run: () => void hold() },
     { keys: "F9", run: () => setShowHeld(true) },
+    { keys: "F6", run: () => newTab(), enabled: tabsOn },
+    { keys: "F7", run: () => goTab(cycleTab(tabState).active), enabled: tabsOn && tabState.tabs.length > 1 },
+    { keys: "F10", run: () => setPickTable(true), enabled: tablesOn },
     { keys: "F12|Mod+Enter", run: () => setPaying(true), enabled: canPay },
     { keys: "+", run: () => lastLine && bumpQty(lastLine, 1), enabled: !!lastLine },
     { keys: "-", run: () => lastLine && bumpQty(lastLine, -1), enabled: !!lastLine },
@@ -265,7 +238,7 @@ export function Checkout() {
             </div>
           )}
           <div className="flex items-center gap-2">
-            <div className="relative w-56 shrink-0">
+            <div data-tour="search" className="relative w-56 shrink-0">
               <Input
                 ref={searchRef}
                 className="w-56 ps-9"
@@ -291,16 +264,23 @@ export function Checkout() {
           </div>
         </div>
         <div ref={gridRef} onKeyDown={moveFocus} className="grid flex-1 auto-rows-min grid-cols-[repeat(auto-fill,minmax(148px,1fr))] content-start gap-2.5 overflow-y-auto px-4 pb-4">
-          {visible.map((i, idx) => (
+          {visible.map((i, idx) => {
+            const photo = photos?.get(i.id);
+            return (
             <button
               key={i.id}
               data-tile
               data-tour={idx < 2 ? `tile-${idx}` : undefined}
               onClick={() => add(i)}
-              className="group relative flex h-[92px] flex-col justify-between overflow-hidden rounded-[var(--radius-box)] bg-white p-3 text-start ring-1 ring-line transition-[transform,box-shadow] duration-100 hover:shadow-md hover:shadow-ink/5 hover:ring-slate-300 active:scale-[.97] focus-visible:ring-2 focus-visible:ring-brand-500"
+              className={cx(
+                "group relative flex h-[92px] overflow-hidden rounded-[var(--radius-box)] bg-white text-start ring-1 ring-line transition-[transform,box-shadow] duration-100 hover:shadow-md hover:shadow-ink/5 hover:ring-slate-300 active:scale-[.97] focus-visible:ring-2 focus-visible:ring-brand-500",
+                photo ? "gap-2.5 p-2" : "p-3",
+              )}
             >
-              <span className="absolute inset-y-0 start-0 w-1" style={{ background: i.color }} />
-              <span className="line-clamp-2 font-semibold leading-snug">{itemName(i, lang)}</span>
+              <span className="absolute inset-y-0 start-0 z-10 w-1" style={{ background: i.color }} />
+              {photo && <img src={photo} alt="" draggable={false} className="aspect-square h-full shrink-0 rounded-[calc(var(--radius-box)-4px)] bg-surface object-cover" />}
+              <span className={cx("flex min-w-0 flex-1 flex-col justify-between", photo && "py-1 pe-1")}>
+              <span className={cx("font-semibold leading-snug", photo ? "line-clamp-2 text-sm" : "line-clamp-2")}>{itemName(i, lang)}</span>
               <span className="flex items-end justify-between gap-1">
                 <span className="num text-sm text-muted">{money(i.price)}</span>
                 {(() => {
@@ -314,13 +294,45 @@ export function Checkout() {
                   );
                 })()}
               </span>
+              </span>
             </button>
-          ))}
+            );
+          })}
+          {visible.length === 0 && search.trim() && barcodeOn && canCatalog && /^\d{6,}$/.test(search.trim()) && (
+            <button onClick={() => { setNewProduct(search.trim()); setSearch(""); }} className="col-span-full rounded-[var(--radius-box)] border-2 border-dashed border-line p-4 text-start font-semibold text-brand-700 hover:border-brand-500">
+              + {t("checkout.createFromBarcode", { code: search.trim() })}
+            </button>
+          )}
         </div>
       </div>
 
       {/* Cart side: a strip of receipt paper */}
       <aside data-tour="cart" className="flex w-[372px] shrink-0 flex-col bg-white shadow-[-1px_0_0_var(--color-line)] rtl:shadow-[1px_0_0_var(--color-line)]">
+        {tabsOn && (
+          <TabStrip
+            state={tabState}
+            money={money}
+            onPick={goTab}
+            onNew={() => newTab()}
+            onClose={closeTabAt}
+          />
+        )}
+        {tablesOn && (
+          <div className="flex items-center gap-2 px-4 pt-2">
+            <button
+              data-tour="table-chip"
+              onClick={() => { play("tap"); setPickTable(true); }}
+              className={cx(
+                "flex items-center gap-2 rounded-full py-1 ps-1 pe-3 text-sm font-semibold transition-colors",
+                cart.table ? "bg-amber-50 text-amber-900 ring-1 ring-amber-200" : "text-muted hover:bg-surface",
+              )}
+            >
+              <span className={cx("grid size-7 place-items-center rounded-full", cart.table ? "bg-amber-500 text-white" : "bg-surface")}><Icon name="tables" className="size-4" /></span>
+              {cart.table ? t("tables.tableN", { name: cart.table.name }) : t("checkout.pickTable")}
+              <kbd className="hidden lg:inline-flex">F10</kbd>
+            </button>
+          </div>
+        )}
         <div className="flex items-center justify-between gap-2 px-4 pt-3 pb-2">
           <button data-tour="customer" onClick={() => { play("tap"); setPickCustomer(true); }} className="flex min-w-0 items-center gap-2 rounded-full py-1 ps-1 pe-3 text-start transition-colors hover:bg-surface">
             <span className="grid size-8 shrink-0 place-items-center rounded-full bg-surface text-muted"><Icon name="customers" className="size-4" /></span>
@@ -397,7 +409,7 @@ export function Checkout() {
           <div className="grid grid-cols-[auto_auto_1fr] gap-2 whitespace-nowrap">
             <Button data-tour="hold" size="sm" disabled={!cart.lines.length} onClick={hold} kbd="F8">{t("checkout.hold")}</Button>
             <Button data-tour="cart-discount" size="sm" disabled={!canDiscount || !cart.lines.length} onClick={() => setDiscounting(true)} kbd="F4">{t("checkout.discount")}</Button>
-            <Button size="sm" variant="ghost" className="text-rose-700" disabled={!cart.lines.length} onClick={() => { play("remove"); setCart(EMPTY); }}>{t("checkout.clear")}</Button>
+            <Button size="sm" variant="ghost" className="text-rose-700" disabled={!cart.lines.length} onClick={() => { play("remove"); setCart({ ...EMPTY, table: cart.table ?? null }); }}>{t("checkout.clear")}</Button>
           </div>
           <Button data-tour="pay" variant="success" size="xl" className="mt-2 w-full" disabled={!canPay} onClick={() => setPaying(true)}>
             {t("checkout.pay")}
@@ -431,7 +443,10 @@ export function Checkout() {
               });
               const change = payments.reduce((s, p) => s + (p.tendered !== undefined ? p.tendered - p.amount : 0), 0);
               play("success");
+              // The paid tab stays on screen, empty, to show the change; switching away closes it.
+              const paidTable = cart.table;
               setCart(EMPTY);
+              if (paidTable) void attempt(() => freeTable(ctx(), actor(), paidTable.id));
               setPaying(false);
               setLastSale({ ...res, change });
               const hasCash = payments.some((p) => p.method === "cash");
@@ -459,14 +474,47 @@ export function Checkout() {
           onPick={(c) => { setCart((x) => ({ ...x, customer: c })); setPickCustomer(false); }}
         />
       )}
+      {pickTable && (
+        <TablePicker
+          tabs={tabState}
+          current={cart.table?.id ?? null}
+          onClose={() => setPickTable(false)}
+          onPick={async (tb) => {
+            setPickTable(false);
+            if (!tb) {
+              if (cart.table && !cart.lines.length) await attempt(() => freeTable(ctx(), actor(), cart.table!.id));
+              setCart((c) => ({ ...c, table: null }));
+              return;
+            }
+            const i = tabState.tabs.findIndex((c) => c.table?.id === tb.id);
+            if (i >= 0) return goTab(i);
+            if (tb.status !== "occupied" && !(await attempt(() => seatTable(ctx(), actor(), tb.id)))) return;
+            const table = { id: tb.id, name: tb.name };
+            // Moving this order to another table frees the old one.
+            if (cart.table) await attempt(() => freeTable(ctx(), actor(), cart.table!.id));
+            setCart((c) => ({ ...c, table }));
+          }}
+        />
+      )}
+      {newProduct !== null && (
+        <QuickProduct
+          barcode={newProduct}
+          onClose={() => setNewProduct(null)}
+          onCreated={(item) => { setNewProduct(null); reloadItems(); reloadPhotos(); add(item); }}
+        />
+      )}
       {showHeld && (
         <HeldList
           onClose={() => setShowHeld(false)}
           onRecall={async (id) => {
             const held = await recallCart<Cart>(ctx(), id);
             if (held) {
-              if (cart.lines.length) await holdCart(ctx(), cart.customer?.name ?? fmtTime(new Date().toISOString()), cart, actor().id);
-              setCart(held.payload);
+              const payload = { ...EMPTY, ...held.payload, table: cart.table ?? held.payload.table ?? null };
+              if (cart.lines.length && tabsOn && tabState.tabs.length < MAX_TABS) newTab({ ...payload, table: held.payload.table ?? null });
+              else {
+                if (cart.lines.length) await holdCart(ctx(), cart.customer?.name ?? fmtTime(new Date().toISOString()), cart, actor().id);
+                setCart(payload);
+              }
             }
             setShowHeld(false);
           }}
@@ -780,6 +828,173 @@ function DiscountDialog({ subtotal, value, onClose, onSave }: { subtotal: number
         <MoneyInput autoFocus value={amount} onChange={setAmount} className="h-14 text-2xl" />
         <div className="grid grid-cols-4 gap-2">
           {[5, 10, 15, 20].map((p) => <Button key={p} onClick={() => pct(p)}>{p}%</Button>)}
+        </div>
+      </div>
+    </Modal>
+  );
+}
+
+/** One tab per customer (or table). Empty tabs show a close button; full ones must be paid, held or cleared. */
+function TabStrip({ state, money, onPick, onNew, onClose }: {
+  state: Tabs;
+  money: (n: number) => string;
+  onPick: (i: number) => void;
+  onNew: () => void;
+  onClose: (i: number) => void;
+}) {
+  const { t } = useTranslation();
+  return (
+    <div data-tour="cart-tabs" className="flex items-end gap-1 overflow-x-auto bg-surface/70 px-2 pt-2 shadow-[inset_0_-1px_0_var(--color-line)]">
+      {state.tabs.map((c, i) => {
+        const active = i === state.active;
+        const n = cartCount(c);
+        const label = c.table ? t("tables.tableN", { name: c.table.name }) : c.customer?.name ?? t("checkout.customerN", { n: i + 1 });
+        const total = c.lines.reduce((s, l) => s + l.qty * l.unitPrice - l.discount, 0) - c.discount;
+        return (
+          <div
+            key={i}
+            ref={active ? (el) => el?.scrollIntoView({ block: "nearest", inline: "nearest" }) : undefined}
+            className={cx(
+              "group relative flex min-w-[92px] max-w-[150px] shrink-0 items-center rounded-t-xl transition-colors",
+              active ? "bg-white shadow-[0_-1px_0_var(--color-line),1px_0_0_var(--color-line),-1px_0_0_var(--color-line)]" : "hover:bg-white/60",
+            )}
+          >
+            <button
+              data-tour={i === 0 ? "cart-tab-0" : undefined}
+              onClick={() => onPick(i)}
+              className="flex min-w-0 flex-1 flex-col px-3 py-1.5 text-start"
+            >
+              <span className={cx("flex items-center gap-1.5 truncate text-sm font-semibold", !active && "text-ink/70")}>
+                {c.table && <span className="size-1.5 shrink-0 rounded-full bg-amber-500" />}
+                <span className="truncate">{label}</span>
+              </span>
+              <span className="num truncate text-[11px] text-muted">{n ? `${n} · ${money(total)}` : t("checkout.tabEmpty")}</span>
+            </button>
+            {!c.lines.length && state.tabs.length > 1 && (
+              <button
+                aria-label={t("common.close")}
+                onClick={(e) => { e.stopPropagation(); onClose(i); }}
+                className="me-1 grid size-5 shrink-0 place-items-center rounded-full text-muted opacity-0 transition-opacity group-hover:opacity-100 hover:bg-line focus-visible:opacity-100"
+              >
+                ×
+              </button>
+            )}
+            {active && <span className="absolute inset-x-3 top-0 h-0.5 rounded-full bg-brand-600" />}
+          </div>
+        );
+      })}
+      <button
+        data-tour="cart-tab-new"
+        onClick={onNew}
+        disabled={state.tabs.length >= MAX_TABS}
+        title={`${t("checkout.newTab")} (F6)`}
+        className="mb-1 ms-0.5 flex h-8 shrink-0 items-center gap-1 rounded-full px-2.5 text-sm font-semibold text-brand-700 hover:bg-white disabled:opacity-40"
+      >
+        <Icon name="plus" className="size-4" />
+        <kbd className="hidden xl:inline-flex">F6</kbd>
+      </button>
+    </div>
+  );
+}
+
+const TABLE_TONE: Record<DiningTable["status"], string> = {
+  free: "bg-emerald-50 text-emerald-900 ring-emerald-200 hover:ring-emerald-400",
+  occupied: "bg-amber-50 text-amber-900 ring-amber-200 hover:ring-amber-400",
+  reserved: "bg-sky-50 text-sky-900 ring-sky-200 hover:ring-sky-400",
+};
+
+function TablePicker({ tabs, current, onClose, onPick }: {
+  tabs: Tabs;
+  current: string | null;
+  onClose: () => void;
+  onPick: (t: DiningTable | null) => void;
+}) {
+  const { t } = useTranslation();
+  const [tables] = useLoad(() => listTables(ctx()), []);
+  return (
+    <Modal
+      title={t("checkout.pickTable")}
+      onClose={onClose}
+      footer={<>
+        {current && <Button variant="ghost" className="me-auto" onClick={() => onPick(null)}>{t("checkout.noTable")}</Button>}
+        <Button onClick={() => { onClose(); usePos.getState().go("tables"); }}>{t("tables.floor")}</Button>
+      </>}
+    >
+      {tables && !tables.length && <p className="text-center text-muted">{t("tables.empty")}</p>}
+      <div className="grid grid-cols-[repeat(auto-fill,minmax(96px,1fr))] gap-2">
+        {tables?.map((tb) => {
+          const hasTab = tabs.tabs.some((c) => c.table?.id === tb.id);
+          return (
+            <button
+              key={tb.id}
+              onClick={() => { play("tap"); onPick(tb); }}
+              className={cx("relative flex h-20 flex-col items-center justify-center rounded-xl ring-1 transition-all", TABLE_TONE[tb.status], current === tb.id && "ring-2 ring-ink")}
+            >
+              <span className="text-xl font-bold">{tb.name}</span>
+              <span className="text-xs">{t(`tables.status.${tb.status}`)}{tb.status === "reserved" && tb.reserved_at ? ` · ${tb.reserved_at}` : ""}</span>
+              {hasTab && <span className="absolute top-1.5 end-1.5 size-2 rounded-full bg-amber-500" />}
+            </button>
+          );
+        })}
+      </div>
+    </Modal>
+  );
+}
+
+/** An unknown barcode was scanned: create the product in a few seconds and sell it right away. */
+function QuickProduct({ barcode, onClose, onCreated }: { barcode: string; onClose: () => void; onCreated: (item: Item) => void }) {
+  const { t, i18n } = useTranslation();
+  const [categories] = useLoad(() => listCategories(ctx()), []);
+  const [name, setName] = useState("");
+  const [price, setPrice] = useState<number | null>(null);
+  const [categoryId, setCategoryId] = useState<string>("");
+  const [photo, setPhoto] = useState<string | null>(null);
+  const save = async () => {
+    if (!name.trim() || price === null) return;
+    let item: Item | undefined;
+    const ok = await attempt(async () => {
+      const lang = i18n.language as "ar" | "fr";
+      const color = categories?.find((c) => c.id === categoryId)?.color;
+      const id = await saveItem(ctx(), actor(), {
+        category_id: categoryId || null,
+        name_ar: lang === "ar" ? name : "",
+        name_fr: lang === "fr" ? name : "",
+        kind: "product",
+        price,
+        barcode,
+        color,
+      });
+      if (photo) await setItemPhoto(ctx(), actor(), id, photo);
+      item = await findItemByBarcode(ctx(), barcode);
+    }, t("common.saved"));
+    if (ok && item) onCreated(item);
+  };
+  return (
+    <Modal
+      title={t("checkout.newProductTitle")}
+      onClose={onClose}
+      footer={<><Button onClick={onClose}>{t("common.cancel")}</Button><Button variant="primary" disabled={!name.trim() || price === null} onClick={save}>{t("checkout.createAndAdd")}</Button></>}
+    >
+      <div className="space-y-3">
+        <div className="flex items-center gap-2 rounded-xl bg-surface px-3 py-2 text-sm">
+          <Icon name="barcode" className="size-5 text-muted" />
+          <span className="num font-semibold" dir="ltr">{barcode}</span>
+          <span className="ms-auto text-muted">{t("checkout.unknownBarcode")}</span>
+        </div>
+        <div className="flex gap-3">
+          <PhotoPicker value={photo} onChange={setPhoto} size="sm" />
+          <div className="min-w-0 flex-1 space-y-3">
+            <Field label={t("common.name")}><Input autoFocus value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => e.key === "Enter" && void save()} /></Field>
+            <div className="grid grid-cols-2 gap-3">
+              <Field label={t("common.price")}><MoneyInput value={price} onChange={setPrice} onEnter={save} /></Field>
+              <Field label={t("common.category")}>
+                <select className="h-11 w-full rounded-xl bg-white px-3 ring-1 ring-line" value={categoryId} onChange={(e) => setCategoryId(e.target.value)}>
+                  <option value="">{t("catalog.noCategory")}</option>
+                  {categories?.map((c) => <option key={c.id} value={c.id}>{i18n.language === "ar" ? c.name_ar : c.name_fr}</option>)}
+                </select>
+              </Field>
+            </div>
+          </div>
         </div>
       </div>
     </Modal>

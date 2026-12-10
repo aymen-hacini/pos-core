@@ -9,7 +9,7 @@ import { DEFAULT_PRINTER, type PrinterConfig } from "../printing/printer";
 import { applyLanguage } from "../i18n";
 import { play } from "./sound";
 
-export type Screen = "checkout" | "sales" | "shift" | "customers" | "catalog" | "inventory" | "taxes" | "staff" | "reports" | "settings" | "audit" | "guide";
+export type Screen = "checkout" | "sales" | "shift" | "customers" | "catalog" | "inventory" | "tables" | "taxes" | "staff" | "reports" | "settings" | "audit" | "guide";
 
 export interface Toast {
   id: number;
@@ -29,6 +29,8 @@ interface PosState {
   screen: Screen;
   permissions: Record<string, boolean>;
   toasts: Toast[];
+  /** Set by the tables screen; the checkout opens (or creates) that table's tab. */
+  pendingTable: { id: string; name: string } | null;
   init(ctx: PosContext, demo: boolean): Promise<void>;
   refresh(): Promise<void>;
   refreshShift(): Promise<void>;
@@ -42,7 +44,7 @@ const ACTIONS_TO_CACHE: Action[] = [
   "sale.create", "sale.discount", "sale.price_override", "sale.void", "sale.refund", "sale.credit",
   "catalog.manage", "staff.manage", "customer.manage", "customer.repayment", "customer.adjust",
   "shift.open", "shift.close", "cash.move", "reports.view", "settings.manage", "audit.view",
-  "services.commissions.manage", "inventory.manage", "taxes.view",
+  "services.commissions.manage", "inventory.manage", "taxes.view", "tables.manage",
 ];
 
 export const usePos = create<PosState>((set, get) => ({
@@ -57,6 +59,7 @@ export const usePos = create<PosState>((set, get) => ({
   screen: "checkout",
   permissions: {},
   toasts: [],
+  pendingTable: null,
 
   async init(ctx, demo) {
     set({ ctx, demo });

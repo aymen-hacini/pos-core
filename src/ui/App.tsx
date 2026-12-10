@@ -4,6 +4,7 @@ import { openBrowserDb } from "../adapters/browser-db";
 import { backupNow, isTauri, openTauriDb } from "../adapters/tauri-db";
 import type { PosContext } from "../core/context";
 import { migrate } from "../core/db/migrate";
+import { seedPermissions } from "../core/permissions";
 import { systemClock } from "../core/util";
 import { registry } from "../modules";
 import { setPreviewHandler } from "../printing/printer";
@@ -25,6 +26,7 @@ import { Settings } from "./screens/Settings";
 import { Setup } from "./screens/Setup";
 import { ShiftScreen } from "./screens/Shift";
 import { StaffScreen } from "./screens/Staff";
+import { Tables } from "./screens/Tables";
 import { Taxes } from "./screens/Taxes";
 import { usePos, useCan, type Screen } from "./store";
 
@@ -32,6 +34,9 @@ async function boot(): Promise<{ ctx: PosContext; demo: boolean }> {
   const demo = !isTauri();
   const db = demo ? await openBrowserDb() : (await openTauriDb()).db;
   await migrate(db, registry);
+  // Modules added in an update bring new permissions; give them their default roles
+  // (INSERT OR IGNORE, so choices the owner already made are kept).
+  await seedPermissions(db, registry.all());
   return { ctx: { db, registry, clock: systemClock }, demo };
 }
 
@@ -82,6 +87,7 @@ export function App() {
 
 const NAV: { screen: Screen; action?: Parameters<typeof useCan>[0]; module?: string }[] = [
   { screen: "checkout" },
+  { screen: "tables", module: "tables" },
   { screen: "sales" },
   { screen: "shift" },
   { screen: "customers" },
@@ -155,6 +161,7 @@ function Shell() {
         {demo && <div className="bg-brass-soft px-4 py-1 text-center text-xs text-brass">{t("app.demo")}</div>}
         <div key={screen} className="min-h-0 flex-1 animate-fade">
           {screen === "checkout" && <Checkout />}
+          {screen === "tables" && <Tables />}
           {screen === "sales" && <Sales />}
           {screen === "shift" && <ShiftScreen />}
           {screen === "customers" && <Customers />}

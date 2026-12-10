@@ -1,12 +1,16 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { itemName } from "../../core/catalog";
+import { photoMap } from "../../core/photos";
+import { BARCODE_KEY } from "../../modules/barcode";
 import {
   adjustStock, countStock, itemMovements, listStock, restock, setStockSettings, stockStatus, stockValue, type StockRow, type StockStatus,
 } from "../../modules/inventory";
 import { attempt, Badge, Button, cx, Field, fmtDateTime, Input, Modal, MoneyInput, Page, Select, Stat, Table, Toggle, useLoad, useMoney } from "../components/kit";
 import { Icon } from "../components/icons";
-import { actor, ctx, useCan } from "../store";
+import { useScanner } from "../scanner";
+import { play } from "../sound";
+import { actor, ctx, useCan, usePos } from "../store";
 
 type Filter = "all" | "tracked" | "alert";
 type Action = "restock" | "count" | "adjust" | "settings" | "history";
@@ -23,6 +27,15 @@ export function Inventory() {
   const [rows, reload] = useLoad(() => listStock(ctx(), { search: q }), [q]);
   const [value, reloadValue] = useLoad(() => stockValue(ctx()), []);
   const [open, setOpen] = useState<{ row: StockRow; action: Action } | null>(null);
+  const [photos] = useLoad(() => photoMap(ctx().db), []);
+  const barcodeOn = usePos((s) => s.modules.has(BARCODE_KEY));
+  // Delivery day: scan each carton to receive it.
+  useScanner((code) => {
+    const row = rows?.find((r) => r.barcode === code);
+    if (!row) return usePos.getState().toast("error", `${t("checkout.unknownBarcode")}: ${code}`);
+    play("tap");
+    setOpen({ row, action: canManage ? "restock" : "history" });
+  }, barcodeOn && !open);
   const done = () => { setOpen(null); reload(); reloadValue(); };
 
   const all = rows ?? [];
@@ -32,7 +45,10 @@ export function Inventory() {
   return (
     <Page
       title={t("inventory.title")}
-      actions={<Input className="w-56" placeholder={t("common.search")} value={q} onChange={(e) => setQ(e.target.value)} />}
+      actions={<>
+        {barcodeOn && canManage && <span data-tour="inventory-scan" className="hidden items-center gap-1.5 text-sm text-muted lg:flex"><Icon name="barcode" className="size-4" />{t("inventory.scanToRestock")}</span>}
+        <Input className="w-56" placeholder={t("common.search")} value={q} onChange={(e) => setQ(e.target.value)} />
+      </>}
     >
       <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Stat label={t("inventory.units")} value={value?.units ?? "…"} />
@@ -58,7 +74,15 @@ export function Inventory() {
           const status = stockStatus(r);
           return (
             <tr key={r.item_id} className="hover:bg-surface">
-              <td className="px-3 py-2 font-semibold">{itemName(r, lang)}</td>
+              <td className="px-3 py-2 font-semibold">
+                <span className="flex items-center gap-2.5">
+                  {photos?.get(r.item_id) ? <img src={photos.get(r.item_id)} alt="" className="size-9 shrink-0 rounded-lg object-cover ring-1 ring-line" /> : <span className="size-9 shrink-0 rounded-lg bg-surface" />}
+                  <span className="min-w-0">
+                    <span className="block truncate">{itemName(r, lang)}</span>
+                    {barcodeOn && r.barcode && <span className="num block text-xs font-normal text-muted">{r.barcode}</span>}
+                  </span>
+                </span>
+              </td>
               <td className={cx("num px-3 py-2 text-lg font-bold", r.track_stock === 1 && status === "out" && "text-rose-700")}>{r.track_stock ? r.qty : "—"}</td>
               <td className="num px-3 py-2">{r.track_stock ? r.min_qty : "—"}</td>
               <td className="px-3 py-2">{r.track_stock ? <Badge tone={TONE[status]}>{t(`inventory.status.${status}`)}</Badge> : <Badge>{t("inventory.untracked")}</Badge>}</td>

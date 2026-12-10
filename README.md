@@ -10,6 +10,10 @@ Offline-first point of sale for Algerian shops: one shared core plus vertical mo
 - **Thermal receipts** on generic 58/80 mm ESC/POS printers (USB through Windows, network, or COM port). Arabic is rendered to an image, so printers without an Arabic code page work. Drawer kick through the printer.
 - **Inventory module:** stock per product from an append-only ledger. Sales take stock out, refunds and voids put it back; goods received (updates the cost), stock counts and adjustments with a reason. Low-stock alerts, stock value at cost and retail, stock shown on checkout tiles.
 - **Taxes module (estimates, not tax advice):** IFU estimate from the year's sales (5% goods, 12% services, 0.5% auto-entrepreneur, minimum, 8M ceiling warning), CASNOS and CNAS estimates, a calendar of G12, instalments, G12 bis, G50 ter and DAS with paid marks and IFU late-penalty estimates, and a guide to the forms. All rates live in `src/modules/taxes/rules.ts`.
+- **Product photos:** pick a picture in the product editor; it is cropped and shrunk to a ~10 KB thumbnail stored in the database (works offline, included in backups). Shown on checkout tiles, the catalog and the stock list.
+- **Barcode module:** scan a known code to sell it; scan an unknown code at the checkout to create the product (name, price, photo) and sell it in one step; "Scan to add" in the catalog; scan a carton in the stock screen to receive it; search by the first digits of a code; in-store EAN-13 codes (prefix 200) for loose goods; check-digit warning on typos.
+- **Several open carts (tabs):** serve 2 or 3 customers at once, one tab each (F6 new, F7 next). Carts survive a restart. A paid tab shows the change, then closes when you move on.
+- **Tables module (cafés, fast food):** floor view with free / occupied / reserved counts, seating, reservations (name, time, phone), quick setup ("add 10 tables"), zones. A table's order is a checkout tab; paying it frees the table.
 - **Barbershop module:** barber on every service line, commission rules (percent or fixed), earnings report.
 - **Trust:** PIN login, role permissions, audit log, history that cannot be edited (enforced by database triggers), hourly local backups kept 30 days.
 
@@ -30,6 +34,9 @@ src/
     services/      barbershop module: commissions and earnings
     inventory/     stock ledger, restock, counts, low-stock alerts
     taxes/         IFU / CASNOS / CNAS estimates and declaration calendar
+    barcode/       GS1 check digits, in-store codes
+    tabs/          several open carts (pure state helpers)
+    tables/        floor, table status, reservations
   printing/        receipt layouts, canvas rendering, ESC/POS encoding
   adapters/        Tauri bridge (desktop) and sql.js (browser demo)
   ui/              React screens
@@ -64,5 +71,7 @@ The database is `pos.db` in the app data folder (`%APPDATA%\dz.poscore.app` on W
 
 - **Phase 1 (this):** core, checkout, shifts and Z-report, kridi, services module.
 - **Phase 2:** inventory (done), queue and appointments, second device on the shop network, Excel/PDF export, auto-updater.
-- **Phase 3:** barcode retail module, suppliers, licensing per shop and module, cloud sync.
-- **Phase 4:** tables and kitchen tickets, SMS reminders, multi-branch.
+- **Phase 3:**
+  - Done: product photos, barcode module, several open carts, table status.
+  - Next: cloud sync on Supabase (owner views one or several shops from a phone), licensing per shop and module, suppliers.
+- **Phase 4:** full table service and kitchen tickets, SMS reminders, multi-branch.

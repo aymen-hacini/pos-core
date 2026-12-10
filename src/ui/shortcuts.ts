@@ -96,6 +96,9 @@ export const SHORTCUT_SHEET: { group: string; items: { keys: string; label: stri
       { keys: "F4", label: "discount" },
       { keys: "F8", label: "hold" },
       { keys: "F9", label: "recall" },
+      { keys: "F6", label: "newTab" },
+      { keys: "F7", label: "nextTab" },
+      { keys: "F10", label: "table" },
       { keys: "F12", label: "pay" },
     ],
   },
@@ -107,6 +110,13 @@ export const SHORTCUT_SHEET: { group: string; items: { keys: string; label: stri
       { keys: "Alt+1 Alt+2 Alt+3", label: "method" },
       { keys: "Enter", label: "confirm" },
       { keys: "Esc", label: "close" },
+    ],
+  },
+  {
+    group: "tables",
+    items: [
+      { keys: "1 2 3", label: "tableFilter" },
+      { keys: "0", label: "tableAll" },
     ],
   },
   {

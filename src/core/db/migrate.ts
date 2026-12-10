@@ -1,8 +1,11 @@
 import type { Db } from "./types";
 import type { Migration, ModuleRegistry } from "../modules";
-import { CORE_SCHEMA_V1 } from "./schema-core";
+import { CORE_SCHEMA_V1, CORE_SCHEMA_V2 } from "./schema-core";
 
-export const CORE_MIGRATIONS: Migration[] = [{ id: "core/0001", sql: CORE_SCHEMA_V1 }];
+export const CORE_MIGRATIONS: Migration[] = [
+  { id: "core/0001", sql: CORE_SCHEMA_V1 },
+  { id: "core/0002", sql: CORE_SCHEMA_V2 },
+];
 
 /**
  * Applies core migrations, then every registered module's migrations, each in

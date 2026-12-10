@@ -18,7 +18,7 @@ export const fr = {
   },
   nav: {
     guide: "Guide", checkout: "Caisse", sales: "Ventes", shift: "Caisse du jour", customers: "Clients", catalog: "Catalogue", inventory: "Stock", taxes: "Impôts",
-    staff: "Équipe", reports: "Rapports", settings: "Paramètres", audit: "Journal", lock: "Verrouiller",
+    tables: "Tables", staff: "Équipe", reports: "Rapports", settings: "Paramètres", audit: "Journal", lock: "Verrouiller",
   },
   setup: {
     title: "Bienvenue", subtitle: "Configurons votre commerce. Tout reste modifiable plus tard.",
@@ -39,6 +39,9 @@ export const fr = {
     exact: "Montant exact", done: "Vente enregistrée", newSale: "Nouvelle vente", splitHint: "Ajoutez plusieurs paiements pour un paiement partagé.",
     addPayment: "Ajouter", payments: "Paiements", confirmPay: "Valider la vente", needCustomer: "Choisissez un client pour un crédit",
     balance: "Solde", creditLimit: "Plafond", lineStaff: "Fait par",
+    tabsFull: "Maximum {{n}} paniers ouverts", newTab: "Nouveau client", customerN: "Client {{n}}", tabEmpty: "vide",
+    pickTable: "Choisir une table", noTable: "Sans table", unknownBarcode: "Code-barres inconnu",
+    createFromBarcode: "Créer un produit avec le code {{code}}", newProductTitle: "Nouveau produit scanné", createAndAdd: "Créer et ajouter",
   },
   sales: {
     title: "Ventes", number: "N°", cashier: "Caissier", customer: "Client", total: "Total", status: "Statut",
@@ -65,6 +68,10 @@ export const fr = {
   catalog: {
     title: "Catalogue", categories: "Catégories", newCategory: "Nouvelle catégorie", newItem: "Nouveau", kind: "Type",
     service: "Service", product: "Produit", barcode: "Code-barres", duration: "Durée (min)", noCategory: "Sans catégorie",
+    addPhoto: "Photo", changePhoto: "Changer", removePhoto: "Retirer la photo",
+    scanAdd: "Scanner pour ajouter", scanHint: "Scannez le code-barres du produit. S'il existe, sa fiche s'ouvre ; sinon, une nouvelle fiche est créée avec ce code.",
+    typeCode: "Ou tapez le code", barcodeScanHere: "Scannez ou tapez", generate: "Générer", generateHint: "Code interne (commence par 200) pour les produits en vrac ou sans code",
+    barcodeCheck: "Le dernier chiffre ne correspond pas : vérifiez le code.",
   },
   staff: {
     title: "Équipe", new: "Nouveau membre", role: "Rôle", pin: "Code PIN", pinHint: "Laisser vide : ne peut pas se connecter (ex. coiffeur)",
@@ -75,7 +82,8 @@ export const fr = {
     permissions: "Permissions",
   },
   inventory: {
-    title: "Stock", onHand: "En stock", minQty: "Seuil d'alerte", minQtyHint: "Alerte quand le stock descend à ce niveau ou moins.",
+    title: "Stock",
+    scanToRestock: "Scannez un produit pour faire une entrée", onHand: "En stock", minQty: "Seuil d'alerte", minQtyHint: "Alerte quand le stock descend à ce niveau ou moins.",
     lastMove: "Dernier mouvement", units: "Unités en stock", costValue: "Valeur au coût", retailValue: "Valeur à la vente", alerts: "Alertes stock",
     missingCost: "{{count}} produit(s) sans coût : la valeur au coût est incomplète.",
     filter: { tracked: "Suivis", alert: "À commander", all: "Tous les produits" },
@@ -88,6 +96,17 @@ export const fr = {
     reasons: { broken: "Cassé", expired: "Périmé", ownUse: "Usage interne", gift: "Offert", lost: "Perdu / volé" },
     track: "Suivre le stock de ce produit", kind: "Mouvement", noMoves: "Aucun mouvement",
     kinds: { sale: "Vente", refund: "Retour", void: "Annulation", restock: "Entrée", adjust: "Ajustement", count: "Inventaire" },
+  },
+  tables: {
+    title: "Tables", floor: "Plan des tables", all: "Toutes", tableN: "Table {{name}}", mainRoom: "Salle",
+    status: { free: "Libre", occupied: "Occupée", reserved: "Réservée" },
+    new: "Nouvelle table", addMany: "Ajouter des tables", addManyHint: "Les tables sont numérotées à la suite (1, 2, 3…). Vous pourrez les renommer.",
+    howMany: "Combien ?", added: "{{count}} table(s) ajoutée(s)", name: "Nom ou numéro", seats: "Places", area: "Zone", areaHint: "Ex. : Terrasse, Étage. Les tables sont regroupées par zone.",
+    empty: "Aucune table. Ajoutez vos tables pour voir d'un coup d'œil celles qui sont libres, occupées ou réservées.",
+    tapToSeat: "Touchez pour installer", noOrder: "Pas encore de commande", since: "depuis {{time}}",
+    seat: "Installer des clients", arrived: "Les clients sont arrivés", openOrder: "Ouvrir la commande", free: "Libérer la table",
+    payFirst: "La commande n'est pas encore payée : encaissez-la à la caisse, la table se libère toute seule.",
+    reserve: "Réserver", reservedFor: "Au nom de", time: "Heure", cancelReservation: "Annuler la réservation",
   },
   reports: {
     title: "Rapports", summary: "Résumé", net: "Net", sales: "Ventes", avgTicket: "Panier moyen", refunds: "Remboursements",
@@ -105,8 +124,8 @@ export const fr = {
     autoPrint: "Imprimer automatiquement après chaque vente", testPrint: "Imprimer un test", modules: "Modules",
     backup: "Sauvegarde", backupDir: "Dossier de sauvegarde (clé USB ou 2ᵉ disque)", backupNow: "Sauvegarder maintenant",
     backupDone: "Sauvegarde créée : {{path}}", backupHint: "Sauvegarde automatique toutes les heures et à la fermeture de caisse, 30 jours conservés.",
-    moduleNames: { services: "Services et équipe (commissions)", inventory: "Stock (entrées, inventaire, alertes)", taxes: "Impôts et cotisations (IFU, CASNOS, échéancier)" },
-    unavailableModules: "Bientôt : file d'attente, rendez-vous, codes-barres, fournisseurs, tables.",
+    moduleNames: { barcode: "Codes-barres (scanner pour ajouter, créer et réapprovisionner)", tabs: "Plusieurs paniers ouverts (servir 2 ou 3 clients à la fois)", tables: "Tables (libres, occupées, réservées)", services: "Services et équipe (commissions)", inventory: "Stock (entrées, inventaire, alertes)", taxes: "Impôts et cotisations (IFU, CASNOS, échéancier)" },
+    unavailableModules: "Bientôt : file d'attente, rendez-vous, fournisseurs.",
     resetDemo: "Effacer les données de démo",
   },
   taxes: {
@@ -176,6 +195,7 @@ export const fr = {
   },
   audit: { title: "Journal d'audit", who: "Qui", action: "Action", entity: "Élément" },
   errors: {
+    invalid_photo: "Image illisible ou trop grande", barcode_taken: "Ce code-barres est déjà utilisé par un autre article", table_name_taken: "Une table porte déjà ce nom", table_occupied: "La table est occupée", table_reserved: "La table est réservée", table_free: "La table est libre",
     generic: "Une erreur est survenue", forbidden: "Vous n'avez pas la permission", no_open_shift: "Aucune caisse ouverte",
     payment_mismatch: "Les paiements ne correspondent pas au total", staff_required: "Choisissez qui a fait le service",
     credit_limit_exceeded: "Plafond de crédit dépassé", customer_required_for_credit: "Choisissez un client pour le crédit",
@@ -200,8 +220,10 @@ export const fr = {
   sound: { on: "Son", off: "Muet" },
   shortcuts: {
     title: "Raccourcis clavier", short: "Clavier",
-    groups: { checkout: "À la caisse", payment: "Paiement", anywhere: "Partout" },
+    groups: { tables: "Tables", checkout: "À la caisse", payment: "Paiement", anywhere: "Partout" },
     items: {
+      newTab: "Nouveau panier (autre client)", nextTab: "Panier suivant", table: "Choisir la table",
+      tableFilter: "Libres / occupées / réservées", tableAll: "Toutes les tables",
       search: "Chercher un article", moveTiles: "Se déplacer entre les articles", addItem: "Ajouter l'article choisi",
       pickStaff: "Choisir le coiffeur 1 à 9", qty: "Quantité de la dernière ligne", removeLast: "Retirer la dernière ligne",
       customer: "Choisir le client", discount: "Remise", hold: "Mettre en attente", recall: "Ventes en attente", pay: "Encaisser",
@@ -214,6 +236,32 @@ export const fr = {
     watch: "Regarder · {{n}} étapes", next: "Suivant", prev: "Retour", pause: "Pause", play: "Lecture", exit: "Quitter", done: "Terminé",
     needShift: "Cette leçon se passe à la caisse. Ouvrez d'abord la caisse ici avec votre fond de caisse, puis relancez la leçon.",
     lessons: {
+      tabs: {
+        title: "Plusieurs clients à la fois", summary: "Un panier par client, on passe de l'un à l'autre en un geste.",
+        strip: "Chaque onglet est le panier d'un client, avec son nombre d'articles et son total.",
+        add: "Ajoutez les articles du premier client.", new: "Un deuxième client arrive : + ouvre un nouveau panier. Raccourci : F6.",
+        second: "Ses articles vont dans son propre panier.", switch: "Touchez un onglet pour revenir au premier client. Raccourci : F7.",
+        pay: "Chacun paie son panier. Un panier payé se ferme quand vous passez à un autre.",
+      },
+      tables: {
+        title: "Tables", summary: "Voir les tables libres, occupées et réservées.",
+        counts: "Le nombre de tables libres, occupées et réservées. Touchez pour filtrer (touches 1, 2, 3, 0).",
+        grid: "Touchez une table pour installer des clients, réserver ou ouvrir sa commande.",
+        add: "Ajoutez vos tables ici, une par une ou d'un coup.",
+        chip: "À la caisse, ce bouton lie le panier à une table (F10). Encaisser libère la table.",
+      },
+      barcode: {
+        title: "Codes-barres", summary: "Scanner pour créer, vendre et réapprovisionner.",
+        scanAdd: "Scanner pour ajouter : scannez un produit pour ouvrir sa fiche ou en créer une.", scanBox: "Passez le code devant le scanner, ou tapez-le.",
+        close: "Fermez quand c'est fini.", sell: "À la caisse, scannez simplement : l'article s'ajoute. Un code inconnu propose de créer le produit.",
+        stock: "Au stock, scannez un carton reçu pour faire l'entrée.",
+      },
+      photos: {
+        title: "Photos des produits", summary: "Une photo pour reconnaître chaque article d'un coup d'œil.",
+        new: "Ouvrez la fiche d'un article.", photo: "Touchez ici pour choisir une photo. Elle est réduite et gardée dans la caisse, sans internet.",
+        barcode: "Le code-barres se scanne directement dans ce champ.", close: "Fermez sans enregistrer.",
+        tiles: "Les photos apparaissent sur les tuiles de la caisse et dans la liste du stock.",
+      },
       sale: {
         title: "Faire une vente", summary: "Du choix du coiffeur au ticket.",
         staff: "Commencez par le coiffeur qui a fait le service. Raccourci : Alt + son numéro.",

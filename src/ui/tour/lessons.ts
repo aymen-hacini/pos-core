@@ -23,7 +23,8 @@ export interface Lesson {
   id: string;
   icon: string;
   needsShift?: boolean;
-  needsModule?: string;
+  /** Shown only when one of these modules is on. */
+  needsModule?: string | string[];
   steps: Step[];
 }
 
@@ -92,6 +93,43 @@ export const LESSONS: Lesson[] = [
     ],
   },
   {
+    id: "tabs",
+    icon: "checkout",
+    needsShift: true,
+    needsModule: ["tabs", "tables"],
+    steps: [
+      { key: "strip", screen: "checkout", target: "cart-tabs" },
+      { key: "add", target: "tile-0", click: true },
+      { key: "new", target: "cart-tab-new", click: true },
+      { key: "second", target: "tile-1", click: true },
+      { key: "switch", target: "cart-tab-0", click: true },
+      { key: "pay", target: "pay" },
+    ],
+  },
+  {
+    id: "tables",
+    icon: "tables",
+    needsModule: "tables",
+    steps: [
+      { key: "counts", screen: "tables", target: "table-counts" },
+      { key: "grid", target: "table-grid", optional: true },
+      { key: "add", target: "table-add", optional: true },
+      { key: "chip", screen: "checkout", target: "table-chip", optional: true },
+    ],
+  },
+  {
+    id: "barcode",
+    icon: "barcode",
+    needsModule: "barcode",
+    steps: [
+      { key: "scanAdd", screen: "catalog", target: "scan-add", click: true },
+      { key: "scanBox", target: "scan-box" },
+      { key: "close", target: "modal-close", click: true },
+      { key: "sell", screen: "checkout", target: "search", optional: true },
+      { key: "stock", screen: "inventory", target: "inventory-scan", optional: true },
+    ],
+  },
+  {
     id: "voidRefund",
     icon: "sales",
     steps: [
@@ -127,6 +165,17 @@ export const LESSONS: Lesson[] = [
       { key: "cats", screen: "catalog", target: "categories" },
       { key: "items", target: "items-table" },
       { key: "new", target: "item-add" },
+    ],
+  },
+  {
+    id: "photos",
+    icon: "photo",
+    steps: [
+      { key: "new", screen: "catalog", target: "item-add", click: true },
+      { key: "photo", target: "photo-picker" },
+      { key: "barcode", target: "barcode-field", optional: true },
+      { key: "close", target: "modal-close", click: true },
+      { key: "tiles", screen: "checkout", target: "tile-0", optional: true },
     ],
   },
   {
@@ -168,3 +217,9 @@ export const LESSONS: Lesson[] = [
     ],
   },
 ];
+
+/** True when the lesson's module (if any) is on. */
+export function lessonAvailable(l: Lesson, modules: Set<string>): boolean {
+  if (!l.needsModule) return true;
+  return (Array.isArray(l.needsModule) ? l.needsModule : [l.needsModule]).some((m) => modules.has(m));
+}

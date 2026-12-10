@@ -307,3 +307,18 @@ CREATE TABLE held_cart (
   created_at TEXT NOT NULL
 );
 `;
+
+/**
+ * Core schema, version 2: product photos.
+ *
+ * A photo is a small thumbnail (about 200 px, a few KB) stored as a data URL
+ * right in the database, so it works offline, goes into every backup and will
+ * travel with cloud sync. One row per item; removing the photo deletes the row.
+ */
+export const CORE_SCHEMA_V2 = /* sql */ `
+CREATE TABLE item_photo (
+  item_id TEXT PRIMARY KEY REFERENCES item(id),
+  data_url TEXT NOT NULL CHECK (data_url LIKE 'data:image/%' AND length(data_url) <= 300000),
+  updated_at TEXT NOT NULL
+);
+`;

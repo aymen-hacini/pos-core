@@ -39,6 +39,7 @@
   @keyframes fade { from { opacity: 0; } to { opacity: 1; } }
   @keyframes rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
   @keyframes flash { from { background-color: var(--color-brand-100); } to { background-color: transparent; } }
+  @keyframes scanline { 0%, 100% { top: 22%; } 50% { top: 74%; } }
   @keyframes ripple { from { transform: scale(.3); opacity: .55; } to { transform: scale(2.4); opacity: 0; } }
 }
 
