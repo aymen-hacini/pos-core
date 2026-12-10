@@ -20,6 +20,9 @@ export function errorText(e: unknown): string {
     return i18n.exists(key) ? t(key, e.details ?? {}) : `${t("errors.generic")} (${e.code})`;
   }
   const msg = e instanceof Error ? e.message : String(e);
+  // Codes from the Rust side (network, files) arrive as plain messages: "host_unreachable", "port_in_use:47800:...".
+  const [code, arg] = msg.split(":");
+  if (code && /^[a-z_]+$/.test(code) && i18n.exists(`errors.${code}`)) return t(`errors.${code}`, { port: arg ?? "" });
   // SQLite trigger messages surface as plain errors.
   return `${t("errors.generic")}: ${msg}`;
 }

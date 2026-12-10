@@ -28,6 +28,8 @@ const paths: Record<string, string> = {
   tables: "M3 9h18M5 9l-1 10M19 9l1 10M8 9v6h8V9M12 5v4M9 5h6",
   barcode: "M4 5v14M7 5v14M10.5 5v14M13 5v14M16.5 5v14M20 5v14",
   photo: "M4 6h3l1.5-2h7L17 6h3v13H4zM12 16.5a3.5 3.5 0 1 0 0-7a3.5 3.5 0 0 0 0 7",
+  wifi: "M2 8.8a15 15 0 0 1 20 0M5 12.5a10 10 0 0 1 14 0M8.5 16a5 5 0 0 1 7 0M12 19.5h.01",
+  unplug: "M9 7V3M15 7V3M7 7h10v4a5 5 0 0 1-10 0zM12 16v5M3 3l18 18",
   scan: "M4 8V5h3M17 5h3v3M20 16v3h-3M7 19H4v-3M7 12h10",
 };
 

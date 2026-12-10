@@ -33,9 +33,41 @@ export async function getShop(ctx: PosContext): Promise<Shop | undefined> {
 }
 
 export async function getLocalDevice(ctx: PosContext): Promise<Device> {
-  const d = await one<Device>(ctx.db, "SELECT * FROM device WHERE is_local = 1");
+  const d = ctx.deviceId
+    ? await one<Device>(ctx.db, "SELECT * FROM device WHERE id = ?", [ctx.deviceId])
+    : await one<Device>(ctx.db, "SELECT * FROM device WHERE is_local = 1");
   assert(d, "no_local_device", "shop is not set up");
   return d;
+}
+
+export function listDevices(ctx: PosContext): Promise<(Device & { last_seen_at: string | null })[]> {
+  return ctx.db.select("SELECT id, name, code, is_primary, last_seen_at FROM device ORDER BY code");
+}
+
+/**
+ * A till joining over the network gets its own row (own shift, own drawer, own
+ * sale numbers: the code letter prefixes them). Codes go A (main till), B, C...
+ */
+export async function registerDevice(ctx: PosContext, name: string): Promise<Device> {
+  const clean = name.trim().slice(0, 40);
+  assert(clean, "device_name_required");
+  return ctx.db.transaction(async (tx) => {
+    const used = new Set((await tx.select<{ code: string }>("SELECT code FROM device")).map((r) => r.code));
+    const code = [..."ABCDEFGHJKLMNPQRSTUVWXYZ"].find((c) => !used.has(c));
+    assert(code, "too_many_devices");
+    const now = isoNow(ctx.clock);
+    const id = newId();
+    await tx.execute(
+      "INSERT INTO device (id, name, code, is_primary, is_local, created_at, updated_at) VALUES (?, ?, ?, 0, 0, ?, ?)",
+      [id, clean, code, now, now],
+    );
+    return { id, name: clean, code, is_primary: 0 };
+  });
+}
+
+/** Marks a till as seen (shown on the main till's network card). */
+export async function touchDevice(ctx: PosContext, id: string): Promise<void> {
+  await ctx.db.execute("UPDATE device SET last_seen_at = ? WHERE id = ?", [isoNow(ctx.clock), id]);
 }
 
 export function vocabularyFor(type: BusinessType): Vocabulary {

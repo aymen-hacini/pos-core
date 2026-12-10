@@ -235,6 +235,7 @@ export const LESSONS: Lesson[] = [
       { key: "printer", target: "settings-printer" },
       { key: "test", target: "test-print" },
       { key: "backup", target: "settings-backup" },
+      { key: "network", target: "settings-network" },
     ],
   },
   {
