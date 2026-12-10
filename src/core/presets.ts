@@ -76,7 +76,7 @@ export const PRESETS: Record<BusinessType, Preset> = {
   },
   grocery: {
     type: "grocery",
-    modules: ["inventory", "barcode", "suppliers", "taxes"],
+    modules: ["inventory", "barcode", "tabs", "suppliers", "taxes"],
     vocabulary: { item: "product", staff: "cashier", customer: "customer" },
     roundingStep: 5,
     categories: [
@@ -94,7 +94,7 @@ export const PRESETS: Record<BusinessType, Preset> = {
   },
   cafe: {
     type: "cafe",
-    modules: ["tables", "inventory", "taxes"],
+    modules: ["tables", "tabs", "inventory", "taxes"],
     vocabulary: { item: "item", staff: "waiter", customer: "customer" },
     roundingStep: 10,
     categories: [

@@ -4,6 +4,7 @@ import { openBrowserDb } from "../adapters/browser-db";
 import { backupNow, isTauri, openTauriDb } from "../adapters/tauri-db";
 import type { PosContext } from "../core/context";
 import { migrate } from "../core/db/migrate";
+import { seedPermissions } from "../core/permissions";
 import { systemClock } from "../core/util";
 import { registry } from "../modules";
 import { setPreviewHandler } from "../printing/printer";
@@ -32,6 +33,9 @@ async function boot(): Promise<{ ctx: PosContext; demo: boolean }> {
   const demo = !isTauri();
   const db = demo ? await openBrowserDb() : (await openTauriDb()).db;
   await migrate(db, registry);
+  // Modules added in an update bring new permissions; give them their default roles
+  // (INSERT OR IGNORE, so choices the owner already made are kept).
+  await seedPermissions(db, registry.all());
   return { ctx: { db, registry, clock: systemClock }, demo };
 }
 

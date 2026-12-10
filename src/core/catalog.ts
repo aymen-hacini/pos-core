@@ -40,9 +40,10 @@ export function listItems(ctx: PosContext, opts: { includeInactive?: boolean; ca
   if (!opts.includeInactive) where.push("active = 1");
   if (opts.categoryId) { where.push("category_id = ?"); params.push(opts.categoryId); }
   if (opts.search?.trim()) {
-    where.push("(name_ar LIKE ? OR name_fr LIKE ? OR barcode = ?)");
+    // Names match anywhere; a barcode matches from its start, so a few typed digits find it.
+    where.push("(name_ar LIKE ? OR name_fr LIKE ? OR barcode LIKE ?)");
     const q = `%${opts.search.trim()}%`;
-    params.push(q, q, opts.search.trim());
+    params.push(q, q, `${opts.search.trim()}%`);
   }
   return ctx.db.select<Item>(
     `SELECT id, category_id, name_ar, name_fr, kind, price, cost, barcode, track_stock, color, icon, sort_order, active
@@ -53,6 +54,18 @@ export function listItems(ctx: PosContext, opts: { includeInactive?: boolean; ca
 
 export async function getItem(ctx: PosContext, id: string): Promise<Item | undefined> {
   return one<Item>(ctx.db, "SELECT * FROM item WHERE id = ?", [id]);
+}
+
+/** The live item with this barcode (scanned or typed), if any. */
+export async function findItemByBarcode(ctx: PosContext, code: string): Promise<Item | undefined> {
+  const c = code.trim();
+  if (!c) return undefined;
+  return one<Item>(
+    ctx.db,
+    `SELECT id, category_id, name_ar, name_fr, kind, price, cost, barcode, track_stock, color, icon, sort_order, active
+     FROM item WHERE barcode = ? AND deleted_at IS NULL`,
+    [c],
+  );
 }
 
 export interface CategoryInput {
@@ -118,6 +131,10 @@ export async function saveItem(ctx: PosContext, actor: Actor, input: ItemInput &
   const now = isoNow(ctx.clock);
   const id = input.id ?? newId();
   await ctx.db.transaction(async (tx) => {
+    if (barcode) {
+      const taken = await one<{ id: string }>(tx, "SELECT id FROM item WHERE barcode = ? AND deleted_at IS NULL AND id <> ?", [barcode, id]);
+      assert(!taken, "barcode_taken");
+    }
     if (input.id) {
       const before = await one<Item>(tx, "SELECT * FROM item WHERE id = ?", [id]);
       assert(before, "not_found");
