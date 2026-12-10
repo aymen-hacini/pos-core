@@ -11,7 +11,7 @@ import { attempt, Button, Card, cx, Field, Input, Page, Select, Toggle, useLoad 
 import { Icon } from "../components/icons";
 import { printTest } from "../print";
 import { ctx, usePos } from "../store";
-import { NetworkSettings } from "./Network";
+import { NetworkSettings, UpdateSettings } from "./Network";
 
 export function Settings() {
   const { t } = useTranslation();
@@ -23,6 +23,7 @@ export function Settings() {
         <ModuleSettings />
         <BackupSettings />
         <NetworkSettings />
+        <UpdateSettings />
       </div>
     </Page>
   );

@@ -4,6 +4,7 @@ import { openBrowserDb } from "../adapters/browser-db";
 import { backupNow, isTauri, openTauriDb } from "../adapters/tauri-db";
 import { netLeave, netSetDevice, netStatus, TILL_NAME_KEY, type NetStatus } from "../adapters/tauri-net";
 import { one } from "../core/db/types";
+import { checkForUpdate } from "./updates";
 import { registerDevice, touchDevice } from "../core/shop";
 import type { PosContext } from "../core/context";
 import { migrate } from "../core/db/migrate";
@@ -78,6 +79,17 @@ export function App() {
       .catch((e) => setError(String(e?.message ?? e)));
     setPreviewHandler((canvas) => setPreview(canvas.toDataURL()));
   }, []);
+
+  // Quiet update check once the till is running; installing stays a choice in Settings.
+  useEffect(() => {
+    if (!ready || !shop || !isTauri()) return;
+    const id = setTimeout(() => {
+      checkForUpdate()
+        .then((u) => u && usePos.getState().toast("ok", t("updates.toast", { version: u.version })))
+        .catch(() => {}); // offline shops: nothing to say
+    }, 15000);
+    return () => clearTimeout(id);
+  }, [ready, shop, t]);
 
   // Hourly local backup (desktop only).
   useEffect(() => {

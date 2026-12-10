@@ -136,6 +136,12 @@ export const fr = {
     bootTitle: "Caisse principale injoignable", bootHint: "Vérifiez que la caisse principale ({{host}}) est allumée, que l'application y est ouverte et que les deux ordinateurs sont sur le même réseau.",
     retry: "Réessayer",
   },
+  updates: {
+    title: "Mises à jour", current: "Version installée : {{version}}", check: "Rechercher une mise à jour", checking: "Recherche…",
+    upToDate: "Cette caisse est à jour.", available: "Version {{version}} disponible", install: "Installer et redémarrer",
+    restartHint: "L'application redémarre pendant l'installation (environ une minute). Faites-le en dehors d'une vente. Avec plusieurs caisses, mettez-les toutes à jour.",
+    toast: "Mise à jour {{version}} disponible : Paramètres › Mises à jour",
+  },
   suppliers: {
     title: "Fournisseurs", new: "Nouveau fournisseur", count: "Fournisseurs", totalOwed: "Total dû aux fournisseurs", owed: "Dû",
     lastDelivery: "Dernière livraison", empty: "Aucun fournisseur. Ajoutez ceux qui vous livrent pour suivre livraisons et dettes.",

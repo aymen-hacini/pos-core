@@ -6,6 +6,7 @@ import { listDevices } from "../../core/shop";
 import { attempt, Badge, Button, Card, Field, fmtDateTime, Input, Modal, useLoad } from "../components/kit";
 import { Icon } from "../components/icons";
 import { ctx } from "../store";
+import { checkForUpdate, type Available } from "../updates";
 
 /**
  * Settings card: this computer is the main till (shares its data), a till paired
@@ -151,4 +152,45 @@ function TwoStep({ label, confirm, onConfirm, size }: { label: string; confirm: 
   return armed
     ? <Button size={size} variant="danger" title={confirm} onClick={() => { setArmed(false); onConfirm(); }}>{confirm}</Button>
     : <Button size={size} variant={size ? "ghost" : "danger"} onClick={() => setArmed(true)}>{label}</Button>;
+}
+
+/** Settings card: app version, check for an update, install it (restarts the app). */
+export function UpdateSettings() {
+  const { t } = useTranslation();
+  const [version, setVersion] = useState("");
+  const [state, setState] = useState<{ kind: "idle" | "checking" | "none" } | { kind: "found"; update: Available } | { kind: "installing"; pct: number }>({ kind: "idle" });
+  useEffect(() => { if (isTauri()) import("@tauri-apps/api/app").then((m) => m.getVersion()).then(setVersion).catch(() => {}); }, []);
+  return (
+    <Card tour="settings-updates" title={t("updates.title")}>
+      <div className="space-y-3">
+        <p className="text-sm text-muted">{isTauri() ? t("updates.current", { version: version || "…" }) : t("network.desktopOnly")}</p>
+        {state.kind === "found" && (
+          <div className="rounded-xl bg-brand-50 p-3">
+            <div className="font-bold">{t("updates.available", { version: state.update.version })}</div>
+            {state.update.notes && <p className="mt-1 whitespace-pre-line text-sm text-muted">{state.update.notes}</p>}
+            <p className="mt-2 text-sm">{t("updates.restartHint")}</p>
+          </div>
+        )}
+        {state.kind === "none" && <p className="text-sm text-emerald-700">{t("updates.upToDate")}</p>}
+        {state.kind === "installing" && (
+          <div className="h-2 overflow-hidden rounded bg-surface"><div className="h-2 bg-brand-500 transition-[width]" style={{ width: `${state.pct}%` }} /></div>
+        )}
+        <div className="flex gap-2">
+          <Button disabled={!isTauri() || state.kind === "checking" || state.kind === "installing"} onClick={async () => {
+            setState({ kind: "checking" });
+            let found: Available | null = null;
+            const ok = await attempt(async () => { found = await checkForUpdate(); });
+            setState(!ok ? { kind: "idle" } : found ? { kind: "found", update: found } : { kind: "none" });
+          }}>{state.kind === "checking" ? t("updates.checking") : t("updates.check")}</Button>
+          {state.kind === "found" && (
+            <Button variant="primary" onClick={async () => {
+              const u = state.update;
+              setState({ kind: "installing", pct: 0 });
+              if (!(await attempt(() => u.install((pct) => setState({ kind: "installing", pct }))))) setState({ kind: "found", update: u });
+            }}>{t("updates.install")}</Button>
+          )}
+        </div>
+      </div>
+    </Card>
+  );
 }
