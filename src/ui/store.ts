@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import type { PosContext } from "../core/context";
+import type { Cart } from "./carts";
 import { enabledModuleKeys } from "../core/modules";
 import { can, type Action } from "../core/permissions";
 import { getShop, getSetting, type Shop } from "../core/shop";
@@ -9,7 +10,7 @@ import { DEFAULT_PRINTER, type PrinterConfig } from "../printing/printer";
 import { applyLanguage } from "../i18n";
 import { play } from "./sound";
 
-export type Screen = "checkout" | "sales" | "shift" | "customers" | "catalog" | "inventory" | "tables" | "taxes" | "staff" | "reports" | "settings" | "audit" | "guide";
+export type Screen = "checkout" | "sales" | "shift" | "customers" | "catalog" | "inventory" | "tables" | "queue" | "appointments" | "suppliers" | "taxes" | "staff" | "reports" | "settings" | "audit" | "guide";
 
 export interface Toast {
   id: number;
@@ -31,6 +32,8 @@ interface PosState {
   toasts: Toast[];
   /** Set by the tables screen; the checkout opens (or creates) that table's tab. */
   pendingTable: { id: string; name: string } | null;
+  /** Set by the queue: the checkout opens this cart (services, barber, customer filled in). */
+  pendingCart: Cart | null;
   init(ctx: PosContext, demo: boolean): Promise<void>;
   refresh(): Promise<void>;
   refreshShift(): Promise<void>;
@@ -44,7 +47,7 @@ const ACTIONS_TO_CACHE: Action[] = [
   "sale.create", "sale.discount", "sale.price_override", "sale.void", "sale.refund", "sale.credit",
   "catalog.manage", "staff.manage", "customer.manage", "customer.repayment", "customer.adjust",
   "shift.open", "shift.close", "cash.move", "reports.view", "settings.manage", "audit.view",
-  "services.commissions.manage", "inventory.manage", "taxes.view", "tables.manage",
+  "services.commissions.manage", "inventory.manage", "taxes.view", "tables.manage", "appointments.manage", "suppliers.manage",
 ];
 
 export const usePos = create<PosState>((set, get) => ({
@@ -60,6 +63,7 @@ export const usePos = create<PosState>((set, get) => ({
   permissions: {},
   toasts: [],
   pendingTable: null,
+  pendingCart: null,
 
   async init(ctx, demo) {
     set({ ctx, demo });

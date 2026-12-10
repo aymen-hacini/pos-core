@@ -107,6 +107,27 @@ export const LESSONS: Lesson[] = [
     ],
   },
   {
+    id: "queue",
+    icon: "queue",
+    needsModule: "queue",
+    steps: [
+      { key: "add", screen: "queue", target: "queue-add" },
+      { key: "waiting", target: "queue-waiting" },
+      { key: "staff", target: "queue-staff" },
+      { key: "appointments", target: "queue-appointments", optional: true },
+    ],
+  },
+  {
+    id: "appointments",
+    icon: "appointments",
+    needsModule: "appointments",
+    steps: [
+      { key: "day", screen: "appointments", target: "appt-day" },
+      { key: "grid", target: "appt-grid" },
+      { key: "add", target: "appt-add" },
+    ],
+  },
+  {
     id: "tables",
     icon: "tables",
     needsModule: "tables",
@@ -168,6 +189,15 @@ export const LESSONS: Lesson[] = [
     ],
   },
   {
+    id: "suppliers",
+    icon: "suppliers",
+    needsModule: "suppliers",
+    steps: [
+      { key: "list", screen: "suppliers", target: "suppliers-table" },
+      { key: "new", target: "supplier-add", optional: true },
+    ],
+  },
+  {
     id: "photos",
     icon: "photo",
     steps: [
@@ -205,6 +235,7 @@ export const LESSONS: Lesson[] = [
       { key: "printer", target: "settings-printer" },
       { key: "test", target: "test-print" },
       { key: "backup", target: "settings-backup" },
+      { key: "network", target: "settings-network" },
     ],
   },
   {

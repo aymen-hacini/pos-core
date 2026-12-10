@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { ExportButtons, exportSubtitle } from "../export";
 import { getSale, lineNames, listSales, refundSale, voidSale, type PaymentMethod, type SaleDetail } from "../../core/sales";
 import { attempt, Badge, Button, ConfirmReason, cx, Field, fmtDateTime, Input, Modal, Page, Table, today, useLoad, useMoney } from "../components/kit";
 import { Icon } from "../components/icons";
@@ -7,7 +8,7 @@ import { printSale } from "../print";
 import { actor, ctx, useCan, usePos } from "../store";
 
 export function Sales() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const money = useMoney();
   const [from, setFrom] = useState(today());
   const [to, setTo] = useState(today());
@@ -23,6 +24,21 @@ export function Sales() {
           <Input type="date" className="w-40" value={from} onChange={(e) => setFrom(e.target.value)} />
           <Input type="date" className="w-40" value={to} onChange={(e) => setTo(e.target.value)} />
           <Input className="w-48" placeholder={t("common.search")} value={q} onChange={(e) => setQ(e.target.value)} />
+          <ExportButtons disabled={!sales} base={from === to ? `${t("sales.title")}-${from}` : `${t("sales.title")}-${from}-${to}`} build={async () => {
+            const all = await listSales(ctx(), { from, to, search: q, limit: 1_000_000 });
+            const status = (s: { kind: string; status: string }) => t(s.kind === "refund" ? "sales.refund" : `sales.${s.status}`);
+            const counted = all.filter((s) => s.status !== "voided");
+            return {
+              title: t("sales.title"), dir: i18n.language === "ar" ? "rtl" : "ltr", subtitle: exportSubtitle(from === to ? from : `${from} → ${to}`),
+              tables: [{
+                title: t("sales.title"),
+                head: [t("sales.number"), t("common.date"), t("sales.cashier"), t("sales.customer"), t("sales.status"), t("checkout.discount"), t("sales.total")],
+                kinds: ["text", "text", "text", "text", "text", "money", "money"],
+                rows: all.map((s) => [s.number, fmtDateTime(s.created_at), s.cashier_name, s.customer_name ?? "", status(s), s.discount || null, s.total]),
+                total: ["", "", "", "", "", null, counted.reduce((n, s) => n + s.total, 0)],
+              }],
+            };
+          }} />
         </div>
       }
     >

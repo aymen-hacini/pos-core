@@ -31,7 +31,7 @@ export interface Preset {
 export const PRESETS: Record<BusinessType, Preset> = {
   barbershop: {
     type: "barbershop",
-    modules: ["services", "queue", "inventory", "taxes"],
+    modules: ["services", "queue", "appointments", "tabs", "inventory", "taxes"],
     vocabulary: { item: "service", staff: "barber", customer: "client" },
     roundingStep: 1,
     categories: [

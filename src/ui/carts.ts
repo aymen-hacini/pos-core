@@ -100,3 +100,15 @@ export function usePersistentTabs(): [Tabs, (s: Tabs | ((s: Tabs) => Tabs)) => v
 
 export const cartCount = (c: Cart) => c.lines.reduce((s, l) => s + l.qty, 0);
 export const cartSubtotal = (c: Cart) => c.lines.reduce((s, l) => s + l.qty * l.unitPrice - l.discount, 0) - c.discount;
+
+/** A ready cart for services done by one staff member (queue tickets, appointments). */
+export function cartFor(items: { id: string; name_ar: string; name_fr: string; kind: "product" | "service"; price: number }[], staffId: string | null, customer: Cart["customer"] = null): Cart {
+  return {
+    ...EMPTY,
+    customer,
+    lines: items.map((i) => ({
+      key: crypto.randomUUID(), itemId: i.id, name_ar: i.name_ar, name_fr: i.name_fr, kind: i.kind,
+      listPrice: i.price, unitPrice: i.price, qty: 1, discount: 0, staffId: i.kind === "service" ? staffId : null,
+    })),
+  };
+}

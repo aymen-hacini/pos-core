@@ -9,12 +9,120 @@ use rusqlite::{types::ValueRef, Connection, ToSql};
 use serde::Serialize;
 use serde_json::{Map, Value};
 use std::path::{Path, PathBuf};
-use std::sync::Mutex;
-use std::time::{Duration, SystemTime};
+use serde::Deserialize;
+use std::sync::{Condvar, Mutex};
+use std::time::{Duration, Instant, SystemTime};
+
+/// The connection plus who holds the open transaction, if anyone. With several
+/// tills on the network every caller (this till is "local", each paired till
+/// its own id) runs through `DbState::run`, so a transaction from one till is
+/// never interleaved with statements from another.
+pub struct Shared {
+    pub conn: Connection,
+    owner: Option<(String, Instant)>,
+}
 
 pub struct DbState {
-    pub conn: Mutex<Connection>,
+    pub inner: Mutex<Shared>,
+    cv: Condvar,
     pub path: PathBuf,
+}
+
+/// A transaction idle this long is abandoned (its till crashed or lost the network).
+const STALE: Duration = Duration::from_secs(10);
+/// How long a statement waits for another till's transaction before giving up.
+const WAIT: Duration = Duration::from_secs(15);
+
+#[derive(Debug, Deserialize, Serialize, Clone)]
+#[serde(tag = "op", rename_all = "snake_case")]
+pub enum Op {
+    Select { sql: String, params: Vec<Value> },
+    Execute { sql: String, params: Vec<Value> },
+    Batch { sql: String },
+    Begin,
+    Commit,
+    Rollback,
+    Reset,
+}
+
+impl DbState {
+    pub fn new(conn: Connection, path: PathBuf) -> Self {
+        DbState { inner: Mutex::new(Shared { conn, owner: None }), cv: Condvar::new(), path }
+    }
+
+    pub fn lock(&self) -> Result<std::sync::MutexGuard<'_, Shared>> {
+        self.inner.lock().map_err(|_| DbError { message: "database lock poisoned".into() })
+    }
+
+    /// Runs one operation for `who`, waiting while another caller holds a transaction.
+    pub fn run(&self, who: &str, op: Op) -> Result<Value> {
+        let deadline = Instant::now() + WAIT;
+        let mut g = self.lock()?;
+        loop {
+            let other = match &g.owner {
+                Some((id, since)) if id != who => Some(*since),
+                _ => None,
+            };
+            let Some(since) = other else { break };
+            if since.elapsed() >= STALE {
+                if !g.conn.is_autocommit() {
+                    g.conn.execute_batch("ROLLBACK")?;
+                }
+                g.owner = None;
+                self.cv.notify_all();
+                break;
+            }
+            let now = Instant::now();
+            if now >= deadline {
+                return Err(DbError { message: "till_busy".into() });
+            }
+            let wait = (deadline - now).min(STALE.saturating_sub(since.elapsed()) + Duration::from_millis(50));
+            g = self.cv.wait_timeout(g, wait).map_err(|_| DbError { message: "database lock poisoned".into() })?.0;
+        }
+        let mine = g.owner.as_ref().is_some_and(|(id, _)| id == who);
+        if mine {
+            g.owner = Some((who.to_string(), Instant::now()));
+        }
+        let out = match op {
+            Op::Select { sql, params } => Value::from(select(&g.conn, &sql, &params)?.into_iter().map(Value::Object).collect::<Vec<_>>()),
+            Op::Execute { sql, params } => {
+                let changes = execute(&g.conn, &sql, &params)?;
+                let mut m = Map::new();
+                m.insert("changes".into(), Value::from(changes));
+                Value::Object(m)
+            }
+            Op::Batch { sql } => {
+                g.conn.execute_batch(&sql)?;
+                Value::Null
+            }
+            Op::Begin => {
+                g.conn.execute_batch("BEGIN IMMEDIATE")?;
+                g.owner = Some((who.to_string(), Instant::now()));
+                Value::Null
+            }
+            Op::Commit => {
+                let r = g.conn.execute_batch("COMMIT");
+                if r.is_ok() || g.conn.is_autocommit() {
+                    g.owner = None;
+                    self.cv.notify_all();
+                }
+                r?;
+                Value::Null
+            }
+            Op::Rollback | Op::Reset => {
+                // Reset is sent when a till's UI (re)loads: drop only what that till left open.
+                if (mine || g.owner.is_none()) && !g.conn.is_autocommit() {
+                    g.conn.execute_batch("ROLLBACK")?;
+                }
+                if mine {
+                    g.owner = None;
+                    self.cv.notify_all();
+                }
+                Value::Null
+            }
+        };
+        Ok(out)
+    }
 }
 
 #[derive(Debug, Serialize)]
@@ -168,6 +276,36 @@ mod tests {
         assert_eq!(rows[0]["x"], json!(1.5));
         let dest = backup(&conn, &dir.join("backups"), "20261209-1200", 30).unwrap();
         assert!(dest.exists());
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn gate_keeps_tills_out_of_each_others_transactions() {
+        use std::sync::Arc;
+        let dir = std::env::temp_dir().join(format!("pos-gate-{}", std::process::id()));
+        let conn = open(&dir.join("g.db")).unwrap();
+        conn.execute_batch("CREATE TABLE t (n INTEGER)").unwrap();
+        let st = Arc::new(DbState::new(conn, dir.join("g.db")));
+        st.run("a", Op::Begin).unwrap();
+        st.run("a", Op::Execute { sql: "INSERT INTO t VALUES (1)".into(), params: vec![] }).unwrap();
+        let st2 = st.clone();
+        let reader = std::thread::spawn(move || {
+            let t0 = Instant::now();
+            let v = st2.run("b", Op::Select { sql: "SELECT COUNT(*) AS c FROM t".into(), params: vec![] }).unwrap();
+            (v[0]["c"].clone(), t0.elapsed())
+        });
+        std::thread::sleep(Duration::from_millis(200));
+        st.run("a", Op::Execute { sql: "INSERT INTO t VALUES (2)".into(), params: vec![] }).unwrap();
+        st.run("a", Op::Commit).unwrap();
+        let (count, waited) = reader.join().unwrap();
+        assert_eq!(count, json!(2), "b must not see a half-done transaction");
+        assert!(waited >= Duration::from_millis(150));
+        // A reset from another till leaves a's transaction alone; a's own reset rolls it back.
+        st.run("a", Op::Begin).unwrap();
+        st.run("a", Op::Execute { sql: "INSERT INTO t VALUES (3)".into(), params: vec![] }).unwrap();
+        st.run("a", Op::Reset).unwrap();
+        let v = st.run("b", Op::Select { sql: "SELECT COUNT(*) AS c FROM t".into(), params: vec![] }).unwrap();
+        assert_eq!(v[0]["c"], json!(2));
         let _ = std::fs::remove_dir_all(dir);
     }
 }

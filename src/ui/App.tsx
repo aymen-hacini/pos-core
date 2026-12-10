@@ -2,13 +2,17 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { openBrowserDb } from "../adapters/browser-db";
 import { backupNow, isTauri, openTauriDb } from "../adapters/tauri-db";
+import { netLeave, netSetDevice, netStatus, TILL_NAME_KEY, type NetStatus } from "../adapters/tauri-net";
+import { one } from "../core/db/types";
+import { checkForUpdate } from "./updates";
+import { registerDevice, touchDevice } from "../core/shop";
 import type { PosContext } from "../core/context";
 import { migrate } from "../core/db/migrate";
 import { seedPermissions } from "../core/permissions";
 import { systemClock } from "../core/util";
 import { registry } from "../modules";
 import { setPreviewHandler } from "../printing/printer";
-import { cx, Modal, Toasts } from "./components/kit";
+import { Button, cx, errorText, Modal, Toasts } from "./components/kit";
 import { Icon } from "./components/icons";
 import { Guide, ShortcutSheet } from "./screens/Guide";
 import { useHotkeys } from "./shortcuts";
@@ -27,17 +31,36 @@ import { Setup } from "./screens/Setup";
 import { ShiftScreen } from "./screens/Shift";
 import { StaffScreen } from "./screens/Staff";
 import { Tables } from "./screens/Tables";
+import { Queue } from "./screens/Queue";
+import { Appointments } from "./screens/Appointments";
+import { Suppliers } from "./screens/Suppliers";
 import { Taxes } from "./screens/Taxes";
 import { usePos, useCan, type Screen } from "./store";
 
-async function boot(): Promise<{ ctx: PosContext; demo: boolean }> {
+/** Started once per page load: React's dev double effects must not open, migrate or register twice. */
+let booting: Promise<{ ctx: PosContext; demo: boolean }> | null = null;
+const boot = () => (booting ??= startUp());
+
+async function startUp(): Promise<{ ctx: PosContext; demo: boolean }> {
   const demo = !isTauri();
+  const net = demo ? null : await netStatus();
   const db = demo ? await openBrowserDb() : (await openTauriDb()).db;
   await migrate(db, registry);
   // Modules added in an update bring new permissions; give them their default roles
   // (INSERT OR IGNORE, so choices the owner already made are kept).
   await seedPermissions(db, registry.all());
-  return { ctx: { db, registry, clock: systemClock }, demo };
+  const ctx: PosContext = { db, registry, clock: systemClock };
+  if (net?.role === "client") {
+    // A till paired to the main till: first start creates its own row there (own shift, own sale numbers).
+    let deviceId = net.device_id;
+    if (!deviceId || !(await one(db, "SELECT id FROM device WHERE id = ?", [deviceId]))) {
+      deviceId = (await registerDevice(ctx, localStorage.getItem(TILL_NAME_KEY) || "Caisse")).id;
+      await netSetDevice(deviceId);
+    }
+    ctx.deviceId = deviceId;
+    await touchDevice(ctx, deviceId);
+  }
+  return { ctx, demo };
 }
 
 const BACKUP_EVERY_MS = 60 * 60 * 1000;
@@ -57,6 +80,17 @@ export function App() {
     setPreviewHandler((canvas) => setPreview(canvas.toDataURL()));
   }, []);
 
+  // Quiet update check once the till is running; installing stays a choice in Settings.
+  useEffect(() => {
+    if (!ready || !shop || !isTauri()) return;
+    const id = setTimeout(() => {
+      checkForUpdate()
+        .then((u) => u && usePos.getState().toast("ok", t("updates.toast", { version: u.version })))
+        .catch(() => {}); // offline shops: nothing to say
+    }, 15000);
+    return () => clearTimeout(id);
+  }, [ready, shop, t]);
+
   // Hourly local backup (desktop only).
   useEffect(() => {
     if (!ready || !shop || !isTauri()) return;
@@ -66,7 +100,7 @@ export function App() {
     return () => clearInterval(id);
   }, [ready, shop]);
 
-  if (error) return <div className="p-8 text-rose-700">{error}</div>;
+  if (error) return <BootError error={error} />;
   if (!ready) return <div className="flex h-full items-center justify-center text-slate-500">{t("app.loading")}</div>;
 
   return (
@@ -85,14 +119,38 @@ export function App() {
   );
 }
 
+/** Start-up failed. On a paired till the usual cause is the main till being off or unreachable. */
+function BootError({ error }: { error: string }) {
+  const { t } = useTranslation();
+  const [net, setNet] = useState<NetStatus | null>(null);
+  useEffect(() => { if (isTauri()) netStatus().then(setNet).catch(() => {}); }, []);
+  const client = net?.role === "client";
+  return (
+    <div className="flex h-full items-center justify-center bg-surface p-8">
+      <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-sm ring-1 ring-line">
+        <h1 className="text-xl font-bold">{client ? t("network.bootTitle") : t("errors.generic")}</h1>
+        <p className="mt-2 text-muted">{client ? t("network.bootHint", { host: `${net.host}:${net.port}` }) : null}</p>
+        <p className="mt-3 rounded-lg bg-rose-50 p-3 text-sm text-rose-800">{errorText(new Error(error))}</p>
+        <div className="mt-5 flex flex-wrap gap-2">
+          <Button variant="primary" onClick={() => location.reload()}>{t("network.retry")}</Button>
+          {client && <Button variant="danger" onClick={async () => { await netLeave(); location.reload(); }}>{t("network.leave")}</Button>}
+        </div>
+      </div>
+    </div>
+  );
+}
+
 const NAV: { screen: Screen; action?: Parameters<typeof useCan>[0]; module?: string }[] = [
   { screen: "checkout" },
   { screen: "tables", module: "tables" },
+  { screen: "queue", module: "queue" },
+  { screen: "appointments", module: "appointments" },
   { screen: "sales" },
   { screen: "shift" },
   { screen: "customers" },
   { screen: "catalog", action: "catalog.manage" },
   { screen: "inventory", module: "inventory" },
+  { screen: "suppliers", action: "suppliers.manage", module: "suppliers" },
   { screen: "staff", action: "staff.manage" },
   { screen: "reports", action: "reports.view" },
   { screen: "taxes", action: "taxes.view", module: "taxes" },
@@ -162,11 +220,14 @@ function Shell() {
         <div key={screen} className="min-h-0 flex-1 animate-fade">
           {screen === "checkout" && <Checkout />}
           {screen === "tables" && <Tables />}
+          {screen === "queue" && <Queue />}
+          {screen === "appointments" && <Appointments />}
           {screen === "sales" && <Sales />}
           {screen === "shift" && <ShiftScreen />}
           {screen === "customers" && <Customers />}
           {screen === "catalog" && <Catalog />}
           {screen === "inventory" && <Inventory />}
+          {screen === "suppliers" && <Suppliers />}
           {screen === "staff" && <StaffScreen />}
           {screen === "reports" && <Reports />}
           {screen === "taxes" && <Taxes />}

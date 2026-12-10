@@ -11,6 +11,7 @@ import { attempt, Button, Card, cx, Field, Input, Page, Select, Toggle, useLoad 
 import { Icon } from "../components/icons";
 import { printTest } from "../print";
 import { ctx, usePos } from "../store";
+import { NetworkSettings, UpdateSettings } from "./Network";
 
 export function Settings() {
   const { t } = useTranslation();
@@ -21,6 +22,8 @@ export function Settings() {
         <PrinterSettings />
         <ModuleSettings />
         <BackupSettings />
+        <NetworkSettings />
+        <UpdateSettings />
       </div>
     </Page>
   );
@@ -157,7 +160,6 @@ function ModuleSettings() {
           }}
         />
       ))}
-      <p className="mt-2 text-sm text-muted">{t("settings.unavailableModules")}</p>
     </Card>
   );
 }

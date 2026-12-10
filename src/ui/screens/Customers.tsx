@@ -4,10 +4,11 @@ import { getCustomer, ledger, listCustomers, recordAdjustment, recordRepayment, 
 import { attempt, Badge, Button, cx, Field, fmtDateTime, Input, Modal, MoneyInput, Page, Stat, Table, Toggle, useLoad, useMoney } from "../components/kit";
 import { Icon } from "../components/icons";
 import { printStatement } from "../print";
+import { ExportButtons, exportSubtitle } from "../export";
 import { actor, ctx, useCan, usePos } from "../store";
 
 export function Customers() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const money = useMoney();
   const canManage = useCan("customer.manage");
   const [q, setQ] = useState("");
@@ -23,6 +24,14 @@ export function Customers() {
       actions={
         <>
           <Input className="w-56" placeholder={t("common.search")} value={q} onChange={(e) => setQ(e.target.value)} />
+          <ExportButtons disabled={!list} base={t("customers.title")} build={() => ({
+            title: t("customers.title"), dir: i18n.language === "ar" ? "rtl" : "ltr", subtitle: exportSubtitle(debtOnly ? t("customers.withDebt") : undefined),
+            tables: [{
+              title: t("customers.title"), head: [t("common.name"), t("common.phone"), t("customers.creditLimit"), t("customers.balance")], kinds: ["text", "text", "money", "money"],
+              rows: (list ?? []).map((c) => [c.name, c.phone, c.credit_limit, c.balance]),
+              total: ["", "", null, (list ?? []).reduce((s, c) => s + Math.max(0, c.balance), 0)],
+            }],
+          })} />
           <span data-tour="debt-filter"><Toggle checked={debtOnly} onChange={setDebtOnly} label={t("customers.withDebt")} /></span>
           <Button data-tour="customer-add" variant="primary" disabled={!canManage} onClick={() => setEditing({})}><Icon name="plus" className="size-4" /> {t("customers.new")}</Button>
         </>

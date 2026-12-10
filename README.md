@@ -14,6 +14,12 @@ Offline-first point of sale for Algerian shops: one shared core plus vertical mo
 - **Barcode module:** scan a known code to sell it; scan an unknown code at the checkout to create the product (name, price, photo) and sell it in one step; "Scan to add" in the catalog; scan a carton in the stock screen to receive it; search by the first digits of a code; in-store EAN-13 codes (prefix 200) for loose goods; check-digit warning on typos.
 - **Several open carts (tabs):** serve 2 or 3 customers at once, one tab each (F6 new, F7 next). Carts survive a restart. A paid tab shows the change, then closes when you move on.
 - **Tables module (cafés, fast food):** floor view with free / occupied / reserved counts, seating, reservations (name, time, phone), quick setup ("add 10 tables"), zones. A table's order is a checkout tab; paying it frees the table.
+- **Queue module:** walk-ins take a number (restarts every day), with a preferred barber and services if they like. Each barber calls the next; waiting time is estimated from service durations and who is free. Charging a ticket opens the checkout with the services and barber already filled in.
+- **Appointments module:** day planner with one column per staff member, click a free slot to book, no double booking for the same person, duration from the chosen services, move, cancel, no-show. "Arrived" sends the booking into the queue, and it closes with its ticket.
+- **Suppliers module:** supplier list with what you owe each one, deliveries (scan or search the products, quantity and cost: stock goes in and costs update), part payment on delivery, later payments by cash (taken from the open drawer), transfer or cheque, and a ledger per supplier.
+- **Excel and PDF export** from reports, sales, stock, products, customers and suppliers. Excel files have one sheet per table (right-to-left in Arabic) and are saved to `Documents\POS\Exports`; PDF opens a clean A4 page in the print dialog ("Save as PDF").
+- **Several tills in one shop:** the main till shares its data on the shop network (no internet needed); another till pairs with a 6-digit code shown on the main till and then works on the same products, customers and sales, with its own drawer, shift and sale numbers (B-…, C-…). See [Several tills](#several-tills).
+- **Updates:** Settings › Updates checks GitHub Releases and installs a signed update (the app restarts). Nothing is forced; offline shops never see a prompt.
 - **Barbershop module:** barber on every service line, commission rules (percent or fixed), earnings report.
 - **Trust:** PIN login, role permissions, audit log, history that cannot be edited (enforced by database triggers), hourly local backups kept 30 days.
 
@@ -37,6 +43,8 @@ src/
     barcode/       GS1 check digits, in-store codes
     tabs/          several open carts (pure state helpers)
     tables/        floor, table status, reservations
+    queue/         walk-in tickets, waiting-time estimate
+    appointments/  bookings per staff member, overlap check
   printing/        receipt layouts, canvas rendering, ESC/POS encoding
   adapters/        Tauri bridge (desktop) and sql.js (browser demo)
   ui/              React screens
@@ -63,6 +71,18 @@ npm run tauri build # Windows installer (NSIS) in src-tauri/target/release/bundl
 
 CI builds the Windows installer on every push and attaches it to the workflow run as `pos-windows-installer`.
 
+## Several tills
+
+1. On the main till: Settings › Several tills › **Share this till**. Windows may ask to allow the app on the network (the installer already opens TCP port 47800 for private networks).
+2. Click **Add a till**: an address (e.g. `192.168.1.10 : 47800`) and a 6-digit code appear. The code works once, for 10 minutes.
+3. On the other till: Settings › Several tills › **Connect to the main till**, type the address and the code. The app restarts on the main till's data.
+
+The main till must be on for the others to work. Each till keeps its own carts and printer. "Disconnect this till" brings back the data it had before. Both tills must run the same version. Traffic is plain HTTP on the local network, authenticated by a 256-bit token per till (stored hashed on the main till); only tills you pair can read or write.
+
+## Releases and updates
+
+Set `version` in `package.json` and `src-tauri/tauri.conf.json`, then push a tag `v<version>`. The Release workflow builds the installer, signs the update with the `TAURI_SIGNING_PRIVATE_KEY` repository secret and publishes a GitHub release with `latest.json`, which installed tills read. The public key is `plugins.updater.pubkey` in `tauri.conf.json`; losing the private key means installed tills can no longer update automatically, so keep a copy somewhere safe.
+
 ## Data
 
 The database is `pos.db` in the app data folder (`%APPDATA%\dz.poscore.app` on Windows). Backups go to the folder set in Settings (a USB key or second drive is best), or to `backups\` next to the database.
@@ -70,8 +90,9 @@ The database is `pos.db` in the app data folder (`%APPDATA%\dz.poscore.app` on W
 ## Roadmap
 
 - **Phase 1 (this):** core, checkout, shifts and Z-report, kridi, services module.
-- **Phase 2:** inventory (done), queue and appointments, second device on the shop network, Excel/PDF export, auto-updater.
+- **Phase 2:** inventory, queue and appointments, second device on the shop network, Excel/PDF export, auto-updater (all done).
 - **Phase 3:**
   - Done: product photos, barcode module, several open carts, table status.
-  - Next: cloud sync on Supabase (owner views one or several shops from a phone), licensing per shop and module, suppliers.
+  - Done: the general functions (suppliers, Excel/PDF export, several tills, auto-updater).
+  - Next: a separate installer per business (barbershop, grocery, restaurant, café, ice cream, repair shop, hardware, auto/moto parts, bakery, butcher, …) built from the shared core, and last cloud sync on Supabase and licensing.
 - **Phase 4:** full table service and kitchen tickets, SMS reminders, multi-branch.
