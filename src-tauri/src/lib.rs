@@ -1,4 +1,5 @@
 mod db;
+mod exports;
 mod printer;
 
 use db::{DbError, DbState};
@@ -87,6 +88,26 @@ fn printer_list() -> Vec<String> {
     printer::list()
 }
 
+fn exports_dir(app: &tauri::AppHandle) -> Result<PathBuf, String> {
+    Ok(app.path().document_dir().map_err(|e| e.to_string())?.join("POS").join("Exports"))
+}
+
+#[tauri::command(async)]
+fn export_save(app: tauri::AppHandle, name: String, data: Vec<u8>) -> Result<String, String> {
+    let dir = exports_dir(&app)?;
+    exports::save(&dir, &name, &data).map(|p| p.to_string_lossy().into_owned()).map_err(|e| e.to_string())
+}
+
+#[tauri::command(async)]
+fn export_reveal(app: tauri::AppHandle, path: String) -> Result<(), String> {
+    let path = PathBuf::from(path);
+    // Only ever reveal files this app saved.
+    if path.parent() != Some(exports_dir(&app)?.as_path()) {
+        return Err("not an export".into());
+    }
+    exports::reveal(&path).map_err(|e| e.to_string())
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -107,7 +128,9 @@ pub fn run() {
             db_reset,
             db_backup,
             printer_send,
-            printer_list
+            printer_list,
+            export_save,
+            export_reveal
         ])
         .run(tauri::generate_context!())
         .expect("error while running the POS app");

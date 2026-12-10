@@ -115,6 +115,10 @@ export const ar: Dict = {
     noShow: "لم يحضر", cancel: "إلغاء الموعد", markDone: "انتهى", noneToday: "لا مواعيد قادمة اليوم.",
     status: { booked: "محجوز", arrived: "وصل", done: "انتهى", cancelled: "أُلغي", no_show: "لم يحضر" },
   },
+  export: {
+    summary: "ملخص", madeOn: "حُرِّر في {{date}}", saved: "حُفظ ملف Excel في: {{path}}",
+    excelHint: "حفظ كملف Excel (المستندات › POS › Exports)", pdfHint: "طباعة أو حفظ بصيغة PDF",
+  },
   suppliers: {
     title: "الموردون", new: "مورد جديد", count: "الموردون", totalOwed: "المستحق للموردين", owed: "المستحق",
     lastDelivery: "آخر توريد", empty: "لا يوجد موردون. أضف من يورّد لك لمتابعة التوريدات والديون.",
@@ -138,7 +142,7 @@ export const ar: Dict = {
     title: "التقارير", summary: "الملخص", net: "الصافي", sales: "المبيعات", avgTicket: "متوسط التذكرة", refunds: "الاسترجاعات",
     discounts: "التخفيضات", byDay: "حسب اليوم", byItem: "حسب الصنف", byCategory: "حسب الفئة", byStaff: "حسب الموظف",
     byCashier: "حسب أمين الصندوق", byPayment: "حسب طريقة الدفع", creditOutstanding: "ديون الزبائن الحالية", earnings: "المداخيل والعمولات",
-    services: "الخدمات", revenue: "رقم الأعمال", commission: "العمولة", exportCsv: "تصدير (CSV)", thisWeek: "7 أيام", thisMonth: "هذا الشهر",
+    services: "الخدمات", revenue: "رقم الأعمال", commission: "العمولة", thisWeek: "7 أيام", thisMonth: "هذا الشهر",
   },
   settings: {
     title: "الإعدادات", shop: "المحل", address: "العنوان", nif: "رقم التعريف الجبائي", rc: "السجل التجاري", language: "لغة الواجهة",
@@ -377,7 +381,7 @@ export const ar: Dict = {
       reports: {
         title: "التقارير", summary: "مداخيل اليوم والأسبوع والشهر.",
         range: "اختر الفترة.", numbers: "الصافي وعدد المبيعات ومتوسط التذكرة.",
-        export: "صدّر إلى Excel (CSV).",
+        export: "زر «Excel» يحفظ ملفًا في المستندات › POS › Exports، وزر «PDF» يفتح نافذة الطباعة: اختر «حفظ بصيغة PDF».",
       },
       settings: {
         title: "الإعدادات", summary: "المحل والطابعة والنسخ الاحتياطي.",

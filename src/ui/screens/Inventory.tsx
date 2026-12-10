@@ -9,6 +9,7 @@ import {
 import { attempt, Badge, Button, cx, Field, fmtDateTime, Input, Modal, MoneyInput, Page, Select, Stat, Table, Toggle, useLoad, useMoney } from "../components/kit";
 import { Icon } from "../components/icons";
 import { useScanner } from "../scanner";
+import { ExportButtons, exportSubtitle } from "../export";
 import { play } from "../sound";
 import { actor, ctx, useCan, usePos } from "../store";
 
@@ -48,6 +49,26 @@ export function Inventory() {
       actions={<>
         {barcodeOn && canManage && <span data-tour="inventory-scan" className="hidden items-center gap-1.5 text-sm text-muted lg:flex"><Icon name="barcode" className="size-4" />{t("inventory.scanToRestock")}</span>}
         <Input className="w-56" placeholder={t("common.search")} value={q} onChange={(e) => setQ(e.target.value)} />
+        <ExportButtons disabled={!rows} base={t("inventory.title")} build={() => ({
+          title: t("inventory.title"), dir: lang === "ar" ? "rtl" : "ltr", subtitle: exportSubtitle(t(`inventory.filter.${filter}`)),
+          summary: value ? [
+            { label: t("inventory.units"), value: value.units, kind: "int" },
+            { label: t("inventory.costValue"), value: value.costValue, kind: "money" },
+            { label: t("inventory.retailValue"), value: value.retailValue, kind: "money" },
+            { label: t("inventory.alerts"), value: alerts.length, kind: "int" },
+          ] : undefined,
+          tables: [{
+            title: t("inventory.title"),
+            head: [t("common.name"), ...(barcodeOn ? [t("catalog.barcode")] : []), t("inventory.onHand"), t("inventory.minQty"), t("common.status"), t("common.cost"), t("common.price"), t("inventory.costValue")],
+            kinds: ["text", ...(barcodeOn ? ["text" as const] : []), "int", "int", "text", "money", "money", "money"],
+            rows: shown.map((r) => [
+              itemName(r, lang), ...(barcodeOn ? [r.barcode ?? ""] : []),
+              r.track_stock ? r.qty : null, r.track_stock ? r.min_qty : null,
+              r.track_stock ? t(`inventory.status.${stockStatus(r)}`) : t("inventory.untracked"),
+              r.cost, r.price, r.track_stock && r.cost != null && r.qty > 0 ? r.cost * r.qty : null,
+            ]),
+          }],
+        })} />
       </>}
     >
       <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">

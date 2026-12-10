@@ -7,6 +7,7 @@ import { getServiceDuration, setServiceDuration, SERVICES_KEY } from "../../modu
 import { attempt, Badge, Button, cx, Field, Input, Modal, MoneyInput, Page, Select, Table, Toggle, useLoad, useMoney } from "../components/kit";
 import { Icon } from "../components/icons";
 import { PhotoPicker } from "../components/PhotoPicker";
+import { ExportButtons, exportSubtitle } from "../export";
 import { ScanListener, useScanner } from "../scanner";
 import { play } from "../sound";
 import { actor, ctx, usePos } from "../store";
@@ -44,6 +45,18 @@ export function Catalog() {
       actions={
         <>
           <Input className="w-56" placeholder={t("common.search")} value={q} onChange={(e) => setQ(e.target.value)} />
+          <ExportButtons disabled={!items} base={t("catalog.title")} build={() => {
+            const catName = (id: string | null) => { const c = cats?.find((x) => x.id === id); return c ? (lang === "ar" ? c.name_ar : c.name_fr) : ""; };
+            return {
+              title: t("catalog.title"), dir: lang === "ar" ? "rtl" : "ltr", subtitle: exportSubtitle(),
+              tables: [{
+                title: t("catalog.title"),
+                head: [t("common.name"), t("catalog.kind"), t("common.category"), t("catalog.barcode"), t("common.cost"), t("common.price"), t("common.status")],
+                kinds: ["text", "text", "text", "text", "money", "money", "text"],
+                rows: shown.map((i) => [itemName(i, lang), t(`catalog.${i.kind}`), catName(i.category_id), i.barcode ?? "", i.cost, i.price, t(i.active ? "common.active" : "common.inactive")]),
+              }],
+            };
+          }} />
           {barcodeOn && <Button data-tour="scan-add" onClick={() => setScanning(true)}><Icon name="scan" className="size-4" /> {t("catalog.scanAdd")}</Button>}
           <Button onClick={() => setEditCat({})}><Icon name="plus" className="size-4" /> {t("catalog.newCategory")}</Button>
           <Button data-tour="item-add" variant="primary" onClick={() => setEditItem({ category_id: cat !== "all" && cat !== "none" ? cat : null, kind: "service", price: 0 })}><Icon name="plus" className="size-4" /> {t("catalog.newItem")}</Button>

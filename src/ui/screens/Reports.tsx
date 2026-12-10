@@ -4,17 +4,9 @@ import { periodReport, scopeDates, type GroupTotal } from "../../core/reports";
 import { lineNames } from "../../core/sales";
 import { staffEarnings, SERVICES_KEY } from "../../modules/services";
 import { Button, Card, daysAgo, Input, Page, Stat, Table, today, useLoad, useMoney } from "../components/kit";
-import { Icon } from "../components/icons";
 import { ctx, usePos } from "../store";
-
-function downloadCsv(name: string, rows: (string | number)[][]) {
-  const csv = "﻿" + rows.map((r) => r.map((c) => `"${String(c).replaceAll('"', '""')}"`).join(";")).join("\r\n");
-  const a = document.createElement("a");
-  a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
-  a.download = name;
-  a.click();
-  URL.revokeObjectURL(a.href);
-}
+import { ExportButtons, exportSubtitle } from "../export";
+import type { ExportDoc } from "../../core/export/doc";
 
 export function Reports() {
   const { t, i18n } = useTranslation();
@@ -26,6 +18,42 @@ export function Reports() {
   const [r] = useLoad(() => periodReport(ctx(), from, to), [from, to]);
   const [earnings] = useLoad(() => (servicesOn ? staffEarnings(ctx().db, scopeDates(from, to)) : Promise.resolve([])), [from, to, servicesOn]);
   const label = (l: string | null) => (l ? (lang === "ar" ? lineNames(l).ar : lineNames(l).fr) : "—");
+
+  const group = (title: string, rows: GroupTotal[], qtyLabel = t("common.qty")) => ({
+    title, head: [t("common.name"), qtyLabel, t("common.total")], kinds: ["text", "int", "money"] as const,
+    rows: rows.map((g) => [label(g.label), g.qty, g.amount]),
+    total: ["", rows.reduce((n, g) => n + g.qty, 0), rows.reduce((n, g) => n + g.amount, 0)],
+  });
+  const reportDoc = (): ExportDoc => {
+    if (!r) throw new Error("no report");
+    const tables: ExportDoc["tables"] = [
+      { title: t("reports.byDay"), head: [t("common.date"), t("reports.sales"), t("common.total")], kinds: ["text", "int", "money"],
+        rows: r.byDay.map((d) => [d.day, d.count, d.amount]), total: ["", r.byDay.reduce((n, d) => n + d.count, 0), r.byDay.reduce((n, d) => n + d.amount, 0)] },
+      { title: t("reports.byPayment"), head: [t("common.name"), t("reports.sales"), t("common.total")], kinds: ["text", "int", "money"],
+        rows: r.payments.map((p) => [t(`checkout.${p.method}`), p.count, p.amount]) },
+      { ...group(t("reports.byItem"), r.byItem), kinds: ["text", "int", "money"] },
+      { ...group(t("reports.byCategory"), r.byCategory), kinds: ["text", "int", "money"] },
+      { ...group(t("reports.byStaff"), r.byStaff.map((s) => ({ ...s, label: s.label ?? "—" }))), kinds: ["text", "int", "money"] },
+      { ...group(t("reports.byCashier"), r.byCashier, t("reports.sales")), kinds: ["text", "int", "money"] },
+    ];
+    if (earnings?.length) tables.push({
+      title: t("reports.earnings"), head: [t("common.name"), t("reports.services"), t("reports.revenue"), t("reports.commission")], kinds: ["text", "int", "money", "money"],
+      rows: earnings.map((e) => [e.staff_name, e.services, e.revenue, e.commission]),
+    });
+    return {
+      title: t("reports.title"), dir: lang === "ar" ? "rtl" : "ltr",
+      subtitle: exportSubtitle(from === to ? from : `${from} → ${to}`),
+      summary: [
+        { label: t("reports.net"), value: r.summary.net, kind: "money" },
+        { label: `${t("reports.sales")} (${r.summary.saleCount})`, value: r.summary.netSales, kind: "money" },
+        { label: t("reports.avgTicket"), value: r.summary.averageTicket, kind: "money" },
+        { label: `${t("reports.refunds")} (${r.summary.refundCount})`, value: r.summary.refundTotal, kind: "money" },
+        { label: t("reports.discounts"), value: r.summary.lineDiscounts + r.summary.cartDiscounts, kind: "money" },
+        { label: t("reports.creditOutstanding"), value: r.creditOutstanding, kind: "money" },
+      ],
+      tables,
+    };
+  };
 
   const groupTable = (title: string, rows: GroupTotal[], qtyLabel = t("common.qty")) => (
     <Card title={title}>
@@ -53,13 +81,7 @@ export function Reports() {
           <Input type="date" className="w-40" value={from} onChange={(e) => setFrom(e.target.value)} />
           <Input type="date" className="w-40" value={to} onChange={(e) => setTo(e.target.value)} />
           </div>
-          <Button data-tour="report-export" size="sm" disabled={!r} onClick={() => r && downloadCsv(`ventes-${from}-${to}.csv`, [
-            [t("common.date"), t("reports.sales"), t("common.total")],
-            ...r.byDay.map((d) => [d.day, d.count, d.amount]),
-            [],
-            [t("reports.byItem"), t("common.qty"), t("common.total")],
-            ...r.byItem.map((g) => [label(g.label), g.qty, g.amount]),
-          ])}><Icon name="download" className="size-4" /> {t("reports.exportCsv")}</Button>
+          <span data-tour="report-export"><ExportButtons disabled={!r} base={from === to ? `${t("reports.title")}-${from}` : `${t("reports.title")}-${from}-${to}`} build={() => reportDoc()} /></span>
         </>
       }
     >

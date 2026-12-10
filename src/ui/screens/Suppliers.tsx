@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { ExportButtons, exportSubtitle } from "../export";
 import { findItemByBarcode, itemName, listItems, type Item } from "../../core/catalog";
 import {
   deleteSupplier, listSuppliers, paySupplier, receivePurchase, saveSupplier, supplierLedger, type Supplier,
@@ -14,7 +15,7 @@ type Method = "cash" | "transfer" | "cheque";
 
 /** Who the shop buys from, what was delivered, and what is still owed. */
 export function Suppliers() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const money = useMoney();
   const canManage = useCan("suppliers.manage");
   const [q, setQ] = useState("");
@@ -29,6 +30,14 @@ export function Suppliers() {
       title={t("suppliers.title")}
       actions={<>
         <Input className="w-56" placeholder={t("common.search")} value={q} onChange={(e) => setQ(e.target.value)} />
+        <ExportButtons disabled={!list} base={t("suppliers.title")} build={() => ({
+          title: t("suppliers.title"), dir: i18n.language === "ar" ? "rtl" : "ltr", subtitle: exportSubtitle(),
+          tables: [{
+            title: t("suppliers.title"), head: [t("common.name"), t("common.phone"), t("suppliers.lastDelivery"), t("suppliers.owed")], kinds: ["text", "text", "text", "money"],
+            rows: (list ?? []).map((s) => [s.name, s.phone, s.last_purchase_at ? fmtDateTime(s.last_purchase_at) : "", s.balance]),
+            total: ["", "", "", owed],
+          }],
+        })} />
         {canManage && <Button data-tour="supplier-add" variant="primary" onClick={() => setEdit({})}><Icon name="plus" className="size-4" /> {t("suppliers.new")}</Button>}
       </>}
     >

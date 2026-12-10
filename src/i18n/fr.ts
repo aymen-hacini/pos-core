@@ -113,6 +113,10 @@ export const fr = {
     noShow: "Pas venu", cancel: "Annuler le rendez-vous", markDone: "Terminé", noneToday: "Aucun rendez-vous à venir aujourd'hui.",
     status: { booked: "Prévu", arrived: "Arrivé", done: "Terminé", cancelled: "Annulé", no_show: "Pas venu" },
   },
+  export: {
+    summary: "Résumé", madeOn: "Édité le {{date}}", saved: "Fichier Excel enregistré : {{path}}",
+    excelHint: "Enregistrer en fichier Excel (Documents › POS › Exports)", pdfHint: "Imprimer ou enregistrer en PDF",
+  },
   suppliers: {
     title: "Fournisseurs", new: "Nouveau fournisseur", count: "Fournisseurs", totalOwed: "Total dû aux fournisseurs", owed: "Dû",
     lastDelivery: "Dernière livraison", empty: "Aucun fournisseur. Ajoutez ceux qui vous livrent pour suivre livraisons et dettes.",
@@ -136,7 +140,7 @@ export const fr = {
     title: "Rapports", summary: "Résumé", net: "Net", sales: "Ventes", avgTicket: "Panier moyen", refunds: "Remboursements",
     discounts: "Remises", byDay: "Par jour", byItem: "Par article", byCategory: "Par catégorie", byStaff: "Par employé",
     byCashier: "Par caissier", byPayment: "Par paiement", creditOutstanding: "Crédit client en cours", earnings: "Gains et commissions",
-    services: "Services", revenue: "Chiffre", commission: "Commission", exportCsv: "Exporter (CSV)", thisWeek: "7 jours", thisMonth: "Ce mois",
+    services: "Services", revenue: "Chiffre", commission: "Commission", thisWeek: "7 jours", thisMonth: "Ce mois",
   },
   settings: {
     title: "Paramètres", shop: "Commerce", address: "Adresse", nif: "NIF", rc: "RC", language: "Langue de l'interface",
@@ -375,7 +379,7 @@ export const fr = {
       reports: {
         title: "Rapports", summary: "Chiffre du jour, de la semaine, du mois.",
         range: "Choisissez la période.", numbers: "Le net, le nombre de ventes et le panier moyen.",
-        export: "Exportez vers Excel (CSV).",
+        export: "« Excel » enregistre un classeur dans Documents › POS › Exports. « PDF » ouvre l’impression : choisissez « Enregistrer en PDF ».",
       },
       settings: {
         title: "Paramètres", summary: "Commerce, imprimante, sauvegarde.",
