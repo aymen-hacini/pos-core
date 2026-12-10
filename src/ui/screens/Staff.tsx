@@ -179,7 +179,7 @@ function Commissions({ staff }: { staff: Staff[] }) {
 
 const MATRIX_ACTIONS = [
   "sale.discount", "sale.price_override", "sale.void", "sale.refund", "sale.credit",
-  "catalog.manage", "customer.adjust", "cash.move", "shift.close", "reports.view", "audit.view",
+  "catalog.manage", "customer.adjust", "cash.move", "shift.close", "reports.view", "audit.view", "taxes.view",
 ];
 
 function Permissions() {
