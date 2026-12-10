@@ -25,6 +25,7 @@ import { Settings } from "./screens/Settings";
 import { Setup } from "./screens/Setup";
 import { ShiftScreen } from "./screens/Shift";
 import { StaffScreen } from "./screens/Staff";
+import { Taxes } from "./screens/Taxes";
 import { usePos, useCan, type Screen } from "./store";
 
 async function boot(): Promise<{ ctx: PosContext; demo: boolean }> {
@@ -88,6 +89,7 @@ const NAV: { screen: Screen; action?: Parameters<typeof useCan>[0]; module?: str
   { screen: "inventory", module: "inventory" },
   { screen: "staff", action: "staff.manage" },
   { screen: "reports", action: "reports.view" },
+  { screen: "taxes", action: "taxes.view", module: "taxes" },
   { screen: "settings", action: "settings.manage" },
   { screen: "audit", action: "audit.view" },
 ];
@@ -160,6 +162,7 @@ function Shell() {
           {screen === "inventory" && <Inventory />}
           {screen === "staff" && <StaffScreen />}
           {screen === "reports" && <Reports />}
+          {screen === "taxes" && <Taxes />}
           {screen === "settings" && <Settings />}
           {screen === "audit" && <Audit />}
           {screen === "guide" && <Guide />}
