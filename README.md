@@ -8,6 +8,7 @@ Offline-first point of sale for Algerian shops: one shared core plus vertical mo
 - **Kridi (customer credit)** ledger with limits, repayments and printable statements.
 - **Shift close to the dinar:** count by denomination, blind count for cashiers, Z-report printed at close.
 - **Thermal receipts** on generic 58/80 mm ESC/POS printers (USB through Windows, network, or COM port). Arabic is rendered to an image, so printers without an Arabic code page work. Drawer kick through the printer.
+- **Inventory module:** stock per product from an append-only ledger. Sales take stock out, refunds and voids put it back; goods received (updates the cost), stock counts and adjustments with a reason. Low-stock alerts, stock value at cost and retail, stock shown on checkout tiles.
 - **Barbershop module:** barber on every service line, commission rules (percent or fixed), earnings report.
 - **Trust:** PIN login, role permissions, audit log, history that cannot be edited (enforced by database triggers), hourly local backups kept 30 days.
 
@@ -26,6 +27,7 @@ src/
     modules.ts     module manifest and registry
   modules/
     services/      barbershop module: commissions and earnings
+    inventory/     stock ledger, restock, counts, low-stock alerts
   printing/        receipt layouts, canvas rendering, ESC/POS encoding
   adapters/        Tauri bridge (desktop) and sql.js (browser demo)
   ui/              React screens
@@ -59,6 +61,6 @@ The database is `pos.db` in the app data folder (`%APPDATA%\dz.poscore.app` on W
 ## Roadmap
 
 - **Phase 1 (this):** core, checkout, shifts and Z-report, kridi, services module.
-- **Phase 2:** queue and appointments, inventory, second device on the shop network, Excel/PDF export, auto-updater.
+- **Phase 2:** inventory (done), queue and appointments, second device on the shop network, Excel/PDF export, auto-updater.
 - **Phase 3:** barcode retail module, suppliers, licensing per shop and module, cloud sync.
 - **Phase 4:** tables and kitchen tickets, SMS reminders, multi-branch.

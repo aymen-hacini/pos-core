@@ -33,6 +33,8 @@ export interface ModuleManifest {
     afterSaleSaved?(ctx: SaleHookContext): Promise<void>;
     /** Runs inside the refund's transaction; saleId is the new refund sale. */
     afterRefundSaved?(ctx: SaleHookContext & { originalSaleId: string }): Promise<void>;
+    /** Runs inside the void's transaction; saleId is the sale that was just voided. */
+    afterSaleVoided?(ctx: SaleHookContext & { staffId: string }): Promise<void>;
   };
 }
 

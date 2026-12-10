@@ -17,6 +17,7 @@ import { Audit } from "./screens/Audit";
 import { Catalog } from "./screens/Catalog";
 import { Checkout } from "./screens/Checkout";
 import { Customers } from "./screens/Customers";
+import { Inventory } from "./screens/Inventory";
 import { Lock } from "./screens/Lock";
 import { Reports } from "./screens/Reports";
 import { Sales } from "./screens/Sales";
@@ -78,12 +79,13 @@ export function App() {
   );
 }
 
-const NAV: { screen: Screen; action?: Parameters<typeof useCan>[0] }[] = [
+const NAV: { screen: Screen; action?: Parameters<typeof useCan>[0]; module?: string }[] = [
   { screen: "checkout" },
   { screen: "sales" },
   { screen: "shift" },
   { screen: "customers" },
   { screen: "catalog", action: "catalog.manage" },
+  { screen: "inventory", module: "inventory" },
   { screen: "staff", action: "staff.manage" },
   { screen: "reports", action: "reports.view" },
   { screen: "settings", action: "settings.manage" },
@@ -93,7 +95,8 @@ const NAV: { screen: Screen; action?: Parameters<typeof useCan>[0] }[] = [
 function useAllowedScreens(): Screen[] {
   const perms = usePos((s) => s.permissions);
   const owner = usePos((s) => s.user?.role === "owner");
-  return NAV.filter((n) => !n.action || owner || perms[n.action]).map((n) => n.screen);
+  const modules = usePos((s) => s.modules);
+  return NAV.filter((n) => (!n.module || modules.has(n.module)) && (!n.action || owner || perms[n.action])).map((n) => n.screen);
 }
 
 function NavButton({ screen, index }: { screen: Screen; index?: number }) {
@@ -154,6 +157,7 @@ function Shell() {
           {screen === "shift" && <ShiftScreen />}
           {screen === "customers" && <Customers />}
           {screen === "catalog" && <Catalog />}
+          {screen === "inventory" && <Inventory />}
           {screen === "staff" && <StaffScreen />}
           {screen === "reports" && <Reports />}
           {screen === "settings" && <Settings />}
