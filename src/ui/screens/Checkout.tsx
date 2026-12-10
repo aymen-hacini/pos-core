@@ -101,14 +101,25 @@ export function Checkout() {
     newTab({ ...EMPTY, table });
   };
   const pending = usePos((s) => s.pendingTable);
+  const pendingCart = usePos((s) => s.pendingCart);
   useEffect(() => {
     // Read and clear in one step, so a second run of this effect (React dev mode) opens nothing twice.
-    const p = usePos.getState().pendingTable;
-    if (!p) return;
-    usePos.setState({ pendingTable: null });
-    openTableTab(p);
+    const { pendingTable: p, pendingCart: pc } = usePos.getState();
+    if (p) {
+      usePos.setState({ pendingTable: null });
+      openTableTab(p);
+    }
+    if (pc) {
+      usePos.setState({ pendingCart: null });
+      if (tabsOn) newTab(pc);
+      else {
+        if (cart.lines.length) void holdCart(ctx(), cart.customer?.name ?? fmtTime(new Date().toISOString()), cart, actor().id);
+        setLastSale(null);
+        setCart(pc);
+      }
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pending]);
+  }, [pending, pendingCart]);
 
   const visible = useMemo(() => {
     const q = search.trim().toLowerCase();

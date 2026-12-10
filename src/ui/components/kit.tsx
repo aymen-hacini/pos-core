@@ -17,7 +17,7 @@ export function errorText(e: unknown): string {
   const t = i18n.t.bind(i18n);
   if (e instanceof PosError) {
     const key = `errors.${e.code}`;
-    return i18n.exists(key) ? t(key) : `${t("errors.generic")} (${e.code})`;
+    return i18n.exists(key) ? t(key, e.details ?? {}) : `${t("errors.generic")} (${e.code})`;
   }
   const msg = e instanceof Error ? e.message : String(e);
   // SQLite trigger messages surface as plain errors.

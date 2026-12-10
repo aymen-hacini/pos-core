@@ -18,7 +18,7 @@ export const fr = {
   },
   nav: {
     guide: "Guide", checkout: "Caisse", sales: "Ventes", shift: "Caisse du jour", customers: "Clients", catalog: "Catalogue", inventory: "Stock", taxes: "Impôts",
-    tables: "Tables", staff: "Équipe", reports: "Rapports", settings: "Paramètres", audit: "Journal", lock: "Verrouiller",
+    queue: "File", appointments: "Rendez-vous", tables: "Tables", staff: "Équipe", reports: "Rapports", settings: "Paramètres", audit: "Journal", lock: "Verrouiller",
   },
   setup: {
     title: "Bienvenue", subtitle: "Configurons votre commerce. Tout reste modifiable plus tard.",
@@ -97,6 +97,22 @@ export const fr = {
     track: "Suivre le stock de ce produit", kind: "Mouvement", noMoves: "Aucun mouvement",
     kinds: { sale: "Vente", refund: "Retour", void: "Annulation", restock: "Entrée", adjust: "Ajustement", count: "Inventaire" },
   },
+  queue: {
+    mins: "{{n}} min", hours: "{{h}} h {{m}}",
+    title: "File d'attente", add: "Nouveau client", serving: "En service", waiting: "En attente", free: "Libre", busy: "Occupé",
+    walkIn: "Client de passage", booked: "Rendez-vous", noServices: "Services non précisés", now: "Maintenant", since: "arrivé il y a {{time}}",
+    serve: "Servir", left: "Parti sans être servi", charge: "Encaisser", backToWaiting: "Remettre en attente", callNext: "Appeler le suivant",
+    empty: "Personne n'attend. Touchez « Nouveau client » quand quelqu'un arrive.", noStaff: "Ajoutez votre équipe dans Équipe.",
+    closedToday: "{{count}} servi(s) ou parti(s) aujourd'hui", todayAppointments: "Rendez-vous du jour", allAppointments: "Tout voir",
+    ticketTaken: "Ticket n° {{n}}", whoServes: "Qui sert le n° {{n}} ?", preferred: "Avec qui ?", anyone: "Le premier libre",
+    services: "Services", estimate: "Attente estimée :", takeNumber: "Donner un numéro",
+  },
+  appointments: {
+    title: "Rendez-vous", new: "Nouveau rendez-vous", count: "{{count}} rendez-vous", allBookings: "Rendez-vous",
+    time: "Heure", duration: "Durée (min)", with: "Avec", move: "Modifier ou déplacer", arrived: "Le client est arrivé", toQueue: "entre dans la file",
+    noShow: "Pas venu", cancel: "Annuler le rendez-vous", markDone: "Terminé", noneToday: "Aucun rendez-vous à venir aujourd'hui.",
+    status: { booked: "Prévu", arrived: "Arrivé", done: "Terminé", cancelled: "Annulé", no_show: "Pas venu" },
+  },
   tables: {
     title: "Tables", floor: "Plan des tables", all: "Toutes", tableN: "Table {{name}}", mainRoom: "Salle",
     status: { free: "Libre", occupied: "Occupée", reserved: "Réservée" },
@@ -124,8 +140,8 @@ export const fr = {
     autoPrint: "Imprimer automatiquement après chaque vente", testPrint: "Imprimer un test", modules: "Modules",
     backup: "Sauvegarde", backupDir: "Dossier de sauvegarde (clé USB ou 2ᵉ disque)", backupNow: "Sauvegarder maintenant",
     backupDone: "Sauvegarde créée : {{path}}", backupHint: "Sauvegarde automatique toutes les heures et à la fermeture de caisse, 30 jours conservés.",
-    moduleNames: { barcode: "Codes-barres (scanner pour ajouter, créer et réapprovisionner)", tabs: "Plusieurs paniers ouverts (servir 2 ou 3 clients à la fois)", tables: "Tables (libres, occupées, réservées)", services: "Services et équipe (commissions)", inventory: "Stock (entrées, inventaire, alertes)", taxes: "Impôts et cotisations (IFU, CASNOS, échéancier)" },
-    unavailableModules: "Bientôt : file d'attente, rendez-vous, fournisseurs.",
+    moduleNames: { queue: "File d'attente (tickets numérotés, temps d'attente)", appointments: "Rendez-vous (planning par employé)", barcode: "Codes-barres (scanner pour ajouter, créer et réapprovisionner)", tabs: "Plusieurs paniers ouverts (servir 2 ou 3 clients à la fois)", tables: "Tables (libres, occupées, réservées)", services: "Services et équipe (commissions)", inventory: "Stock (entrées, inventaire, alertes)", taxes: "Impôts et cotisations (IFU, CASNOS, échéancier)" },
+    unavailableModules: "Bientôt : fournisseurs.",
     resetDemo: "Effacer les données de démo",
   },
   taxes: {
@@ -195,6 +211,7 @@ export const fr = {
   },
   audit: { title: "Journal d'audit", who: "Qui", action: "Action", entity: "Élément" },
   errors: {
+    staff_busy: "Cet employé sert déjà un client", ticket_not_waiting: "Ce client n'attend plus", ticket_closed: "Ce ticket est déjà fermé", ticket_not_serving: "Ce client n'est pas en cours", slot_taken: "Créneau déjà pris ({{with}} à {{at}})", appointment_closed: "Ce rendez-vous est déjà passé ou annulé", invalid_duration: "Durée invalide",
     invalid_photo: "Image illisible ou trop grande", barcode_taken: "Ce code-barres est déjà utilisé par un autre article", table_name_taken: "Une table porte déjà ce nom", table_occupied: "La table est occupée", table_reserved: "La table est réservée", table_free: "La table est libre",
     generic: "Une erreur est survenue", forbidden: "Vous n'avez pas la permission", no_open_shift: "Aucune caisse ouverte",
     payment_mismatch: "Les paiements ne correspondent pas au total", staff_required: "Choisissez qui a fait le service",
@@ -220,8 +237,9 @@ export const fr = {
   sound: { on: "Son", off: "Muet" },
   shortcuts: {
     title: "Raccourcis clavier", short: "Clavier",
-    groups: { tables: "Tables", checkout: "À la caisse", payment: "Paiement", anywhere: "Partout" },
+    groups: { queue: "File et rendez-vous", tables: "Tables", checkout: "À la caisse", payment: "Paiement", anywhere: "Partout" },
     items: {
+      queueAdd: "Nouveau client dans la file", apptDay: "Jour précédent / suivant", apptToday: "Aujourd'hui", apptNew: "Nouveau rendez-vous",
       newTab: "Nouveau panier (autre client)", nextTab: "Panier suivant", table: "Choisir la table",
       tableFilter: "Libres / occupées / réservées", tableAll: "Toutes les tables",
       search: "Chercher un article", moveTiles: "Se déplacer entre les articles", addItem: "Ajouter l'article choisi",
@@ -236,6 +254,19 @@ export const fr = {
     watch: "Regarder · {{n}} étapes", next: "Suivant", prev: "Retour", pause: "Pause", play: "Lecture", exit: "Quitter", done: "Terminé",
     needShift: "Cette leçon se passe à la caisse. Ouvrez d'abord la caisse ici avec votre fond de caisse, puis relancez la leçon.",
     lessons: {
+      queue: {
+        title: "File d'attente", summary: "Numéros, temps d'attente et qui sert qui.",
+        add: "Un client entre : donnez-lui un numéro, avec son coiffeur préféré s'il en a un. Raccourci : F2.",
+        waiting: "La file, dans l'ordre, avec l'attente estimée pour chacun d'après la durée des services.",
+        staff: "Chaque coiffeur appelle le suivant. Encaisser ouvre la caisse avec les services et le coiffeur déjà remplis.",
+        appointments: "Les rendez-vous du jour : « arrivé » les fait entrer dans la file.",
+      },
+      appointments: {
+        title: "Rendez-vous", summary: "Le planning de la journée, par coiffeur.",
+        day: "Changez de jour avec les flèches ; T revient à aujourd'hui.",
+        grid: "Une colonne par coiffeur. Touchez un créneau vide pour réserver, un rendez-vous pour l'ouvrir. Deux rendez-vous ne peuvent pas se chevaucher.",
+        add: "Ou réservez ici (touche N). La durée se calcule d'après les services choisis.",
+      },
       tabs: {
         title: "Plusieurs clients à la fois", summary: "Un panier par client, on passe de l'un à l'autre en un geste.",
         strip: "Chaque onglet est le panier d'un client, avec son nombre d'articles et son total.",

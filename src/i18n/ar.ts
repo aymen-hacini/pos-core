@@ -20,7 +20,7 @@ export const ar: Dict = {
   },
   nav: {
     guide: "الدليل", checkout: "البيع", sales: "المبيعات", shift: "صندوق اليوم", customers: "الزبائن", catalog: "الكتالوج", inventory: "المخزون", taxes: "الضرائب",
-    tables: "الطاولات", staff: "الفريق", reports: "التقارير", settings: "الإعدادات", audit: "السجل", lock: "قفل",
+    queue: "الطابور", appointments: "المواعيد", tables: "الطاولات", staff: "الفريق", reports: "التقارير", settings: "الإعدادات", audit: "السجل", lock: "قفل",
   },
   setup: {
     title: "مرحبًا بك", subtitle: "لنُعدّ محلك. يمكنك تعديل كل شيء لاحقًا.",
@@ -99,6 +99,22 @@ export const ar: Dict = {
     track: "متابعة مخزون هذا المنتج", kind: "الحركة", noMoves: "لا توجد حركات",
     kinds: { sale: "بيع", refund: "استرجاع", void: "إلغاء", restock: "إدخال", adjust: "تعديل", count: "جرد" },
   },
+  queue: {
+    mins: "{{n}} د", hours: "{{h}} سا {{m}}",
+    title: "الطابور", add: "زبون جديد", serving: "قيد الخدمة", waiting: "في الانتظار", free: "متاح", busy: "مشغول",
+    walkIn: "زبون عابر", booked: "موعد", noServices: "الخدمات غير محددة", now: "الآن", since: "وصل منذ {{time}}",
+    serve: "خدمة", left: "غادر دون خدمة", charge: "الدفع", backToWaiting: "إرجاع إلى الانتظار", callNext: "نداء التالي",
+    empty: "لا أحد ينتظر. المس «زبون جديد» عند وصول أحد.", noStaff: "أضف فريقك من شاشة الفريق.",
+    closedToday: "خُدم أو غادر اليوم: {{count}}", todayAppointments: "مواعيد اليوم", allAppointments: "عرض الكل",
+    ticketTaken: "التذكرة رقم {{n}}", whoServes: "من يخدم الرقم {{n}}؟", preferred: "مع من؟", anyone: "أول متاح",
+    services: "الخدمات", estimate: "الانتظار المتوقع:", takeNumber: "إعطاء رقم",
+  },
+  appointments: {
+    title: "المواعيد", new: "موعد جديد", count: "عدد المواعيد: {{count}}", allBookings: "المواعيد",
+    time: "الساعة", duration: "المدة (دقيقة)", with: "مع", move: "تعديل أو تغيير الوقت", arrived: "وصل الزبون", toQueue: "يدخل الطابور",
+    noShow: "لم يحضر", cancel: "إلغاء الموعد", markDone: "انتهى", noneToday: "لا مواعيد قادمة اليوم.",
+    status: { booked: "محجوز", arrived: "وصل", done: "انتهى", cancelled: "أُلغي", no_show: "لم يحضر" },
+  },
   tables: {
     title: "الطاولات", floor: "مخطط الطاولات", all: "الكل", tableN: "طاولة {{name}}", mainRoom: "القاعة",
     status: { free: "شاغرة", occupied: "مشغولة", reserved: "محجوزة" },
@@ -126,8 +142,8 @@ export const ar: Dict = {
     autoPrint: "الطباعة تلقائيًا بعد كل بيع", testPrint: "طباعة تجريبية", modules: "الوحدات",
     backup: "النسخ الاحتياطي", backupDir: "مجلد النسخ الاحتياطي (مفتاح USB أو قرص ثانٍ)", backupNow: "نسخ احتياطي الآن",
     backupDone: "تم إنشاء النسخة: {{path}}", backupHint: "نسخ تلقائي كل ساعة وعند إغلاق الصندوق، مع الاحتفاظ بـ30 يومًا.",
-    moduleNames: { barcode: "الباركود (المسح للإضافة والإنشاء والتزويد)", tabs: "عدة سلال مفتوحة (خدمة زبونين أو ثلاثة معًا)", tables: "الطاولات (شاغرة، مشغولة، محجوزة)", services: "الخدمات والفريق (العمولات)", inventory: "المخزون (الإدخال، الجرد، التنبيهات)", taxes: "الضرائب والاشتراكات (الضريبة الجزافية، الكازنوس، الرزنامة)" },
-    unavailableModules: "قريبًا: الطابور، المواعيد، الموردون.",
+    moduleNames: { queue: "الطابور (أرقام الانتظار، مدة الانتظار)", appointments: "المواعيد (جدول لكل موظف)", barcode: "الباركود (المسح للإضافة والإنشاء والتزويد)", tabs: "عدة سلال مفتوحة (خدمة زبونين أو ثلاثة معًا)", tables: "الطاولات (شاغرة، مشغولة، محجوزة)", services: "الخدمات والفريق (العمولات)", inventory: "المخزون (الإدخال، الجرد، التنبيهات)", taxes: "الضرائب والاشتراكات (الضريبة الجزافية، الكازنوس، الرزنامة)" },
+    unavailableModules: "قريبًا: الموردون.",
     resetDemo: "مسح بيانات التجربة",
   },
   taxes: {
@@ -197,6 +213,7 @@ export const ar: Dict = {
   },
   audit: { title: "سجل التدقيق", who: "من", action: "الإجراء", entity: "العنصر" },
   errors: {
+    staff_busy: "هذا الموظف يخدم زبونًا آخر", ticket_not_waiting: "هذا الزبون لم يعد في الانتظار", ticket_closed: "هذه التذكرة مغلقة", ticket_not_serving: "هذا الزبون ليس قيد الخدمة", slot_taken: "الموعد محجوز ({{with}} على {{at}})", appointment_closed: "هذا الموعد انتهى أو أُلغي", invalid_duration: "مدة غير صالحة",
     invalid_photo: "الصورة غير مقروءة أو كبيرة جدًا", barcode_taken: "هذا الباركود مستعمل لصنف آخر", table_name_taken: "يوجد طاولة بهذا الاسم", table_occupied: "الطاولة مشغولة", table_reserved: "الطاولة محجوزة", table_free: "الطاولة شاغرة",
     generic: "حدث خطأ", forbidden: "ليست لديك الصلاحية", no_open_shift: "لا يوجد صندوق مفتوح",
     payment_mismatch: "الدفعات لا تساوي المجموع", staff_required: "اختر من قام بالخدمة",
@@ -222,8 +239,9 @@ export const ar: Dict = {
   sound: { on: "الصوت", off: "صامت" },
   shortcuts: {
     title: "اختصارات لوحة المفاتيح", short: "المفاتيح",
-    groups: { tables: "الطاولات", checkout: "عند البيع", payment: "الدفع", anywhere: "في كل مكان" },
+    groups: { queue: "الطابور والمواعيد", tables: "الطاولات", checkout: "عند البيع", payment: "الدفع", anywhere: "في كل مكان" },
     items: {
+      queueAdd: "زبون جديد في الطابور", apptDay: "اليوم السابق / التالي", apptToday: "اليوم", apptNew: "موعد جديد",
       newTab: "سلة جديدة (زبون آخر)", nextTab: "السلة التالية", table: "اختيار الطاولة",
       tableFilter: "شاغرة / مشغولة / محجوزة", tableAll: "كل الطاولات",
       search: "البحث عن صنف", moveTiles: "التنقل بين الأصناف", addItem: "إضافة الصنف المحدد",
@@ -238,6 +256,19 @@ export const ar: Dict = {
     watch: "مشاهدة · {{n}} خطوات", next: "التالي", prev: "رجوع", pause: "إيقاف مؤقت", play: "تشغيل", exit: "خروج", done: "انتهى",
     needShift: "هذا الدرس في شاشة البيع. افتح الصندوق أولًا هنا برصيد البداية، ثم أعد تشغيل الدرس.",
     lessons: {
+      queue: {
+        title: "الطابور", summary: "أرقام الانتظار ومدته ومن يخدم من.",
+        add: "دخل زبون: أعطه رقمًا، مع حلاقه المفضل إن وُجد. الاختصار: F2.",
+        waiting: "الطابور بالترتيب، مع الانتظار المتوقع لكل زبون حسب مدة الخدمات.",
+        staff: "كل حلاق ينادي التالي. والدفع يفتح شاشة البيع والخدمات والحلاق معبّأة مسبقًا.",
+        appointments: "مواعيد اليوم: زر «وصل» يُدخل الزبون إلى الطابور.",
+      },
+      appointments: {
+        title: "المواعيد", summary: "جدول اليوم لكل حلاق.",
+        day: "غيّر اليوم بالأسهم، والمفتاح T يعيدك إلى اليوم.",
+        grid: "عمود لكل حلاق. المس خانة فارغة للحجز، أو موعدًا لفتحه. لا يتداخل موعدان للحلاق نفسه.",
+        add: "أو احجز من هنا (المفتاح N). تُحسب المدة من الخدمات المختارة.",
+      },
       tabs: {
         title: "عدة زبائن في وقت واحد", summary: "سلة لكل زبون، وتنتقل بينها بلمسة.",
         strip: "كل تبويب سلةُ زبون، مع عدد أصنافها ومجموعها.",

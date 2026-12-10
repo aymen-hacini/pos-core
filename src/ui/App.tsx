@@ -27,6 +27,8 @@ import { Setup } from "./screens/Setup";
 import { ShiftScreen } from "./screens/Shift";
 import { StaffScreen } from "./screens/Staff";
 import { Tables } from "./screens/Tables";
+import { Queue } from "./screens/Queue";
+import { Appointments } from "./screens/Appointments";
 import { Taxes } from "./screens/Taxes";
 import { usePos, useCan, type Screen } from "./store";
 
@@ -88,6 +90,8 @@ export function App() {
 const NAV: { screen: Screen; action?: Parameters<typeof useCan>[0]; module?: string }[] = [
   { screen: "checkout" },
   { screen: "tables", module: "tables" },
+  { screen: "queue", module: "queue" },
+  { screen: "appointments", module: "appointments" },
   { screen: "sales" },
   { screen: "shift" },
   { screen: "customers" },
@@ -162,6 +166,8 @@ function Shell() {
         <div key={screen} className="min-h-0 flex-1 animate-fade">
           {screen === "checkout" && <Checkout />}
           {screen === "tables" && <Tables />}
+          {screen === "queue" && <Queue />}
+          {screen === "appointments" && <Appointments />}
           {screen === "sales" && <Sales />}
           {screen === "shift" && <ShiftScreen />}
           {screen === "customers" && <Customers />}

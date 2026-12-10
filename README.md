@@ -14,6 +14,8 @@ Offline-first point of sale for Algerian shops: one shared core plus vertical mo
 - **Barcode module:** scan a known code to sell it; scan an unknown code at the checkout to create the product (name, price, photo) and sell it in one step; "Scan to add" in the catalog; scan a carton in the stock screen to receive it; search by the first digits of a code; in-store EAN-13 codes (prefix 200) for loose goods; check-digit warning on typos.
 - **Several open carts (tabs):** serve 2 or 3 customers at once, one tab each (F6 new, F7 next). Carts survive a restart. A paid tab shows the change, then closes when you move on.
 - **Tables module (cafés, fast food):** floor view with free / occupied / reserved counts, seating, reservations (name, time, phone), quick setup ("add 10 tables"), zones. A table's order is a checkout tab; paying it frees the table.
+- **Queue module:** walk-ins take a number (restarts every day), with a preferred barber and services if they like. Each barber calls the next; waiting time is estimated from service durations and who is free. Charging a ticket opens the checkout with the services and barber already filled in.
+- **Appointments module:** day planner with one column per staff member, click a free slot to book, no double booking for the same person, duration from the chosen services, move, cancel, no-show. "Arrived" sends the booking into the queue, and it closes with its ticket.
 - **Barbershop module:** barber on every service line, commission rules (percent or fixed), earnings report.
 - **Trust:** PIN login, role permissions, audit log, history that cannot be edited (enforced by database triggers), hourly local backups kept 30 days.
 
@@ -37,6 +39,8 @@ src/
     barcode/       GS1 check digits, in-store codes
     tabs/          several open carts (pure state helpers)
     tables/        floor, table status, reservations
+    queue/         walk-in tickets, waiting-time estimate
+    appointments/  bookings per staff member, overlap check
   printing/        receipt layouts, canvas rendering, ESC/POS encoding
   adapters/        Tauri bridge (desktop) and sql.js (browser demo)
   ui/              React screens
@@ -70,8 +74,8 @@ The database is `pos.db` in the app data folder (`%APPDATA%\dz.poscore.app` on W
 ## Roadmap
 
 - **Phase 1 (this):** core, checkout, shifts and Z-report, kridi, services module.
-- **Phase 2:** inventory (done), queue and appointments, second device on the shop network, Excel/PDF export, auto-updater.
+- **Phase 2:** inventory (done), queue and appointments (done), second device on the shop network, Excel/PDF export, auto-updater.
 - **Phase 3:**
   - Done: product photos, barcode module, several open carts, table status.
-  - Next: cloud sync on Supabase (owner views one or several shops from a phone), licensing per shop and module, suppliers.
+  - Next: the general functions (suppliers, Excel/PDF export, second device on the shop network, auto-updater), then a separate installer per business (barbershop, grocery, restaurant, café, ice cream, repair shop, hardware, auto/moto parts, bakery, butcher, …) built from the shared core, and last cloud sync on Supabase and licensing.
 - **Phase 4:** full table service and kitchen tickets, SMS reminders, multi-branch.

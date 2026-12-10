@@ -10,6 +10,7 @@ import { Icon } from "../components/icons";
 import { useHotkeys } from "../shortcuts";
 import { play } from "../sound";
 import { actor, ctx, useCan, usePos } from "../store";
+import { useFmtMin } from "./Queue";
 
 const TONE: Record<TableStatus, { card: string; dot: string; chip: string }> = {
   free: { card: "bg-white ring-line hover:ring-emerald-400", dot: "bg-emerald-500", chip: "bg-emerald-50 text-emerald-800 ring-emerald-200" },
@@ -19,13 +20,13 @@ const TONE: Record<TableStatus, { card: string; dot: string; chip: string }> = {
 
 /** "12 min", "1 h 05" since the table changed status. */
 function useSince(iso: string): string {
+  const fmt = useFmtMin();
   const [now, setNow] = useState(Date.now());
   useEffect(() => {
     const id = setInterval(() => setNow(Date.now()), 30_000);
     return () => clearInterval(id);
   }, []);
-  const min = Math.max(0, Math.floor((now - Date.parse(iso)) / 60_000));
-  return min < 60 ? `${min} min` : `${Math.floor(min / 60)} h ${String(min % 60).padStart(2, "0")}`;
+  return fmt(Math.max(0, Math.floor((now - Date.parse(iso)) / 60_000)));
 }
 
 /** The floor at a glance: free, occupied, reserved. Tap a table to seat, reserve, open its order or free it. */

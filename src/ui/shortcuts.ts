@@ -113,6 +113,15 @@ export const SHORTCUT_SHEET: { group: string; items: { keys: string; label: stri
     ],
   },
   {
+    group: "queue",
+    items: [
+      { keys: "F2", label: "queueAdd" },
+      { keys: "← →", label: "apptDay" },
+      { keys: "T", label: "apptToday" },
+      { keys: "N", label: "apptNew" },
+    ],
+  },
+  {
     group: "tables",
     items: [
       { keys: "1 2 3", label: "tableFilter" },
