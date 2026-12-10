@@ -296,6 +296,8 @@ export async function voidSale(ctx: PosContext, actor: Actor, saleId: string, re
         [newId(), sale.customer_id, saleId, shift.id, -credit, `void ${sale.number}`, actor.id, nowIso],
       );
     }
+    const modules = await enabledModules(tx, ctx.registry);
+    for (const m of modules) await m.checkout?.afterSaleVoided?.({ tx, saleId, staffId: actor.id, now: nowIso });
     await audit(tx, { staffId: actor.id, action: "sale.void", entity: "sale", entityId: saleId, before: { status: sale.status, total: sale.total }, after: { status: "voided", reason }, now: nowIso });
   });
 }

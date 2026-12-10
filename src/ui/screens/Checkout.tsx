@@ -7,6 +7,7 @@ import { quickCashOptions } from "../../core/money";
 import { PRESETS } from "../../core/presets";
 import { computeTotals, createSale, type PaymentInput, type PaymentMethod } from "../../core/sales";
 import { listStaff, type Staff } from "../../core/staff";
+import { INVENTORY_KEY, stockMap, stockStatus } from "../../modules/inventory";
 import { SERVICES_KEY } from "../../modules/services";
 import { attempt, Button, cx, errorText, Field, Input, Modal, MoneyInput, useLoad, useMoney, fmtTime } from "../components/kit";
 import { Icon } from "../components/icons";
@@ -105,6 +106,7 @@ export function Checkout() {
   const modules = usePos((s) => s.modules);
   const vocab = PRESETS[shop.business_type].vocabulary;
   const servicesOn = modules.has(SERVICES_KEY);
+  const inventoryOn = modules.has(INVENTORY_KEY);
   const canDiscount = useCan("sale.discount");
   const canOverride = useCan("sale.price_override");
 
@@ -122,6 +124,7 @@ export function Checkout() {
   const [pickCustomer, setPickCustomer] = useState(false);
   const [showHeld, setShowHeld] = useState(false);
   const [lastSale, setLastSale] = useState<{ id: string; number: string; change: number } | null>(null);
+  const [stock] = useLoad(() => (inventoryOn ? stockMap(ctx().db) : Promise.resolve(new Map<string, { qty: number; min_qty: number }>())), [inventoryOn, lastSale?.id]);
   const [flashKey, setFlashKey] = useState<string | null>(null);
   const searchRef = useRef<HTMLInputElement>(null);
   const gridRef = useRef<HTMLDivElement>(null);
@@ -298,7 +301,19 @@ export function Checkout() {
             >
               <span className="absolute inset-y-0 start-0 w-1" style={{ background: i.color }} />
               <span className="line-clamp-2 font-semibold leading-snug">{itemName(i, lang)}</span>
-              <span className="num text-sm text-muted">{money(i.price)}</span>
+              <span className="flex items-end justify-between gap-1">
+                <span className="num text-sm text-muted">{money(i.price)}</span>
+                {(() => {
+                  const st = stock?.get(i.id);
+                  if (!st) return null;
+                  const status = stockStatus(st);
+                  return (
+                    <span title={t("inventory.onHand")} className={cx("num rounded-full px-1.5 text-xs font-semibold", status === "out" ? "bg-rose-100 text-rose-700" : status === "low" ? "bg-amber-100 text-amber-800" : "bg-surface text-muted")}>
+                      {st.qty}
+                    </span>
+                  );
+                })()}
+              </span>
             </button>
           ))}
         </div>

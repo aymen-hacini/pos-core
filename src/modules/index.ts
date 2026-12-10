@@ -1,9 +1,10 @@
 import { createRegistry } from "../core/modules";
+import { inventoryModule } from "./inventory";
 import { servicesModule } from "./services";
 
 /**
- * Every module compiled into this build. Phase 1 ships "services"; queue,
- * appointments, inventory, barcode, suppliers and tables arrive in later phases
+ * Every module compiled into this build. Phase 1 shipped "services", phase 2 adds
+ * "inventory"; queue, appointments, barcode, suppliers and tables arrive in later phases
  * and register here the same way.
  */
-export const registry = createRegistry([servicesModule]);
+export const registry = createRegistry([servicesModule, inventoryModule]);
