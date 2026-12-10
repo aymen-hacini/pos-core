@@ -157,7 +157,6 @@ function ModuleSettings() {
           }}
         />
       ))}
-      <p className="mt-2 text-sm text-muted">{t("settings.unavailableModules")}</p>
     </Card>
   );
 }

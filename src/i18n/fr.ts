@@ -17,7 +17,7 @@ export const fr = {
     status: "Statut", actions: "Actions", today: "Aujourd'hui", optional: "facultatif", saved: "Enregistré",
   },
   nav: {
-    guide: "Guide", checkout: "Caisse", sales: "Ventes", shift: "Caisse du jour", customers: "Clients", catalog: "Catalogue", inventory: "Stock", taxes: "Impôts",
+    suppliers: "Fournisseurs", guide: "Guide", checkout: "Caisse", sales: "Ventes", shift: "Caisse du jour", customers: "Clients", catalog: "Catalogue", inventory: "Stock", taxes: "Impôts",
     queue: "File", appointments: "Rendez-vous", tables: "Tables", staff: "Équipe", reports: "Rapports", settings: "Paramètres", audit: "Journal", lock: "Verrouiller",
   },
   setup: {
@@ -113,6 +113,14 @@ export const fr = {
     noShow: "Pas venu", cancel: "Annuler le rendez-vous", markDone: "Terminé", noneToday: "Aucun rendez-vous à venir aujourd'hui.",
     status: { booked: "Prévu", arrived: "Arrivé", done: "Terminé", cancelled: "Annulé", no_show: "Pas venu" },
   },
+  suppliers: {
+    title: "Fournisseurs", new: "Nouveau fournisseur", count: "Fournisseurs", totalOwed: "Total dû aux fournisseurs", owed: "Dû",
+    lastDelivery: "Dernière livraison", empty: "Aucun fournisseur. Ajoutez ceux qui vous livrent pour suivre livraisons et dettes.",
+    receive: "Livraison", receiveConfirm: "Enregistrer la livraison", pay: "Payer", method: "Mode", delivery: "Bon",
+    methods: { cash: "Espèces", transfer: "Virement", cheque: "Chèque" }, cashFromDrawer: "Sortira du tiroir de la caisse ouverte.",
+    addProduct: "Ajouter un produit", scanHint: "Ou scannez les cartons un par un.", reference: "N° de facture / bon", noLines: "Scannez ou cherchez les produits livrés.",
+    paidNow: "Payé maintenant", paidNowHint: "Le reste va sur le compte du fournisseur.",
+  },
   tables: {
     title: "Tables", floor: "Plan des tables", all: "Toutes", tableN: "Table {{name}}", mainRoom: "Salle",
     status: { free: "Libre", occupied: "Occupée", reserved: "Réservée" },
@@ -140,8 +148,7 @@ export const fr = {
     autoPrint: "Imprimer automatiquement après chaque vente", testPrint: "Imprimer un test", modules: "Modules",
     backup: "Sauvegarde", backupDir: "Dossier de sauvegarde (clé USB ou 2ᵉ disque)", backupNow: "Sauvegarder maintenant",
     backupDone: "Sauvegarde créée : {{path}}", backupHint: "Sauvegarde automatique toutes les heures et à la fermeture de caisse, 30 jours conservés.",
-    moduleNames: { queue: "File d'attente (tickets numérotés, temps d'attente)", appointments: "Rendez-vous (planning par employé)", barcode: "Codes-barres (scanner pour ajouter, créer et réapprovisionner)", tabs: "Plusieurs paniers ouverts (servir 2 ou 3 clients à la fois)", tables: "Tables (libres, occupées, réservées)", services: "Services et équipe (commissions)", inventory: "Stock (entrées, inventaire, alertes)", taxes: "Impôts et cotisations (IFU, CASNOS, échéancier)" },
-    unavailableModules: "Bientôt : fournisseurs.",
+    moduleNames: { suppliers: "Fournisseurs (livraisons, dettes fournisseurs)", queue: "File d'attente (tickets numérotés, temps d'attente)", appointments: "Rendez-vous (planning par employé)", barcode: "Codes-barres (scanner pour ajouter, créer et réapprovisionner)", tabs: "Plusieurs paniers ouverts (servir 2 ou 3 clients à la fois)", tables: "Tables (libres, occupées, réservées)", services: "Services et équipe (commissions)", inventory: "Stock (entrées, inventaire, alertes)", taxes: "Impôts et cotisations (IFU, CASNOS, échéancier)" },
     resetDemo: "Effacer les données de démo",
   },
   taxes: {
@@ -211,6 +218,7 @@ export const fr = {
   },
   audit: { title: "Journal d'audit", who: "Qui", action: "Action", entity: "Élément" },
   errors: {
+    supplier_has_balance: "Ce fournisseur a encore un solde : réglez-le avant de le supprimer",
     staff_busy: "Cet employé sert déjà un client", ticket_not_waiting: "Ce client n'attend plus", ticket_closed: "Ce ticket est déjà fermé", ticket_not_serving: "Ce client n'est pas en cours", slot_taken: "Créneau déjà pris ({{with}} à {{at}})", appointment_closed: "Ce rendez-vous est déjà passé ou annulé", invalid_duration: "Durée invalide",
     invalid_photo: "Image illisible ou trop grande", barcode_taken: "Ce code-barres est déjà utilisé par un autre article", table_name_taken: "Une table porte déjà ce nom", table_occupied: "La table est occupée", table_reserved: "La table est réservée", table_free: "La table est libre",
     generic: "Une erreur est survenue", forbidden: "Vous n'avez pas la permission", no_open_shift: "Aucune caisse ouverte",
@@ -254,6 +262,11 @@ export const fr = {
     watch: "Regarder · {{n}} étapes", next: "Suivant", prev: "Retour", pause: "Pause", play: "Lecture", exit: "Quitter", done: "Terminé",
     needShift: "Cette leçon se passe à la caisse. Ouvrez d'abord la caisse ici avec votre fond de caisse, puis relancez la leçon.",
     lessons: {
+      suppliers: {
+        title: "Fournisseurs", summary: "Livraisons, coûts et dettes fournisseurs.",
+        list: "Vos fournisseurs et ce que vous leur devez. Touchez une ligne pour voir son compte et payer.",
+        new: "Ajoutez un fournisseur, puis « Livraison » pour entrer le stock reçu : le coût des produits se met à jour.",
+      },
       queue: {
         title: "File d'attente", summary: "Numéros, temps d'attente et qui sert qui.",
         add: "Un client entre : donnez-lui un numéro, avec son coiffeur préféré s'il en a un. Raccourci : F2.",

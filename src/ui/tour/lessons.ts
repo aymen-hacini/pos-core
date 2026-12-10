@@ -189,6 +189,15 @@ export const LESSONS: Lesson[] = [
     ],
   },
   {
+    id: "suppliers",
+    icon: "suppliers",
+    needsModule: "suppliers",
+    steps: [
+      { key: "list", screen: "suppliers", target: "suppliers-table" },
+      { key: "new", target: "supplier-add", optional: true },
+    ],
+  },
+  {
     id: "photos",
     icon: "photo",
     steps: [
