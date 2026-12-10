@@ -5,8 +5,8 @@ export const ar: Dict = {
   words: {
     item: { service: "خدمة", product: "منتج", article: "سلعة", item: "صنف" },
     items: { service: "الخدمات", product: "المنتجات", article: "السلع", item: "الأصناف" },
-    staff: { barber: "الحلاق", cashier: "أمين الصندوق", seller: "البائع", waiter: "النادل", staff: "الموظف" },
-    staffPlural: { barber: "الحلاقون", cashier: "أمناء الصندوق", seller: "الباعة", waiter: "النُّدُل", staff: "الموظفون" },
+    staff: { barber: "الحلاق", cashier: "أمين الصندوق", seller: "البائع", waiter: "النادل", staff: "الموظف", technician: "التقني" },
+    staffPlural: { barber: "الحلاقون", cashier: "أمناء الصندوق", seller: "الباعة", waiter: "النُّدُل", staff: "الموظفون", technician: "التقنيون" },
     customer: { client: "الزبون", customer: "الزبون" },
     customers: { client: "الزبائن", customer: "الزبائن" },
   },
@@ -27,7 +27,7 @@ export const ar: Dict = {
     shopName: "اسم المحل", businessType: "نوع النشاط", language: "اللغة", ownerName: "اسمك (المالك)",
     ownerPin: "الرمز السري (من 4 إلى 6 أرقام)", ownerPinConfirm: "تأكيد الرمز السري", seedCatalog: "إضافة كتالوج تجريبي",
     start: "ابدأ", pinMismatch: "الرمزان غير متطابقين",
-    types: { barbershop: "صالون حلاقة", grocery: "بقالة / سوبيرات", boutique: "متجر (ملابس، هواتف)", cafe: "مقهى / أكل سريع", other: "نشاط آخر" },
+    types: { barbershop: "صالون حلاقة", grocery: "بقالة / سوبيرات", boutique: "متجر", cafe: "مقهى", restaurant: "مطعم / أكل سريع", icecream: "محل مثلجات", repair: "ورشة تصليح", hardware: "محل خردوات", autoparts: "قطع غيار السيارات والدراجات", bakery: "مخبزة / حلويات", butcher: "قصابة", phone: "محل هواتف", clothing: "ملابس / أحذية", cosmetics: "مستحضرات التجميل / شبه صيدلية", other: "نشاط آخر" },
   },
   lock: { title: "من أنت؟", enterPin: "أدخل رمزك السري", wrong: "رمز سري خاطئ" },
   checkout: {

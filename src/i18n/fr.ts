@@ -3,8 +3,8 @@ export const fr = {
   words: {
     item: { service: "Service", product: "Produit", article: "Article", item: "Article" },
     items: { service: "Services", product: "Produits", article: "Articles", item: "Articles" },
-    staff: { barber: "Coiffeur", cashier: "Caissier", seller: "Vendeur", waiter: "Serveur", staff: "Employé" },
-    staffPlural: { barber: "Coiffeurs", cashier: "Caissiers", seller: "Vendeurs", waiter: "Serveurs", staff: "Employés" },
+    staff: { barber: "Coiffeur", cashier: "Caissier", seller: "Vendeur", waiter: "Serveur", staff: "Employé", technician: "Technicien" },
+    staffPlural: { barber: "Coiffeurs", cashier: "Caissiers", seller: "Vendeurs", waiter: "Serveurs", staff: "Employés", technician: "Techniciens" },
     customer: { client: "Client", customer: "Client" },
     customers: { client: "Clients", customer: "Clients" },
   },
@@ -25,7 +25,7 @@ export const fr = {
     shopName: "Nom du commerce", businessType: "Type de commerce", language: "Langue", ownerName: "Votre nom (gérant)",
     ownerPin: "Code PIN (4 à 6 chiffres)", ownerPinConfirm: "Confirmer le code PIN", seedCatalog: "Ajouter un catalogue d'exemple",
     start: "Commencer", pinMismatch: "Les deux codes PIN ne correspondent pas",
-    types: { barbershop: "Salon de coiffure / barbier", grocery: "Épicerie / supérette", boutique: "Boutique (vêtements, téléphones)", cafe: "Café / fast-food", other: "Autre" },
+    types: { barbershop: "Salon de coiffure / barbier", grocery: "Épicerie / supérette", boutique: "Boutique", cafe: "Café", restaurant: "Restaurant / fast-food", icecream: "Glacier", repair: "Atelier de réparation", hardware: "Quincaillerie", autoparts: "Pièces auto / moto", bakery: "Boulangerie / pâtisserie", butcher: "Boucherie", phone: "Téléphonie", clothing: "Vêtements / chaussures", cosmetics: "Cosmétiques / parapharmacie", other: "Autre" },
   },
   lock: { title: "Qui êtes-vous ?", enterPin: "Entrez votre code PIN", wrong: "Code PIN incorrect" },
   checkout: {

@@ -1,0 +1,33 @@
+{
+  "productName": "POS Café",
+  "mainBinaryName": "pos-cafe",
+  "identifier": "dz.poscore.cafe",
+  "app": {
+    "windows": [
+      {
+        "title": "POS Café",
+        "width": 1366,
+        "height": 768,
+        "minWidth": 1024,
+        "minHeight": 640,
+        "maximized": true
+      }
+    ]
+  },
+  "bundle": {
+    "icon": [
+      "icons/editions/cafe/32x32.png",
+      "icons/editions/cafe/128x128.png",
+      "icons/editions/cafe/128x128@2x.png",
+      "icons/editions/cafe/icon.ico",
+      "icons/editions/cafe/icon.png"
+    ]
+  },
+  "plugins": {
+    "updater": {
+      "endpoints": [
+        "https://github.com/aymen-hacini/pos-core/releases/latest/download/latest-cafe.json"
+      ]
+    }
+  }
+}

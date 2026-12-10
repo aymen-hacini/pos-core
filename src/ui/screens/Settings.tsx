@@ -12,6 +12,7 @@ import { Icon } from "../components/icons";
 import { printTest } from "../print";
 import { ctx, usePos } from "../store";
 import { NetworkSettings, UpdateSettings } from "./Network";
+import { shipsModule } from "../../edition";
 
 export function Settings() {
   const { t } = useTranslation();
@@ -150,7 +151,7 @@ function ModuleSettings() {
   const modules = usePos((s) => s.modules);
   return (
     <Card title={t("settings.modules")}>
-      {registry.all().map((m) => (
+      {registry.all().filter((m) => shipsModule(m.key)).map((m) => (
         <Toggle
           key={m.key}
           checked={modules.has(m.key)}

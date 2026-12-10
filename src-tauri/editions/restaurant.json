@@ -1,0 +1,33 @@
+{
+  "productName": "POS Restaurant",
+  "mainBinaryName": "pos-restaurant",
+  "identifier": "dz.poscore.restaurant",
+  "app": {
+    "windows": [
+      {
+        "title": "POS Restaurant",
+        "width": 1366,
+        "height": 768,
+        "minWidth": 1024,
+        "minHeight": 640,
+        "maximized": true
+      }
+    ]
+  },
+  "bundle": {
+    "icon": [
+      "icons/editions/restaurant/32x32.png",
+      "icons/editions/restaurant/128x128.png",
+      "icons/editions/restaurant/128x128@2x.png",
+      "icons/editions/restaurant/icon.ico",
+      "icons/editions/restaurant/icon.png"
+    ]
+  },
+  "plugins": {
+    "updater": {
+      "endpoints": [
+        "https://github.com/aymen-hacini/pos-core/releases/latest/download/latest-restaurant.json"
+      ]
+    }
+  }
+}

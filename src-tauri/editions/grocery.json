@@ -1,0 +1,33 @@
+{
+  "productName": "POS Épicerie",
+  "mainBinaryName": "pos-grocery",
+  "identifier": "dz.poscore.grocery",
+  "app": {
+    "windows": [
+      {
+        "title": "POS Épicerie",
+        "width": 1366,
+        "height": 768,
+        "minWidth": 1024,
+        "minHeight": 640,
+        "maximized": true
+      }
+    ]
+  },
+  "bundle": {
+    "icon": [
+      "icons/editions/grocery/32x32.png",
+      "icons/editions/grocery/128x128.png",
+      "icons/editions/grocery/128x128@2x.png",
+      "icons/editions/grocery/icon.ico",
+      "icons/editions/grocery/icon.png"
+    ]
+  },
+  "plugins": {
+    "updater": {
+      "endpoints": [
+        "https://github.com/aymen-hacini/pos-core/releases/latest/download/latest-grocery.json"
+      ]
+    }
+  }
+}
