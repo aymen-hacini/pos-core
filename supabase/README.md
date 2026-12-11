@@ -20,9 +20,16 @@ be restored on a new PC. This folder holds everything the Supabase side needs.
    VITE_SUPABASE_URL=https://xxxx.supabase.co VITE_SUPABASE_ANON_KEY=eyJ... npm run tauri build
    ```
 
-   In GitHub Actions, add them as repository variables (Settings > Secrets and
-   variables > Actions > Variables) and pass them to the build step. An
-   installer built without them asks for the URL and key in Settings instead.
+   In GitHub, add them under Settings > Secrets and variables > Actions, as
+   variables or as secrets (both work). They are read when an installer is
+   built, so only installers built after you add them have the project inside;
+   an older installer asks for the URL and key in Settings instead. The build
+   log shows a warning when they are missing.
+
+   Pull requests build two installers (all businesses, and grocery) as a check.
+   The installer for every business comes from the **Release** workflow: push a
+   tag like `v0.2.0`, or open Actions > Release > Run workflow. It needs the
+   `TAURI_SIGNING_PRIVATE_KEY` secret (your updater key).
 
 ## Selling a licence
 

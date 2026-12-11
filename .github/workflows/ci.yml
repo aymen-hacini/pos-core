@@ -55,12 +55,21 @@ jobs:
         with:
           workspaces: src-tauri
           key: ${{ matrix.edition }}
+      - name: Cloud project
+        shell: bash
+        env:
+          URL_SET: ${{ (vars.VITE_SUPABASE_URL || secrets.VITE_SUPABASE_URL) != '' }}
+          KEY_SET: ${{ (vars.VITE_SUPABASE_ANON_KEY || secrets.VITE_SUPABASE_ANON_KEY) != '' }}
+        run: |
+          # Baked into the installer at build time; without them the app asks for the URL and key in Settings.
+          if [ "$URL_SET" = true ] && [ "$KEY_SET" = true ]; then echo "Supabase project built in."
+          else echo "::warning::VITE_SUPABASE_URL or VITE_SUPABASE_ANON_KEY is not set (Settings > Secrets and variables > Actions); this installer will ask for them."; fi
       - name: Build
         shell: bash
         env:
           VITE_EDITION: ${{ matrix.edition }}
-          VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
-          VITE_SUPABASE_ANON_KEY: ${{ vars.VITE_SUPABASE_ANON_KEY }}
+          VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL || secrets.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_ANON_KEY: ${{ vars.VITE_SUPABASE_ANON_KEY || secrets.VITE_SUPABASE_ANON_KEY }}
         run: |
           if [ "${{ matrix.edition }}" = all ]; then npx tauri build --bundles nsis
           else npx tauri build --bundles nsis --config "src-tauri/editions/${{ matrix.edition }}.json"; fi
