@@ -405,3 +405,23 @@ BEGIN SELECT RAISE(ABORT, 'sale_line_option is append-only'); END;
 CREATE TRIGGER sale_line_option_append_only_d BEFORE DELETE ON sale_line_option
 BEGIN SELECT RAISE(ABORT, 'sale_line_option is append-only'); END;
 `;
+
+/**
+ * Sizes and colours (clothing, shoes). A model (T-shirt) is an item whose
+ * variants are items of their own (T-shirt M Noir): each has its price,
+ * barcode and stock, so sales, stock, reports and refunds work unchanged.
+ * The model itself is not sold; the till opens a size and colour grid instead.
+ */
+export const CORE_SCHEMA_V5 = /* sql */ `
+CREATE TABLE item_variant (
+  item_id TEXT PRIMARY KEY REFERENCES item(id),
+  parent_id TEXT NOT NULL REFERENCES item(id),
+  size TEXT NOT NULL DEFAULT '',
+  color TEXT NOT NULL DEFAULT '',
+  position INTEGER NOT NULL DEFAULT 0,
+  CHECK (item_id <> parent_id),
+  CHECK (size <> '' OR color <> ''),
+  UNIQUE (parent_id, size, color)
+);
+CREATE INDEX item_variant_parent ON item_variant(parent_id);
+`;

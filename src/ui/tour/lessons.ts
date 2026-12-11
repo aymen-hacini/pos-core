@@ -209,6 +209,16 @@ export const LESSONS: Lesson[] = [
     ],
   },
   {
+    id: "variants",
+    icon: "catalog",
+    steps: [
+      { key: "new", screen: "catalog", target: "item-add", click: true },
+      { key: "field", target: "variants-field", optional: true },
+      { key: "close", target: "modal-close", click: true },
+      { key: "sell", screen: "checkout", target: "search" },
+    ],
+  },
+  {
     id: "options",
     icon: "options",
     steps: [

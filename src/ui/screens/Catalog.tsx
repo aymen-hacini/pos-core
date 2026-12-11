@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { deleteCategory, deleteItem, findItemByBarcode, itemName, listCategories, listItems, saveCategory, saveItem, type Category, type Item } from "../../core/catalog";
 import { getItemPhoto, photoMap, setItemPhoto } from "../../core/photos";
 import { itemOptionGroups, listOptionGroups, setItemOptionGroups, type OptionGroup } from "../../core/options";
+import { variantIndex } from "../../core/variants";
 import { setWeighed, weighedMap } from "../../core/weight";
 import { BARCODE_KEY, isValidGs1, nextInternalBarcode, normalizeBarcode } from "../../modules/barcode";
 import { getServiceDuration, setServiceDuration, SERVICES_KEY } from "../../modules/services";
@@ -11,6 +12,7 @@ import { Icon } from "../components/icons";
 import { PhotoPicker } from "../components/PhotoPicker";
 import { ExportButtons, exportSubtitle } from "../export";
 import { OptionGroupsDialog } from "../options";
+import { VariantsEditor } from "../variants";
 import { ScanListener, useScanner } from "../scanner";
 import { play } from "../sound";
 import { actor, ctx, usePos } from "../store";
@@ -32,6 +34,8 @@ export function Catalog() {
   const [scanning, setScanning] = useState(false);
   const [groups, reloadGroups] = useLoad(() => listOptionGroups(ctx()), []);
   const [showOptions, setShowOptions] = useState(false);
+  const [variants, reloadVariants] = useLoad(() => variantIndex(ctx()), []);
+  const [variantsFor, setVariantsFor] = useState<Item | null>(null);
   /** A scanned code opens that product, or a new product with the code filled in. */
   const onCode = async (raw: string) => {
     const code = normalizeBarcode(raw);
@@ -42,7 +46,8 @@ export function Catalog() {
     setEditItem(found ?? { category_id: cat !== "all" && cat !== "none" ? cat : null, kind: "product", price: 0, barcode: code });
   };
   useScanner(onCode, barcodeOn && !editItem && !editCat && !scanning);
-  const shown = (items ?? []).filter((i) => cat === "all" || (cat === "none" ? !i.category_id : i.category_id === cat));
+  // Sizes and colours are edited from their model, so the list shows the model only.
+  const shown = (items ?? []).filter((i) => !variants?.children.has(i.id) && (cat === "all" || (cat === "none" ? !i.category_id : i.category_id === cat)));
 
   return (
     <Page
@@ -90,6 +95,7 @@ export function Catalog() {
                       ? <img src={photos.get(i.id)} alt="" className="size-9 shrink-0 rounded-lg object-cover ring-1 ring-line" />
                       : <span className="grid size-9 shrink-0 place-items-center"><span className="size-3 rounded-full" style={{ background: i.color }} /></span>}
                     {itemName(i, lang)}
+                    {variants?.models.get(i.id) ? <Badge tone="blue">{t("variants.count", { count: variants.models.get(i.id) })}</Badge> : null}
                   </span>
                 </td>
                 <td className="px-3 py-2">{t(`catalog.${i.kind}`)}</td>
@@ -102,7 +108,10 @@ export function Catalog() {
           </Table>
         </div>
       </div>
-      {editItem && <ItemEditor value={editItem} categories={cats ?? []} groups={groups ?? []} onClose={() => setEditItem(null)} onSaved={() => { setEditItem(null); reloadItems(); reloadPhotos(); }} />}
+      {editItem && <ItemEditor value={editItem} categories={cats ?? []} groups={groups ?? []} variantCount={editItem.id ? variants?.models.get(editItem.id) ?? 0 : 0}
+        onVariants={(it) => { setEditItem(null); reloadItems(); setVariantsFor(it); }}
+        onClose={() => setEditItem(null)} onSaved={() => { setEditItem(null); reloadItems(); reloadPhotos(); }} />}
+      {variantsFor && <VariantsEditor item={variantsFor} onClose={() => setVariantsFor(null)} onSaved={() => { setVariantsFor(null); reloadItems(); reloadVariants(); }} />}
       {showOptions && <OptionGroupsDialog groups={groups ?? []} onClose={() => setShowOptions(false)} onChanged={reloadGroups} />}
       {scanning && <ScanDialog onClose={() => setScanning(false)} onCode={onCode} />}
       {editCat && <CategoryEditor value={editCat} onClose={() => setEditCat(null)} onSaved={() => { setEditCat(null); reloadCats(); reloadItems(); }} />}
@@ -129,7 +138,7 @@ function ColorPicker({ value, onChange }: { value: string; onChange: (c: string)
   );
 }
 
-function ItemEditor({ value, categories, groups, onClose, onSaved }: { value: Partial<Item>; categories: Category[]; groups: OptionGroup[]; onClose: () => void; onSaved: () => void }) {
+function ItemEditor({ value, categories, groups, variantCount, onVariants, onClose, onSaved }: { value: Partial<Item>; categories: Category[]; groups: OptionGroup[]; variantCount: number; onVariants: (item: Item) => void; onClose: () => void; onSaved: () => void }) {
   const { t, i18n } = useTranslation();
   const servicesOn = usePos((s) => s.modules.has(SERVICES_KEY));
   const barcodeOn = usePos((s) => s.modules.has(BARCODE_KEY));
@@ -241,6 +250,15 @@ function ItemEditor({ value, categories, groups, onClose, onSaved }: { value: Pa
             </div>
           )}
         </div>
+        {v.kind === "product" && !w.on && (
+          <div data-tour="variants-field" className="flex items-center justify-between gap-3 rounded-xl bg-surface px-3 py-2.5">
+            <div className="min-w-0">
+              <div className="font-semibold">{t("variants.title")}</div>
+              <div className="text-xs text-muted">{variantCount ? t("variants.count", { count: variantCount }) : value.id ? t("variants.hint") : t("variants.saveFirst")}</div>
+            </div>
+            <Button size="sm" disabled={!value.id} onClick={() => value.id && onVariants(value as Item)}>{variantCount ? t("common.edit") : t("variants.add")}</Button>
+          </div>
+        )}
         {groups.length > 0 && !(v.kind === "product" && w.on) && (
           <div data-tour="item-options">
             <div className="space-y-1">

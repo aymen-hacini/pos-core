@@ -90,6 +90,8 @@ export async function setWeighed(ctx: PosContext, actor: Actor, itemId: string, 
     if (!input.weighed) {
       if (before) await tx.execute("DELETE FROM item_weight WHERE item_id = ?", [itemId]);
     } else {
+      const model = await one(tx, "SELECT item_id FROM item_variant WHERE parent_id = ? OR item_id = ? LIMIT 1", [itemId, itemId]);
+      assert(!model, "variants_not_for_weighed");
       if (plu) {
         const taken = await one<{ item_id: string }>(tx, "SELECT item_id FROM item_weight WHERE plu = ? AND item_id <> ?", [plu, itemId]);
         assert(!taken, "plu_taken", undefined, { plu });

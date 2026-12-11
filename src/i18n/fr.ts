@@ -149,6 +149,14 @@ export const fr = {
     scale: "Balance à étiquettes", scaleHint: "Les étiquettes de la balance commencent par un de ces préfixes. Réglez comme sur la balance.",
     prefixes: "Préfixes", pluDigits: "Chiffres du PLU", value: "La balance imprime", values: { weight: "le poids (grammes)", price: "le prix (dinars)" },
   },
+  variants: {
+    title: "Tailles et couleurs", count: "Variantes : {{count}}", add: "Ajouter",
+    hint: "Une fiche par taille et couleur, chacune avec son prix, son code-barres et son stock.", saveFirst: "Enregistrez d'abord l'article.",
+    intro: "Tapez les tailles et les couleurs, séparées par des virgules. Chaque combinaison devient un article avec son prix, son code-barres et son stock. Décochez celles que vous n'avez pas.",
+    sizes: "Tailles", colors: "Couleurs", colorsPlaceholder: "Noir, Blanc, Bleu", listHint: "Séparées par des virgules. Laissez vide si inutile.",
+    sizeSets: "Tailles toutes prêtes :", sets: { letters: "XS à XXL", numbers: "36 à 46", shoes: "Pointures 38 à 45", kids: "Enfant 2 à 12 ans" },
+    variant: "Variante", left: "Stock : {{count}}", none: "Aucune taille ni couleur en vente.",
+  },
   options: {
     title: "Options", add: "Ajouter", newGroup: "Nouveau groupe d'options", none: "Aucun groupe d'options pour l'instant.",
     intro: "Tailles, sauces, suppléments, parfums… Un groupe propose des choix ; liez-le aux articles dans leur fiche. La caisse les demande à l'ajout.",
@@ -262,6 +270,13 @@ export const fr = {
   },
   audit: { title: "Journal d'audit", who: "Qui", action: "Action", entity: "Élément" },
   errors: {
+    pick_variant: "Choisissez la taille ou la couleur",
+    too_many_variants: "Trop de combinaisons (200 au plus)",
+    variant_needs_size_or_color: "Chaque variante a besoin d'une taille ou d'une couleur",
+    duplicate_variant: "Cette taille et cette couleur sont en double",
+    variants_for_products: "Les tailles et couleurs sont réservées aux produits",
+    variant_of_variant: "Une variante ne peut pas avoir ses propres variantes",
+    variants_not_for_weighed: "Un produit vendu au poids ne peut pas avoir de tailles ni de couleurs",
     options_required: "Choisissez les options obligatoires de cet article",
     too_many_options: "Trop de choix dans un groupe d'options",
     invalid_options: "Ces options ne correspondent pas à l'article",
@@ -376,6 +391,11 @@ export const fr = {
         new: "Ouvrez la fiche d'un produit (type « Produit »).", weighed: "Cochez « Vendu au poids » : le prix devient le prix au kilo. Le code PLU sert à lire les étiquettes de la balance.",
         close: "Fermez.", sell: "À la caisse, touchez le produit : tapez le poids (1,250) ou le montant demandé. Ou scannez l'étiquette de la balance.",
         scale: "Ici, réglez le format des étiquettes comme sur votre balance.",
+      },
+      variants: {
+        title: "Tailles et couleurs", summary: "Un modèle, toutes ses tailles et couleurs, chacune avec son stock.",
+        new: "Ouvrez la fiche d'un article (type « Produit »).", field: "Enregistrez-le, puis touchez Ajouter ici pour créer ses tailles et couleurs.",
+        close: "Fermez.", sell: "À la caisse, le modèle ouvre une grille : touchez la taille et la couleur. Le stock de chacune s'affiche. Scanner l'étiquette d'une variante l'ajoute directement.",
       },
       options: {
         title: "Options et suppléments", summary: "Tailles, sauces, suppléments, parfums demandés à la caisse.",

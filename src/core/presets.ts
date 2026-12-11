@@ -40,6 +40,8 @@ export interface Preset {
   roundingStep: number;
   categories: PresetCategory[];
   optionGroups?: PresetOptionGroup[];
+  /** Starter sizes and colours, by the model's French name. */
+  variants?: { item: string; sizes: string[]; colors: { ar: string; fr: string }[] }[];
 }
 
 const SAUCES: PresetOptionGroup["choices"] = [
@@ -314,10 +316,23 @@ export const PRESETS: Record<BusinessType, Preset> = {
     vocabulary: { item: "article", staff: "seller", customer: "client" },
     roundingStep: 50,
     categories: [
-      { name_ar: "رجال", name_fr: "Homme", color: "#2563eb", items: [] },
-      { name_ar: "نساء", name_fr: "Femme", color: "#db2777", items: [] },
+      { name_ar: "رجال", name_fr: "Homme", color: "#2563eb", items: [
+        { name_ar: "قميص قطني", name_fr: "T-shirt", kind: "product", price: 1500 },
+        { name_ar: "سروال جينز", name_fr: "Jean", kind: "product", price: 3500 },
+      ] },
+      { name_ar: "نساء", name_fr: "Femme", color: "#db2777", items: [
+        { name_ar: "فستان", name_fr: "Robe", kind: "product", price: 4500 },
+      ] },
       { name_ar: "أطفال", name_fr: "Enfant", color: "#16a34a", items: [] },
-      { name_ar: "أحذية", name_fr: "Chaussures", color: "#92400e", items: [] },
+      { name_ar: "أحذية", name_fr: "Chaussures", color: "#92400e", items: [
+        { name_ar: "حذاء رياضي", name_fr: "Baskets", kind: "product", price: 6000 },
+      ] },
+    ],
+    variants: [
+      { item: "T-shirt", sizes: ["S", "M", "L", "XL"], colors: [{ ar: "أسود", fr: "Noir" }, { ar: "أبيض", fr: "Blanc" }] },
+      { item: "Jean", sizes: ["38", "40", "42", "44"], colors: [{ ar: "أزرق", fr: "Bleu" }] },
+      { item: "Robe", sizes: ["S", "M", "L"], colors: [] },
+      { item: "Baskets", sizes: ["40", "41", "42", "43", "44"], colors: [] },
     ],
   },
   cosmetics: {

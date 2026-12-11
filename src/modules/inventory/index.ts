@@ -146,7 +146,9 @@ export function stockStatus(r: { qty: number; min_qty: number }): StockStatus {
 
 /** Every active product with its stock. tracked = only items that track stock. */
 export function listStock(ctx: PosContext, opts: { trackedOnly?: boolean; search?: string } = {}): Promise<StockRow[]> {
-  const where = ["i.deleted_at IS NULL", "i.active = 1", "i.kind = 'product'"];
+  // A model with sizes and colours holds no stock itself: its variants do.
+  const where = ["i.deleted_at IS NULL", "i.active = 1", "i.kind = 'product'",
+    "NOT EXISTS (SELECT 1 FROM item_variant v JOIN item c ON c.id = v.item_id WHERE v.parent_id = i.id AND c.deleted_at IS NULL)"];
   const params: string[] = [];
   if (opts.trackedOnly) where.push("i.track_stock = 1");
   if (opts.search?.trim()) {

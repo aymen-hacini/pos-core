@@ -3,6 +3,7 @@ import { one } from "./db/types";
 import { setModuleEnabled } from "./modules";
 import { seedPermissions } from "./permissions";
 import { hashPin, isValidPin } from "./pin";
+import { variantName } from "./variants";
 import { PRESETS, type BusinessType, type Vocabulary } from "./presets";
 import { assert, isoNow, newId } from "./util";
 
@@ -136,6 +137,26 @@ export async function setupShop(ctx: PosContext, input: SetupInput): Promise<{ o
              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
             [itemIds.set(it.name_fr, newId()).get(it.name_fr)!, catId, it.name_ar, it.name_fr, it.kind, it.price, c.color, itemOrder++, now, now],
           );
+        }
+      }
+      for (const v of preset.variants ?? []) {
+        const parentId = itemIds.get(v.item);
+        if (!parentId) continue;
+        const parent = preset.categories.flatMap((c) => c.items.map((i) => ({ ...i, color: c.color }))).find((i) => i.name_fr === v.item)!;
+        const colors = v.colors.length ? v.colors : [{ ar: "", fr: "" }];
+        let pos = 0;
+        for (const size of v.sizes) {
+          for (const c of colors) {
+            const id = newId();
+            // Colours have an Arabic and a French name; the variant row keeps the shop's language.
+            const color = input.language === "ar" ? c.ar : c.fr;
+            await tx.execute(
+              `INSERT INTO item (id, category_id, name_ar, name_fr, kind, price, color, sort_order, created_at, updated_at)
+               SELECT ?, category_id, ?, ?, 'product', price, color, 0, ?, ? FROM item WHERE id = ?`,
+              [id, variantName(parent.name_ar, size, c.ar), variantName(parent.name_fr, size, c.fr), now, now, parentId],
+            );
+            await tx.execute("INSERT INTO item_variant (item_id, parent_id, size, color, position) VALUES (?, ?, ?, ?, ?)", [id, parentId, size, color, pos++]);
+          }
         }
       }
       let groupOrder = 0;

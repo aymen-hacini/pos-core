@@ -201,6 +201,8 @@ export async function createSale(ctx: PosContext, actor: Actor, input: SaleInput
       assert(l.qty > 0, "invalid_qty");
       const item = await one<ItemRow>(tx, "SELECT id, name_ar, name_fr, kind, category_id, price, active, deleted_at FROM item WHERE id = ?", [l.itemId]);
       assert(item && item.active === 1 && !item.deleted_at, "item_unavailable", undefined, { itemId: l.itemId });
+      const model = await one(tx, "SELECT v.item_id FROM item_variant v JOIN item i ON i.id = v.item_id WHERE v.parent_id = ? AND i.active = 1 AND i.deleted_at IS NULL LIMIT 1", [item.id]);
+      assert(!model, "pick_variant", undefined, { itemId: item.id });
       const weighed = await one(tx, "SELECT item_id FROM item_weight WHERE item_id = ?", [item.id]);
       let grams: number | null = null;
       let listPrice = item.price;

@@ -7,6 +7,7 @@ import { holdCart, listHeldCarts, recallCart } from "../../core/held";
 import { quickCashOptions } from "../../core/money";
 import { PRESETS } from "../../core/presets";
 import { computeTotals, createSale, weighPrice, type PaymentInput, type PaymentMethod } from "../../core/sales";
+import { variantIndex } from "../../core/variants";
 import { itemOptionsMap, listOptionGroups, type OptionGroup } from "../../core/options";
 import { findItemByPlu, formatWeight, getScaleConfig, parseScaleBarcode, parseWeightInput, weighedMap } from "../../core/weight";
 import { listStaff, type Staff } from "../../core/staff";
@@ -21,6 +22,7 @@ import { attempt, Button, cx, errorText, Field, Input, Modal, MoneyInput, useLoa
 import { Icon } from "../components/icons";
 import { PhotoPicker } from "../components/PhotoPicker";
 import { OptionsDialog, optionsLine, type PickedOption } from "../options";
+import { VariantPicker } from "../variants";
 import { useHotkeys } from "../shortcuts";
 import { play } from "../sound";
 import { printSale } from "../print";
@@ -50,6 +52,8 @@ export function Checkout() {
   const [optionMap] = useLoad(() => itemOptionsMap(ctx()), []);
   const [optionGroups] = useLoad(() => listOptionGroups(ctx()), []);
   const [choosing, setChoosing] = useState<{ item: Item; groups: OptionGroup[] } | null>(null);
+  const [variants] = useLoad(() => variantIndex(ctx()), []);
+  const [pickingVariant, setPickingVariant] = useState<Item | null>(null);
   const [photos, reloadPhotos] = useLoad(() => photoMap(ctx().db), []);
   const [staff] = useLoad(() => listStaff(ctx()), []);
   const workers = staff ?? [];
@@ -132,10 +136,11 @@ export function Checkout() {
 
   const visible = useMemo(() => {
     const q = search.trim().toLowerCase();
+    // Sizes and colours sit behind their model's tile; a search finds them directly ("jean 42").
     return (items ?? []).filter((i) =>
-      q ? i.name_ar.includes(q) || i.name_fr.toLowerCase().includes(q) || i.barcode === q : !cat || i.category_id === cat,
+      q ? i.name_ar.includes(q) || i.name_fr.toLowerCase().includes(q) || i.barcode === q : !variants?.children.has(i.id) && (!cat || i.category_id === cat),
     );
-  }, [items, cat, search]);
+  }, [items, cat, search, variants]);
 
   const totals = computeTotals(cart.lines, cart.discount, shop.rounding_step);
   const missingStaff = servicesOn && cart.lines.some((l) => l.kind === "service" && !l.staffId);
@@ -143,6 +148,7 @@ export function Checkout() {
 
   const add = (item: Item, weight?: { grams: number } | { price: number }, options?: PickedOption[]) => {
     if (weighed?.has(item.id) && !weight) { play("tap"); return setWeighing(item); }
+    if (variants?.models.get(item.id)) { play("tap"); return setPickingVariant(item); }
     const groupIds = optionMap?.get(item.id);
     if (groupIds?.length && !options) {
       const groups = groupIds.map((id) => optionGroups?.find((g) => g.id === id)).filter((g): g is OptionGroup => !!g && g.choices.length > 0);
@@ -559,6 +565,15 @@ export function Checkout() {
           item={weighing}
           onClose={() => setWeighing(null)}
           onWeighed={(w) => { const it = weighing; setWeighing(null); add(it, w); }}
+        />
+      )}
+      {pickingVariant && (
+        <VariantPicker
+          item={pickingVariant}
+          items={items ?? []}
+          stock={inventoryOn ? stock : undefined}
+          onClose={() => setPickingVariant(null)}
+          onPick={(v) => { setPickingVariant(null); add(v); }}
         />
       )}
       {choosing && (
