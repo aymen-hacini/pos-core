@@ -21,6 +21,17 @@ export interface PresetCategory {
   items: { name_ar: string; name_fr: string; kind: "product" | "service"; price: number }[];
 }
 
+/** A starter options group, linked to the preset's items by their French name. */
+export interface PresetOptionGroup {
+  name_ar: string;
+  name_fr: string;
+  min: number;
+  /** 0 = no limit. */
+  max: number;
+  choices: { name_ar: string; name_fr: string; price: number }[];
+  items: string[];
+}
+
 export interface Preset {
   type: BusinessType;
   /** Modules switched on. Keys not registered in this build are ignored. */
@@ -28,7 +39,17 @@ export interface Preset {
   vocabulary: Vocabulary;
   roundingStep: number;
   categories: PresetCategory[];
+  optionGroups?: PresetOptionGroup[];
 }
+
+const SAUCES: PresetOptionGroup["choices"] = [
+  { name_ar: "مايونيز", name_fr: "Mayonnaise", price: 0 },
+  { name_ar: "كاتشب", name_fr: "Ketchup", price: 0 },
+  { name_ar: "هريسة", name_fr: "Harissa", price: 0 },
+  { name_ar: "صلصة جزائرية", name_fr: "Algérienne", price: 0 },
+  { name_ar: "صلصة ساموراي", name_fr: "Samouraï", price: 0 },
+  { name_ar: "صلصة بيغي", name_fr: "Biggy", price: 0 },
+];
 
 export const PRESETS: Record<BusinessType, Preset> = {
   barbershop: {
@@ -100,9 +121,30 @@ export const PRESETS: Record<BusinessType, Preset> = {
     vocabulary: { item: "item", staff: "waiter", customer: "customer" },
     roundingStep: 10,
     categories: [
-      { name_ar: "مشروبات ساخنة", name_fr: "Boissons chaudes", color: "#92400e", items: [] },
-      { name_ar: "مشروبات باردة", name_fr: "Boissons fraîches", color: "#2563eb", items: [] },
-      { name_ar: "حلويات", name_fr: "Pâtisseries", color: "#db2777", items: [] },
+      { name_ar: "مشروبات ساخنة", name_fr: "Boissons chaudes", color: "#92400e", items: [
+        { name_ar: "قهوة", name_fr: "Café", kind: "product", price: 50 },
+        { name_ar: "قهوة بالحليب", name_fr: "Café crème", kind: "product", price: 80 },
+        { name_ar: "كابوتشينو", name_fr: "Cappuccino", kind: "product", price: 150 },
+        { name_ar: "شاي", name_fr: "Thé", kind: "product", price: 50 },
+      ] },
+      { name_ar: "مشروبات باردة", name_fr: "Boissons fraîches", color: "#2563eb", items: [
+        { name_ar: "عصير", name_fr: "Jus", kind: "product", price: 150 },
+        { name_ar: "مشروب غازي", name_fr: "Soda", kind: "product", price: 100 },
+      ] },
+      { name_ar: "حلويات", name_fr: "Pâtisseries", color: "#db2777", items: [
+        { name_ar: "كرواسون", name_fr: "Croissant", kind: "product", price: 60 },
+      ] },
+    ],
+    optionGroups: [
+      { name_ar: "السكر", name_fr: "Sucre", min: 0, max: 1, items: ["Café", "Café crème", "Cappuccino", "Thé"], choices: [
+        { name_ar: "بدون سكر", name_fr: "Sans sucre", price: 0 },
+        { name_ar: "قليل السكر", name_fr: "Peu sucré", price: 0 },
+        { name_ar: "سكر عادي", name_fr: "Sucré", price: 0 },
+      ] },
+      { name_ar: "الحجم", name_fr: "Taille", min: 1, max: 1, items: ["Café", "Café crème"], choices: [
+        { name_ar: "صغير", name_fr: "Petit", price: 0 },
+        { name_ar: "كبير", name_fr: "Grand", price: 30 },
+      ] },
     ],
   },
   restaurant: {
@@ -125,6 +167,23 @@ export const PRESETS: Record<BusinessType, Preset> = {
         { name_ar: "ماء معدني", name_fr: "Eau minérale", kind: "product", price: 50 },
       ] },
     ],
+    optionGroups: [
+      { name_ar: "الصلصات", name_fr: "Sauces", min: 0, max: 0, items: ["Sandwich chawarma", "Sandwich kebab", "Tacos"], choices: SAUCES },
+      { name_ar: "إضافات", name_fr: "Suppléments", min: 0, max: 0, items: ["Sandwich chawarma", "Sandwich kebab", "Tacos", "Pizza margherita"], choices: [
+        { name_ar: "جبن", name_fr: "Fromage", price: 50 },
+        { name_ar: "بطاطا مقلية", name_fr: "Frites", price: 50 },
+        { name_ar: "بيض", name_fr: "Œuf", price: 40 },
+      ] },
+      { name_ar: "بدون", name_fr: "Sans", min: 0, max: 0, items: ["Sandwich chawarma", "Sandwich kebab", "Tacos"], choices: [
+        { name_ar: "بدون بصل", name_fr: "Sans oignon", price: 0 },
+        { name_ar: "بدون طماطم", name_fr: "Sans tomate", price: 0 },
+        { name_ar: "بدون سلطة", name_fr: "Sans salade", price: 0 },
+      ] },
+      { name_ar: "الحجم", name_fr: "Taille", min: 1, max: 1, items: ["Pizza margherita"], choices: [
+        { name_ar: "متوسطة", name_fr: "Moyenne", price: 0 },
+        { name_ar: "كبيرة", name_fr: "Grande", price: 300 },
+      ] },
+    ],
   },
   icecream: {
     type: "icecream",
@@ -141,6 +200,26 @@ export const PRESETS: Record<BusinessType, Preset> = {
         { name_ar: "كأس مثلجات", name_fr: "Coupe glacée", kind: "product", price: 450 },
         { name_ar: "ميلك شيك", name_fr: "Milk-shake", kind: "product", price: 350 },
         { name_ar: "عصير طبيعي", name_fr: "Jus frais", kind: "product", price: 250 },
+      ] },
+    ],
+    optionGroups: [
+      { name_ar: "النكهات", name_fr: "Parfums", min: 1, max: 3, items: ["1 boule", "2 boules", "3 boules", "Milk-shake"], choices: [
+        { name_ar: "فانيليا", name_fr: "Vanille", price: 0 },
+        { name_ar: "شوكولاتة", name_fr: "Chocolat", price: 0 },
+        { name_ar: "فراولة", name_fr: "Fraise", price: 0 },
+        { name_ar: "فستق", name_fr: "Pistache", price: 0 },
+        { name_ar: "ليمون", name_fr: "Citron", price: 0 },
+        { name_ar: "قهوة", name_fr: "Café", price: 0 },
+      ] },
+      { name_ar: "التقديم", name_fr: "Service", min: 1, max: 1, items: ["1 boule", "2 boules", "3 boules"], choices: [
+        { name_ar: "كأس", name_fr: "Pot", price: 0 },
+        { name_ar: "قرطاس", name_fr: "Cornet", price: 0 },
+        { name_ar: "قرطاس بسكويت", name_fr: "Cornet gaufré", price: 30 },
+      ] },
+      { name_ar: "الإضافات", name_fr: "Nappage", min: 0, max: 0, items: ["1 boule", "2 boules", "3 boules", "Coupe glacée"], choices: [
+        { name_ar: "صلصة شوكولاتة", name_fr: "Chocolat", price: 30 },
+        { name_ar: "كراميل", name_fr: "Caramel", price: 30 },
+        { name_ar: "كريمة مخفوقة", name_fr: "Chantilly", price: 40 },
       ] },
     ],
   },

@@ -1,5 +1,7 @@
 /** Line icons drawn for this app (24px grid, 1.75 stroke), so the sidebar looks the same on every Windows PC. */
 const paths: Record<string, string> = {
+  check: "M5 12.5l4.5 4.5L19 7",
+  options: "M4 6h9M17 6h3M15 4v4M4 12h3M11 12h9M9 10v4M4 18h11M19 18h1M17 16v4",
   checkout: "M4 5h2l2 10h10l2-7H7.2M10 19.5a1 1 0 1 0 0 .01M17 19.5a1 1 0 1 0 0 .01",
   sales: "M7 3h10v18l-2.5-1.5L12 21l-2.5-1.5L7 21zM10 8h4M10 12h4M10 16h2",
   shift: "M3 7h18v10H3zM12 12m-2.2 0a2.2 2.2 0 1 0 4.4 0a2.2 2.2 0 1 0-4.4 0M6 10v4M18 10v4",

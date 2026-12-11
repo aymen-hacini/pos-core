@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { deleteCategory, deleteItem, findItemByBarcode, itemName, listCategories, listItems, saveCategory, saveItem, type Category, type Item } from "../../core/catalog";
 import { getItemPhoto, photoMap, setItemPhoto } from "../../core/photos";
+import { itemOptionGroups, listOptionGroups, setItemOptionGroups, type OptionGroup } from "../../core/options";
 import { setWeighed, weighedMap } from "../../core/weight";
 import { BARCODE_KEY, isValidGs1, nextInternalBarcode, normalizeBarcode } from "../../modules/barcode";
 import { getServiceDuration, setServiceDuration, SERVICES_KEY } from "../../modules/services";
@@ -9,6 +10,7 @@ import { attempt, Badge, Button, cx, Field, Input, Modal, MoneyInput, Page, Sele
 import { Icon } from "../components/icons";
 import { PhotoPicker } from "../components/PhotoPicker";
 import { ExportButtons, exportSubtitle } from "../export";
+import { OptionGroupsDialog } from "../options";
 import { ScanListener, useScanner } from "../scanner";
 import { play } from "../sound";
 import { actor, ctx, usePos } from "../store";
@@ -28,6 +30,8 @@ export function Catalog() {
   const [photos, reloadPhotos] = useLoad(() => photoMap(ctx().db), []);
   const barcodeOn = usePos((s) => s.modules.has(BARCODE_KEY));
   const [scanning, setScanning] = useState(false);
+  const [groups, reloadGroups] = useLoad(() => listOptionGroups(ctx()), []);
+  const [showOptions, setShowOptions] = useState(false);
   /** A scanned code opens that product, or a new product with the code filled in. */
   const onCode = async (raw: string) => {
     const code = normalizeBarcode(raw);
@@ -59,6 +63,7 @@ export function Catalog() {
             };
           }} />
           {barcodeOn && <Button data-tour="scan-add" onClick={() => setScanning(true)}><Icon name="scan" className="size-4" /> {t("catalog.scanAdd")}</Button>}
+          <Button data-tour="options-open" onClick={() => setShowOptions(true)}><Icon name="options" className="size-4" /> {t("options.title")}</Button>
           <Button onClick={() => setEditCat({})}><Icon name="plus" className="size-4" /> {t("catalog.newCategory")}</Button>
           <Button data-tour="item-add" variant="primary" onClick={() => setEditItem({ category_id: cat !== "all" && cat !== "none" ? cat : null, kind: "service", price: 0 })}><Icon name="plus" className="size-4" /> {t("catalog.newItem")}</Button>
         </>
@@ -97,7 +102,8 @@ export function Catalog() {
           </Table>
         </div>
       </div>
-      {editItem && <ItemEditor value={editItem} categories={cats ?? []} onClose={() => setEditItem(null)} onSaved={() => { setEditItem(null); reloadItems(); reloadPhotos(); }} />}
+      {editItem && <ItemEditor value={editItem} categories={cats ?? []} groups={groups ?? []} onClose={() => setEditItem(null)} onSaved={() => { setEditItem(null); reloadItems(); reloadPhotos(); }} />}
+      {showOptions && <OptionGroupsDialog groups={groups ?? []} onClose={() => setShowOptions(false)} onChanged={reloadGroups} />}
       {scanning && <ScanDialog onClose={() => setScanning(false)} onCode={onCode} />}
       {editCat && <CategoryEditor value={editCat} onClose={() => setEditCat(null)} onSaved={() => { setEditCat(null); reloadCats(); reloadItems(); }} />}
     </Page>
@@ -123,7 +129,7 @@ function ColorPicker({ value, onChange }: { value: string; onChange: (c: string)
   );
 }
 
-function ItemEditor({ value, categories, onClose, onSaved }: { value: Partial<Item>; categories: Category[]; onClose: () => void; onSaved: () => void }) {
+function ItemEditor({ value, categories, groups, onClose, onSaved }: { value: Partial<Item>; categories: Category[]; groups: OptionGroup[]; onClose: () => void; onSaved: () => void }) {
   const { t, i18n } = useTranslation();
   const servicesOn = usePos((s) => s.modules.has(SERVICES_KEY));
   const barcodeOn = usePos((s) => s.modules.has(BARCODE_KEY));
@@ -147,6 +153,10 @@ function ItemEditor({ value, categories, onClose, onSaved }: { value: Partial<It
   const [weight, setWeight] = useState<{ on: boolean; plu: string } | null>(null);
   const w = weight ?? { on: savedWeight !== undefined, plu: savedWeight ?? "" };
   const set = <K extends keyof typeof v>(k: K, val: (typeof v)[K]) => setV({ ...v, [k]: val });
+  const [savedGroups] = useLoad(async () => (value.id ? (await itemOptionGroups(ctx().db, value.id)).map((g) => g.id) : []), [value.id]);
+  const [pickedGroups, setPickedGroups] = useState<string[] | null>(null);
+  const itemGroups = pickedGroups ?? savedGroups ?? [];
+  const toggleGroup = (id: string) => setPickedGroups(itemGroups.includes(id) ? itemGroups.filter((g) => g !== id) : [...itemGroups, id]);
 
   return (
     <Modal
@@ -164,6 +174,9 @@ function ItemEditor({ value, categories, onClose, onSaved }: { value: Partial<It
               const wantWeighed = v.kind === "product" && w.on;
               if (wantWeighed !== (savedWeight !== undefined) || (wantWeighed && w.plu !== (savedWeight ?? ""))) {
                 await setWeighed(ctx(), actor(), id, { weighed: wantWeighed, plu: w.plu });
+              }
+              if (pickedGroups && pickedGroups.join() !== (savedGroups ?? []).join()) {
+                await setItemOptionGroups(ctx(), actor(), id, wantWeighed ? [] : pickedGroups);
               }
             }, t("common.saved"));
             if (ok) onSaved();
@@ -228,6 +241,25 @@ function ItemEditor({ value, categories, onClose, onSaved }: { value: Partial<It
             </div>
           )}
         </div>
+        {groups.length > 0 && !(v.kind === "product" && w.on) && (
+          <div data-tour="item-options">
+            <div className="space-y-1">
+              <span className="text-sm font-medium text-muted">{t("options.askFor")}</span>
+              <div className="flex flex-wrap gap-2">
+                {groups.map((g) => {
+                  const on = itemGroups.includes(g.id);
+                  return (
+                    <button key={g.id} type="button" aria-pressed={on} onClick={() => toggleGroup(g.id)}
+                      className={cx("flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-sm font-semibold", on ? "border-brand-600 bg-brand-50 text-brand-800" : "border-line text-muted hover:bg-surface")}>
+                      {on && <Icon name="check" className="size-4" />}{i18n.language === "ar" ? g.name_ar : g.name_fr}
+                    </button>
+                  );
+                })}
+              </div>
+              <span className="block text-xs text-muted">{t("options.askForHint")}</span>
+            </div>
+          </div>
+        )}
         <Field label={t("common.color")}><ColorPicker value={v.color} onChange={(c) => set("color", c)} /></Field>
         <Toggle checked={v.active} onChange={(b) => set("active", b)} label={t("common.active")} />
       </div>

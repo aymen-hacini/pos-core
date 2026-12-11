@@ -149,6 +149,14 @@ export const fr = {
     scale: "Balance à étiquettes", scaleHint: "Les étiquettes de la balance commencent par un de ces préfixes. Réglez comme sur la balance.",
     prefixes: "Préfixes", pluDigits: "Chiffres du PLU", value: "La balance imprime", values: { weight: "le poids (grammes)", price: "le prix (dinars)" },
   },
+  options: {
+    title: "Options", add: "Ajouter", newGroup: "Nouveau groupe d'options", none: "Aucun groupe d'options pour l'instant.",
+    intro: "Tailles, sauces, suppléments, parfums… Un groupe propose des choix ; liez-le aux articles dans leur fiche. La caisse les demande à l'ajout.",
+    ruleLabel: "Combien de choix ?", rules: { one: "Un seul, obligatoire", upToOne: "Un seul, facultatif", many: "Plusieurs, facultatifs", custom: "Personnalisé" },
+    min: "Minimum à choisir", max: "Maximum", maxHint: "0 = sans limite", extraPrice: "Prix en plus", addChoice: "Ajouter un choix",
+    askFor: "Options demandées à la caisse", askForHint: "Touchez les groupes à demander quand cet article est ajouté.",
+    rule: { exactly: "Obligatoire · {{count}} choix", atLeast: "Au moins {{count}}", between: "De {{min}} à {{max}}", any: "Facultatif", upTo: "Jusqu'à {{count}}" },
+  },
   suppliers: {
     title: "Fournisseurs", new: "Nouveau fournisseur", count: "Fournisseurs", totalOwed: "Total dû aux fournisseurs", owed: "Dû",
     lastDelivery: "Dernière livraison", empty: "Aucun fournisseur. Ajoutez ceux qui vous livrent pour suivre livraisons et dettes.",
@@ -254,6 +262,14 @@ export const fr = {
   },
   audit: { title: "Journal d'audit", who: "Qui", action: "Action", entity: "Élément" },
   errors: {
+    options_required: "Choisissez les options obligatoires de cet article",
+    too_many_options: "Trop de choix dans un groupe d'options",
+    invalid_options: "Ces options ne correspondent pas à l'article",
+    options_not_for_item: "Cet article n'a pas d'options",
+    options_not_for_weighed: "Un produit vendu au poids ne peut pas avoir d'options",
+    invalid_option_limits: "Le minimum et le maximum de choix ne vont pas ensemble",
+    option_choices_required: "Ajoutez au moins un choix",
+    too_many_choices: "Trop de choix dans ce groupe (60 au plus)",
     weight_required: "Indiquez le poids de ce produit",
     invalid_weight: "Poids invalide (jusqu'à 100 kg)",
     not_weighed: "Ce produit ne se vend pas au poids",
@@ -360,6 +376,12 @@ export const fr = {
         new: "Ouvrez la fiche d'un produit (type « Produit »).", weighed: "Cochez « Vendu au poids » : le prix devient le prix au kilo. Le code PLU sert à lire les étiquettes de la balance.",
         close: "Fermez.", sell: "À la caisse, touchez le produit : tapez le poids (1,250) ou le montant demandé. Ou scannez l'étiquette de la balance.",
         scale: "Ici, réglez le format des étiquettes comme sur votre balance.",
+      },
+      options: {
+        title: "Options et suppléments", summary: "Tailles, sauces, suppléments, parfums demandés à la caisse.",
+        open: "Les groupes d'options se gèrent ici.", groups: "Chaque groupe propose des choix, avec un prix en plus si besoin. Touchez un groupe pour le modifier.",
+        close: "Fermez.", new: "Ouvrez la fiche d'un article.", assign: "Touchez les groupes à demander pour cet article.",
+        closeItem: "Fermez sans enregistrer.", sell: "À la caisse, l'article ouvre ses choix : touchez-les, puis Ajouter. Les mêmes choix s'additionnent sur une ligne.",
       },
       photos: {
         title: "Photos des produits", summary: "Une photo pour reconnaître chaque article d'un coup d'œil.",

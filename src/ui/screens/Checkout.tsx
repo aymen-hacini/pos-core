@@ -7,6 +7,7 @@ import { holdCart, listHeldCarts, recallCart } from "../../core/held";
 import { quickCashOptions } from "../../core/money";
 import { PRESETS } from "../../core/presets";
 import { computeTotals, createSale, weighPrice, type PaymentInput, type PaymentMethod } from "../../core/sales";
+import { itemOptionsMap, listOptionGroups, type OptionGroup } from "../../core/options";
 import { findItemByPlu, formatWeight, getScaleConfig, parseScaleBarcode, parseWeightInput, weighedMap } from "../../core/weight";
 import { listStaff, type Staff } from "../../core/staff";
 import { INVENTORY_KEY, stockMap, stockStatus } from "../../modules/inventory";
@@ -19,6 +20,7 @@ import { useScanner } from "../scanner";
 import { attempt, Button, cx, errorText, Field, Input, Modal, MoneyInput, useLoad, useMoney, fmtTime } from "../components/kit";
 import { Icon } from "../components/icons";
 import { PhotoPicker } from "../components/PhotoPicker";
+import { OptionsDialog, optionsLine, type PickedOption } from "../options";
 import { useHotkeys } from "../shortcuts";
 import { play } from "../sound";
 import { printSale } from "../print";
@@ -45,6 +47,9 @@ export function Checkout() {
   const [weighed] = useLoad(() => weighedMap(ctx()), []);
   const [scale] = useLoad(() => getScaleConfig(ctx()), []);
   const [weighing, setWeighing] = useState<Item | null>(null);
+  const [optionMap] = useLoad(() => itemOptionsMap(ctx()), []);
+  const [optionGroups] = useLoad(() => listOptionGroups(ctx()), []);
+  const [choosing, setChoosing] = useState<{ item: Item; groups: OptionGroup[] } | null>(null);
   const [photos, reloadPhotos] = useLoad(() => photoMap(ctx().db), []);
   const [staff] = useLoad(() => listStaff(ctx()), []);
   const workers = staff ?? [];
@@ -136,8 +141,13 @@ export function Checkout() {
   const missingStaff = servicesOn && cart.lines.some((l) => l.kind === "service" && !l.staffId);
   const lastLine = cart.lines[cart.lines.length - 1];
 
-  const add = (item: Item, weight?: { grams: number } | { price: number }) => {
+  const add = (item: Item, weight?: { grams: number } | { price: number }, options?: PickedOption[]) => {
     if (weighed?.has(item.id) && !weight) { play("tap"); return setWeighing(item); }
+    const groupIds = optionMap?.get(item.id);
+    if (groupIds?.length && !options) {
+      const groups = groupIds.map((id) => optionGroups?.find((g) => g.id === id)).filter((g): g is OptionGroup => !!g && g.choices.length > 0);
+      if (groups.length) { play("tap"); return setChoosing({ item, groups }); }
+    }
     setLastSale(null);
     play("add");
     let key = "";
@@ -153,9 +163,12 @@ export function Checkout() {
       setTimeout(() => { setFlashKey(key); cartEnd.current?.scrollIntoView({ block: "nearest" }); }, 0);
       return;
     }
+    const price = item.price + (options ?? []).reduce((s, o) => s + o.price, 0);
+    const optKey = (o?: PickedOption[]) => (o ?? []).map((x) => x.id).join(",");
     setCart((c) => {
       const staffId = servicesOn ? currentStaff : null;
-      const same = c.lines.find((l) => l.itemId === item.id && l.staffId === staffId && l.unitPrice === item.price && !l.discount);
+      // Same item with the same options merges into one line (two "Grand + Fromage" burgers = qty 2).
+      const same = c.lines.find((l) => l.itemId === item.id && l.staffId === staffId && l.unitPrice === price && !l.discount && optKey(l.options) === optKey(options));
       if (same) {
         key = same.key;
         return { ...c, lines: c.lines.map((l) => (l === same ? { ...l, qty: l.qty + 1 } : l)) };
@@ -163,7 +176,7 @@ export function Checkout() {
       key = crypto.randomUUID();
       return {
         ...c,
-        lines: [...c.lines, { key, itemId: item.id, name_ar: item.name_ar, name_fr: item.name_fr, kind: item.kind, listPrice: item.price, unitPrice: item.price, qty: 1, discount: 0, staffId }],
+        lines: [...c.lines, { key, itemId: item.id, name_ar: item.name_ar, name_fr: item.name_fr, kind: item.kind, listPrice: price, unitPrice: price, qty: 1, discount: 0, staffId, ...(options?.length ? { options } : {}) }],
       };
     });
     setTimeout(() => { setFlashKey(key); cartEnd.current?.scrollIntoView({ block: "nearest" }); }, 0);
@@ -403,6 +416,7 @@ export function Checkout() {
                   <div className="flex items-start gap-2">
                     <button data-tour={idx === 0 ? "line-edit" : undefined} className="min-w-0 flex-1 text-start" onClick={() => { play("tap"); setEditing(l); }}>
                       <div className="truncate font-semibold">{lang === "ar" ? l.name_ar : l.name_fr}</div>
+                      {l.options?.length ? <div className="text-xs leading-snug text-brand-700">{optionsLine(l.options, lang)}</div> : null}
                       <div className="num text-xs text-muted">
                         {l.grams !== undefined
                           ? <>{formatWeight(l.grams, lang)} × {money(l.perKg ?? 0)}/{t("weight.kg")}</>
@@ -479,6 +493,7 @@ export function Checkout() {
                 lines: cart.lines.map((l) => ({
                   itemId: l.itemId, qty: l.qty, unitPrice: l.unitPrice !== l.listPrice ? l.unitPrice : undefined, discount: l.discount || undefined, staffId: l.staffId,
                   ...(l.scalePrice !== undefined ? { scalePrice: l.scalePrice } : l.grams !== undefined ? { grams: l.grams } : {}),
+                  ...(l.options?.length ? { options: l.options.map((o) => o.id) } : {}),
                 })),
                 discount: cart.discount || undefined,
                 customerId: cart.customer?.id ?? null,
@@ -544,6 +559,14 @@ export function Checkout() {
           item={weighing}
           onClose={() => setWeighing(null)}
           onWeighed={(w) => { const it = weighing; setWeighing(null); add(it, w); }}
+        />
+      )}
+      {choosing && (
+        <OptionsDialog
+          item={choosing.item}
+          groups={choosing.groups}
+          onClose={() => setChoosing(null)}
+          onPicked={(opts) => { const it = choosing.item; setChoosing(null); add(it, undefined, opts); }}
         />
       )}
       {newProduct !== null && (

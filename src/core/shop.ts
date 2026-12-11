@@ -121,6 +121,7 @@ export async function setupShop(ctx: PosContext, input: SetupInput): Promise<{ o
 
     if (input.seedCatalog !== false) {
       let catOrder = 0;
+      const itemIds = new Map<string, string>();
       for (const c of preset.categories) {
         const catId = newId();
         await tx.execute(
@@ -133,8 +134,24 @@ export async function setupShop(ctx: PosContext, input: SetupInput): Promise<{ o
           await tx.execute(
             `INSERT INTO item (id, category_id, name_ar, name_fr, kind, price, color, sort_order, created_at, updated_at)
              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-            [newId(), catId, it.name_ar, it.name_fr, it.kind, it.price, c.color, itemOrder++, now, now],
+            [itemIds.set(it.name_fr, newId()).get(it.name_fr)!, catId, it.name_ar, it.name_fr, it.kind, it.price, c.color, itemOrder++, now, now],
           );
+        }
+      }
+      let groupOrder = 0;
+      for (const g of preset.optionGroups ?? []) {
+        const groupId = newId();
+        await tx.execute(
+          `INSERT INTO option_group (id, name_ar, name_fr, min_select, max_select, position, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+          [groupId, g.name_ar, g.name_fr, g.min, g.max, groupOrder++, now, now],
+        );
+        let pos = 0;
+        for (const c of g.choices) {
+          await tx.execute("INSERT INTO option_choice (id, group_id, name_ar, name_fr, price, position) VALUES (?, ?, ?, ?, ?, ?)", [newId(), groupId, c.name_ar, c.name_fr, c.price, pos++]);
+        }
+        for (const name of g.items) {
+          const itemId = itemIds.get(name);
+          if (itemId) await tx.execute("INSERT INTO item_option_group (item_id, group_id, position) VALUES (?, ?, ?)", [itemId, groupId, groupOrder]);
         }
       }
     }

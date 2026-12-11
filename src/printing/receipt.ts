@@ -4,6 +4,7 @@
  * (the browser shapes Arabic correctly) before they become ESC/POS raster.
  */
 import { formatDzd } from "../core/money";
+import { optionName } from "../core/options";
 import { formatWeight } from "../core/weight";
 import type { ZReport } from "../core/reports";
 import type { SaleDetail } from "../core/sales";
@@ -126,6 +127,10 @@ export function saleReceipt(
     const qty = Math.abs(l.qty);
     b.push({ type: "row", left: qty > 1 ? `${main} ×${qty}` : main, right: money(l.line_total, o), bold: true });
     if (o.bilingual && names.ar !== names.fr) b.push({ type: "text", text: o.lang === "ar" ? names.fr : names.ar, size: "s" });
+    for (const opt of l.options ?? []) {
+      const name = optionName(opt.name, o.lang);
+      b.push(opt.price ? { type: "row", left: `  + ${name}`, right: money(opt.price, o), size: "s" } : { type: "text", text: `  + ${name}`, size: "s" });
+    }
     if (qty > 1) b.push({ type: "text", text: `${qty} × ${money(l.unit_price, o)}`, size: "s" });
     if (l.grams != null && l.price_per_kg != null) {
       b.push({ type: "text", text: `${formatWeight(Math.abs(l.grams), o.lang)} × ${money(l.price_per_kg, o)}/${o.lang === "ar" ? "كغ" : "kg"}`, size: "s" });

@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import type { Customer } from "../core/customers";
 import type { TabState } from "../modules/tabs";
+import type { PickedOption } from "./options";
 import { TOUR_EVENT } from "./tour/Tour";
 
 export interface CartLine {
@@ -18,6 +19,8 @@ export interface CartLine {
   grams?: number;
   perKg?: number;
   scalePrice?: number;
+  /** Options and extras picked for this line; their prices are already in listPrice. */
+  options?: PickedOption[];
 }
 
 export interface Cart {

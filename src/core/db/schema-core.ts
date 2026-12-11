@@ -346,3 +346,62 @@ BEGIN SELECT RAISE(ABORT, 'sale_line_weight is append-only'); END;
 CREATE TRIGGER sale_line_weight_append_only_d BEFORE DELETE ON sale_line_weight
 BEGIN SELECT RAISE(ABORT, 'sale_line_weight is append-only'); END;
 `;
+
+/**
+ * Options and extras (sizes, sauces, toppings, "no onions", ice cream flavours).
+ * A group (Size, Sauces) holds choices with a price added to the item; items
+ * are linked to the groups the cashier is asked about. Each sale line keeps a
+ * snapshot of the chosen options (name and price at the time), so the receipt
+ * and the kitchen ticket stay right if the menu changes later.
+ */
+export const CORE_SCHEMA_V4 = /* sql */ `
+CREATE TABLE option_group (
+  id TEXT PRIMARY KEY,
+  name_ar TEXT NOT NULL DEFAULT '',
+  name_fr TEXT NOT NULL DEFAULT '',
+  min_select INTEGER NOT NULL DEFAULT 0 CHECK (min_select >= 0),
+  -- 0 = no limit.
+  max_select INTEGER NOT NULL DEFAULT 1 CHECK (max_select >= 0),
+  position INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  deleted_at TEXT,
+  CHECK (name_ar <> '' OR name_fr <> ''),
+  CHECK (max_select = 0 OR max_select >= min_select)
+);
+
+CREATE TABLE option_choice (
+  id TEXT PRIMARY KEY,
+  group_id TEXT NOT NULL REFERENCES option_group(id),
+  name_ar TEXT NOT NULL DEFAULT '',
+  name_fr TEXT NOT NULL DEFAULT '',
+  price INTEGER NOT NULL DEFAULT 0 CHECK (price >= 0),
+  position INTEGER NOT NULL DEFAULT 0,
+  deleted_at TEXT,
+  CHECK (name_ar <> '' OR name_fr <> '')
+);
+CREATE INDEX option_choice_group ON option_choice(group_id);
+
+CREATE TABLE item_option_group (
+  item_id TEXT NOT NULL REFERENCES item(id),
+  group_id TEXT NOT NULL REFERENCES option_group(id),
+  position INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (item_id, group_id)
+);
+CREATE INDEX item_option_group_group ON item_option_group(group_id);
+
+CREATE TABLE sale_line_option (
+  id TEXT PRIMARY KEY,
+  line_id TEXT NOT NULL REFERENCES sale_line(id),
+  choice_id TEXT REFERENCES option_choice(id),
+  group_snapshot TEXT NOT NULL,
+  name_snapshot TEXT NOT NULL,
+  price INTEGER NOT NULL CHECK (price >= 0),
+  position INTEGER NOT NULL
+);
+CREATE INDEX sale_line_option_line ON sale_line_option(line_id);
+CREATE TRIGGER sale_line_option_append_only_u BEFORE UPDATE ON sale_line_option
+BEGIN SELECT RAISE(ABORT, 'sale_line_option is append-only'); END;
+CREATE TRIGGER sale_line_option_append_only_d BEFORE DELETE ON sale_line_option
+BEGIN SELECT RAISE(ABORT, 'sale_line_option is append-only'); END;
+`;
