@@ -1,5 +1,7 @@
 /** Line icons drawn for this app (24px grid, 1.75 stroke), so the sidebar looks the same on every Windows PC. */
 const paths: Record<string, string> = {
+  check: "M5 12.5l4.5 4.5L19 7",
+  options: "M4 6h9M17 6h3M15 4v4M4 12h3M11 12h9M9 10v4M4 18h11M19 18h1M17 16v4",
   checkout: "M4 5h2l2 10h10l2-7H7.2M10 19.5a1 1 0 1 0 0 .01M17 19.5a1 1 0 1 0 0 .01",
   sales: "M7 3h10v18l-2.5-1.5L12 21l-2.5-1.5L7 21zM10 8h4M10 12h4M10 16h2",
   shift: "M3 7h18v10H3zM12 12m-2.2 0a2.2 2.2 0 1 0 4.4 0a2.2 2.2 0 1 0-4.4 0M6 10v4M18 10v4",
@@ -24,6 +26,9 @@ const paths: Record<string, string> = {
   edit: "M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4",
   queue: "M7 7a2 2 0 1 0 0-4a2 2 0 0 0 0 4M17 7a2 2 0 1 0 0-4a2 2 0 0 0 0 4M12 9a2 2 0 1 0 0-4a2 2 0 0 0 0 4M4 21v-7a3 3 0 0 1 6 0v7M14 21v-7a3 3 0 0 1 6 0v7M9 21v-6a3 3 0 0 1 6 0v6",
   appointments: "M4 6h16v14H4zM4 10h16M8 3v4M16 3v4M8 14h3M8 17h6",
+  repairs: "M14.5 6.5a4 4 0 0 0 5 5l-8.5 8.5a2.1 2.1 0 0 1-3-3zM14.5 6.5l2.5-2.5M19 9l2-2M6 3l3 3-2 2-3-3",
+  clock: "M12 21a9 9 0 1 0 0-18a9 9 0 0 0 0 18M12 7v5l3 2",
+  expiry: "M6 3h12M6 21h12M7 3v3a5 5 0 0 0 10 0V3M7 21v-3a5 5 0 0 1 10 0v3",
   suppliers: "M2 7h11v9H2zM13 10h4l3 3v3h-7zM6 18.5a1.5 1.5 0 1 0 0-.01M17 18.5a1.5 1.5 0 1 0 0-.01",
   tables: "M3 9h18M5 9l-1 10M19 9l1 10M8 9v6h8V9M12 5v4M9 5h6",
   barcode: "M4 5v14M7 5v14M10.5 5v14M13 5v14M16.5 5v14M20 5v14",

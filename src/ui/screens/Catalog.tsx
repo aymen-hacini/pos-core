@@ -2,12 +2,18 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { deleteCategory, deleteItem, findItemByBarcode, itemName, listCategories, listItems, saveCategory, saveItem, type Category, type Item } from "../../core/catalog";
 import { getItemPhoto, photoMap, setItemPhoto } from "../../core/photos";
+import { itemOptionGroups, listOptionGroups, setItemOptionGroups, type OptionGroup } from "../../core/options";
+import { serialRules, setSerialRule } from "../../core/serials";
+import { variantIndex } from "../../core/variants";
+import { setWeighed, weighedMap } from "../../core/weight";
 import { BARCODE_KEY, isValidGs1, nextInternalBarcode, normalizeBarcode } from "../../modules/barcode";
 import { getServiceDuration, setServiceDuration, SERVICES_KEY } from "../../modules/services";
 import { attempt, Badge, Button, cx, Field, Input, Modal, MoneyInput, Page, Select, Table, Toggle, useLoad, useMoney } from "../components/kit";
 import { Icon } from "../components/icons";
 import { PhotoPicker } from "../components/PhotoPicker";
 import { ExportButtons, exportSubtitle } from "../export";
+import { OptionGroupsDialog } from "../options";
+import { VariantsEditor } from "../variants";
 import { ScanListener, useScanner } from "../scanner";
 import { play } from "../sound";
 import { actor, ctx, usePos } from "../store";
@@ -27,6 +33,10 @@ export function Catalog() {
   const [photos, reloadPhotos] = useLoad(() => photoMap(ctx().db), []);
   const barcodeOn = usePos((s) => s.modules.has(BARCODE_KEY));
   const [scanning, setScanning] = useState(false);
+  const [groups, reloadGroups] = useLoad(() => listOptionGroups(ctx()), []);
+  const [showOptions, setShowOptions] = useState(false);
+  const [variants, reloadVariants] = useLoad(() => variantIndex(ctx()), []);
+  const [variantsFor, setVariantsFor] = useState<Item | null>(null);
   /** A scanned code opens that product, or a new product with the code filled in. */
   const onCode = async (raw: string) => {
     const code = normalizeBarcode(raw);
@@ -37,7 +47,8 @@ export function Catalog() {
     setEditItem(found ?? { category_id: cat !== "all" && cat !== "none" ? cat : null, kind: "product", price: 0, barcode: code });
   };
   useScanner(onCode, barcodeOn && !editItem && !editCat && !scanning);
-  const shown = (items ?? []).filter((i) => cat === "all" || (cat === "none" ? !i.category_id : i.category_id === cat));
+  // Sizes and colours are edited from their model, so the list shows the model only.
+  const shown = (items ?? []).filter((i) => !variants?.children.has(i.id) && (cat === "all" || (cat === "none" ? !i.category_id : i.category_id === cat)));
 
   return (
     <Page
@@ -58,6 +69,7 @@ export function Catalog() {
             };
           }} />
           {barcodeOn && <Button data-tour="scan-add" onClick={() => setScanning(true)}><Icon name="scan" className="size-4" /> {t("catalog.scanAdd")}</Button>}
+          <Button data-tour="options-open" onClick={() => setShowOptions(true)}><Icon name="options" className="size-4" /> {t("options.title")}</Button>
           <Button onClick={() => setEditCat({})}><Icon name="plus" className="size-4" /> {t("catalog.newCategory")}</Button>
           <Button data-tour="item-add" variant="primary" onClick={() => setEditItem({ category_id: cat !== "all" && cat !== "none" ? cat : null, kind: "service", price: 0 })}><Icon name="plus" className="size-4" /> {t("catalog.newItem")}</Button>
         </>
@@ -84,6 +96,7 @@ export function Catalog() {
                       ? <img src={photos.get(i.id)} alt="" className="size-9 shrink-0 rounded-lg object-cover ring-1 ring-line" />
                       : <span className="grid size-9 shrink-0 place-items-center"><span className="size-3 rounded-full" style={{ background: i.color }} /></span>}
                     {itemName(i, lang)}
+                    {variants?.models.get(i.id) ? <Badge tone="blue">{t("variants.count", { count: variants.models.get(i.id) })}</Badge> : null}
                   </span>
                 </td>
                 <td className="px-3 py-2">{t(`catalog.${i.kind}`)}</td>
@@ -96,7 +109,11 @@ export function Catalog() {
           </Table>
         </div>
       </div>
-      {editItem && <ItemEditor value={editItem} categories={cats ?? []} onClose={() => setEditItem(null)} onSaved={() => { setEditItem(null); reloadItems(); reloadPhotos(); }} />}
+      {editItem && <ItemEditor value={editItem} categories={cats ?? []} groups={groups ?? []} variantCount={editItem.id ? variants?.models.get(editItem.id) ?? 0 : 0}
+        onVariants={(it) => { setEditItem(null); reloadItems(); setVariantsFor(it); }}
+        onClose={() => setEditItem(null)} onSaved={() => { setEditItem(null); reloadItems(); reloadPhotos(); }} />}
+      {variantsFor && <VariantsEditor item={variantsFor} onClose={() => setVariantsFor(null)} onSaved={() => { setVariantsFor(null); reloadItems(); reloadVariants(); }} />}
+      {showOptions && <OptionGroupsDialog groups={groups ?? []} onClose={() => setShowOptions(false)} onChanged={reloadGroups} />}
       {scanning && <ScanDialog onClose={() => setScanning(false)} onCode={onCode} />}
       {editCat && <CategoryEditor value={editCat} onClose={() => setEditCat(null)} onSaved={() => { setEditCat(null); reloadCats(); reloadItems(); }} />}
     </Page>
@@ -122,7 +139,7 @@ function ColorPicker({ value, onChange }: { value: string; onChange: (c: string)
   );
 }
 
-function ItemEditor({ value, categories, onClose, onSaved }: { value: Partial<Item>; categories: Category[]; onClose: () => void; onSaved: () => void }) {
+function ItemEditor({ value, categories, groups, variantCount, onVariants, onClose, onSaved }: { value: Partial<Item>; categories: Category[]; groups: OptionGroup[]; variantCount: number; onVariants: (item: Item) => void; onClose: () => void; onSaved: () => void }) {
   const { t, i18n } = useTranslation();
   const servicesOn = usePos((s) => s.modules.has(SERVICES_KEY));
   const barcodeOn = usePos((s) => s.modules.has(BARCODE_KEY));
@@ -142,7 +159,17 @@ function ItemEditor({ value, categories, onClose, onSaved }: { value: Partial<It
   });
   const [duration] = useLoad(() => (value.id ? getServiceDuration(ctx(), value.id) : Promise.resolve(0)), [value.id]);
   const [dur, setDur] = useState<number | null>(null);
+  const [savedWeight] = useLoad(async () => (value.id ? (await weighedMap(ctx())).get(value.id) : undefined), [value.id]);
+  const [weight, setWeight] = useState<{ on: boolean; plu: string } | null>(null);
+  const w = weight ?? { on: savedWeight !== undefined, plu: savedWeight ?? "" };
   const set = <K extends keyof typeof v>(k: K, val: (typeof v)[K]) => setV({ ...v, [k]: val });
+  const [savedGroups] = useLoad(async () => (value.id ? (await itemOptionGroups(ctx().db, value.id)).map((g) => g.id) : []), [value.id]);
+  const [pickedGroups, setPickedGroups] = useState<string[] | null>(null);
+  const [savedSerial] = useLoad(async () => (value.id ? (await serialRules(ctx())).get(value.id) : undefined), [value.id]);
+  const [serial, setSerial] = useState<{ on: boolean; months: number } | null>(null);
+  const sr = serial ?? { on: savedSerial !== undefined, months: savedSerial ?? 12 };
+  const itemGroups = pickedGroups ?? savedGroups ?? [];
+  const toggleGroup = (id: string) => setPickedGroups(itemGroups.includes(id) ? itemGroups.filter((g) => g !== id) : [...itemGroups, id]);
 
   return (
     <Modal
@@ -157,6 +184,17 @@ function ItemEditor({ value, categories, onClose, onSaved }: { value: Partial<It
               const id = await saveItem(ctx(), actor(), { ...v, id: value.id, barcode: normalizeBarcode(v.barcode) || null });
               if (photo !== undefined && photo !== (savedPhoto ?? null)) await setItemPhoto(ctx(), actor(), id, photo);
               if (servicesOn && v.kind === "service" && dur !== null) await setServiceDuration(ctx(), actor(), id, dur);
+              const wantWeighed = v.kind === "product" && w.on;
+              if (wantWeighed !== (savedWeight !== undefined) || (wantWeighed && w.plu !== (savedWeight ?? ""))) {
+                await setWeighed(ctx(), actor(), id, { weighed: wantWeighed, plu: w.plu });
+              }
+              const wantSerial = v.kind === "product" && !wantWeighed && sr.on;
+              if (serial && (wantSerial !== (savedSerial !== undefined) || (wantSerial && sr.months !== savedSerial))) {
+                await setSerialRule(ctx(), actor(), id, { on: wantSerial, warrantyMonths: sr.months });
+              }
+              if (pickedGroups && pickedGroups.join() !== (savedGroups ?? []).join()) {
+                await setItemOptionGroups(ctx(), actor(), id, wantWeighed ? [] : pickedGroups);
+              }
             }, t("common.saved"));
             if (ok) onSaved();
           }}>{t("common.save")}</Button>
@@ -178,9 +216,15 @@ function ItemEditor({ value, categories, onClose, onSaved }: { value: Partial<It
               <option value="product">{t("catalog.product")}</option>
             </Select>
           </Field>
-          <Field label={t("common.price")}><MoneyInput value={v.price} onChange={(n) => set("price", n ?? 0)} /></Field>
+          <Field label={v.kind === "product" && w.on ? `${t("common.price")} / ${t("weight.kg")}` : t("common.price")}><MoneyInput value={v.price} onChange={(n) => set("price", n ?? 0)} /></Field>
           <Field label={`${t("common.cost")} (${t("common.optional")})`}><MoneyInput value={v.cost} onChange={(n) => set("cost", n)} /></Field>
         </div>
+        {v.kind === "product" && (
+          <div data-tour="weighed-field" className="grid grid-cols-2 items-end gap-3">
+            <Toggle checked={w.on} onChange={(on) => setWeight({ ...w, on })} label={t("weight.soldByWeight")} />
+            {w.on && <Field label={t("weight.plu")} hint={t("weight.pluHint")}><Input dir="ltr" inputMode="numeric" className="num" maxLength={6} value={w.plu} onChange={(e) => setWeight({ ...w, plu: e.target.value.replace(/\D/g, "") })} /></Field>}
+          </div>
+        )}
         <div className="grid grid-cols-2 gap-3">
           <Field label={t("common.category")}>
             <Select value={v.category_id ?? ""} onChange={(e) => set("category_id", e.target.value || null)}>
@@ -214,6 +258,40 @@ function ItemEditor({ value, categories, onClose, onSaved }: { value: Partial<It
             </div>
           )}
         </div>
+        {v.kind === "product" && !w.on && (
+          <div data-tour="serial-field" className="grid grid-cols-2 items-end gap-3">
+            <Toggle checked={sr.on} onChange={(on) => setSerial({ ...sr, on })} label={t("serials.toggle")} />
+            {sr.on && <Field label={t("serials.warrantyMonths")} hint={t("serials.warrantyHint")}><MoneyInput value={sr.months} onChange={(n) => setSerial({ ...sr, months: Math.max(0, Math.min(120, n ?? 0)) })} /></Field>}
+          </div>
+        )}
+        {v.kind === "product" && !w.on && (
+          <div data-tour="variants-field" className="flex items-center justify-between gap-3 rounded-xl bg-surface px-3 py-2.5">
+            <div className="min-w-0">
+              <div className="font-semibold">{t("variants.title")}</div>
+              <div className="text-xs text-muted">{variantCount ? t("variants.count", { count: variantCount }) : value.id ? t("variants.hint") : t("variants.saveFirst")}</div>
+            </div>
+            <Button size="sm" disabled={!value.id} onClick={() => value.id && onVariants(value as Item)}>{variantCount ? t("common.edit") : t("variants.add")}</Button>
+          </div>
+        )}
+        {groups.length > 0 && !(v.kind === "product" && w.on) && (
+          <div data-tour="item-options">
+            <div className="space-y-1">
+              <span className="text-sm font-medium text-muted">{t("options.askFor")}</span>
+              <div className="flex flex-wrap gap-2">
+                {groups.map((g) => {
+                  const on = itemGroups.includes(g.id);
+                  return (
+                    <button key={g.id} type="button" aria-pressed={on} onClick={() => toggleGroup(g.id)}
+                      className={cx("flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-sm font-semibold", on ? "border-brand-600 bg-brand-50 text-brand-800" : "border-line text-muted hover:bg-surface")}>
+                      {on && <Icon name="check" className="size-4" />}{i18n.language === "ar" ? g.name_ar : g.name_fr}
+                    </button>
+                  );
+                })}
+              </div>
+              <span className="block text-xs text-muted">{t("options.askForHint")}</span>
+            </div>
+          </div>
+        )}
         <Field label={t("common.color")}><ColorPicker value={v.color} onChange={(c) => set("color", c)} /></Field>
         <Toggle checked={v.active} onChange={(b) => set("active", b)} label={t("common.active")} />
       </div>

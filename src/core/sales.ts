@@ -6,6 +6,8 @@ import { customerBalance } from "./customers";
 import { roundingAdjustment } from "./money";
 import { enabledModules } from "./modules";
 import { ACTIONS, can, requirePermission, type Actor } from "./permissions";
+import { lineOptions, resolveOptions, type LineOption } from "./options";
+import { lineSerials, normalizeSerial, serialOut, warrantyUntil, type LineSerial } from "./serials";
 import { getLocalDevice } from "./shop";
 import { requireOpenShift } from "./shifts";
 import { assert, assertInt, localDate, newId } from "./util";
@@ -21,7 +23,23 @@ export interface CartLineInput {
   discount?: number;
   /** Who did the service / made the sale on this line (barber, seller). */
   staffId?: string | null;
+  /** Weighed goods: the weight in grams (qty must be 1; price comes from the price per kilo). */
+  grams?: number;
+  /** Weighed goods from a price-embedded scale label: the price printed by the scale. */
+  scalePrice?: number;
+  /** Options and extras picked for this line (option_choice ids); their prices add to the item's. */
+  options?: string[];
+  /** Items sold by serial number / IMEI: one serial per unit. */
+  serials?: string[];
 }
+
+/** Price of a weight at a price per kilo, rounded to the dinar (half up). */
+export function weighPrice(pricePerKg: number, grams: number): number {
+  return Math.round((pricePerKg * grams) / 1000);
+}
+
+/** Largest weight one line can carry (100 kg): a typo guard. */
+export const MAX_GRAMS = 100_000;
 
 export interface PaymentInput {
   method: PaymentMethod;
@@ -78,6 +96,13 @@ export interface SaleLineRow {
   position: number;
   /** Units already given back through refunds (0 on refund rows). */
   refunded_qty: number;
+  /** Weighed goods: grams on this line (negative on refunds) and the price per kilo. */
+  grams: number | null;
+  price_per_kg: number | null;
+  /** Options and extras on this line (on a refund line, those of the line it gives back). */
+  options: LineOption[];
+  /** Serial numbers / IMEI on this line, with the warranty end date (on a refund line, those of the line it gives back). */
+  serials: LineSerial[];
 }
 
 export interface PaymentRow {
@@ -171,16 +196,64 @@ export async function createSale(ctx: PosContext, actor: Actor, input: SaleInput
       unitPrice: number;
       discount: number;
       staffId: string | null;
+      grams: number | null;
+      perKg: number;
+      options: LineOption[];
+      optionIds: string[];
+      serials: string[];
+      warranty: string | null;
     }[] = [];
+    const serialsInSale = new Set<string>();
     for (const l of input.lines) {
       assertInt(l.qty, "invalid_qty");
       assert(l.qty > 0, "invalid_qty");
       const item = await one<ItemRow>(tx, "SELECT id, name_ar, name_fr, kind, category_id, price, active, deleted_at FROM item WHERE id = ?", [l.itemId]);
       assert(item && item.active === 1 && !item.deleted_at, "item_unavailable", undefined, { itemId: l.itemId });
-      const unitPrice = l.unitPrice ?? item.price;
+      const model = await one(tx, "SELECT v.item_id FROM item_variant v JOIN item i ON i.id = v.item_id WHERE v.parent_id = ? AND i.active = 1 AND i.deleted_at IS NULL LIMIT 1", [item.id]);
+      assert(!model, "pick_variant", undefined, { itemId: item.id });
+      const weighed = await one(tx, "SELECT item_id FROM item_weight WHERE item_id = ?", [item.id]);
+      let grams: number | null = null;
+      let listPrice = item.price;
+      if (weighed) {
+        assert(l.qty === 1, "invalid_qty");
+        if (l.scalePrice !== undefined) {
+          // Price-embedded label: the scale's price is the price; the weight is worked back from it.
+          assertInt(l.scalePrice);
+          assert(l.scalePrice > 0, "invalid_amount");
+          grams = item.price > 0 ? Math.round((l.scalePrice * 1000) / item.price) : 0;
+          listPrice = l.scalePrice;
+        } else {
+          assert(l.grams !== undefined, "weight_required", undefined, { itemId: item.id });
+          grams = l.grams;
+          listPrice = weighPrice(item.price, grams);
+        }
+        assertInt(grams, "invalid_weight");
+        assert(grams > 0 && grams <= MAX_GRAMS, "invalid_weight");
+      } else {
+        assert(l.grams === undefined && l.scalePrice === undefined, "not_weighed", undefined, { itemId: item.id });
+      }
+      // A variant (phone in a colour) follows its model's rule.
+      const rule = await one<{ warranty_months: number }>(tx,
+        `SELECT warranty_months FROM item_serial_rule WHERE item_id = ? OR item_id = (SELECT parent_id FROM item_variant WHERE item_id = ?) LIMIT 1`, [item.id, item.id]);
+      const serials = (l.serials ?? []).map(normalizeSerial);
+      if (rule) {
+        assert(serials.length === l.qty, "serial_required", undefined, { itemId: item.id });
+        for (const sn of serials) {
+          assert(sn.length >= 3 && sn.length <= 40, "invalid_serial", undefined, { serial: sn });
+          assert(!serialsInSale.has(sn), "serial_twice", undefined, { serial: sn });
+          serialsInSale.add(sn);
+          assert(!(await serialOut(tx, sn)), "serial_already_sold", undefined, { serial: sn });
+        }
+      } else {
+        assert(serials.length === 0, "no_serial_for_item", undefined, { itemId: item.id });
+      }
+      const picked = await resolveOptions(tx, item.id, l.options ?? []);
+      assert(!weighed || picked.ids.length === 0, "options_not_for_weighed");
+      listPrice += picked.extra;
+      const unitPrice = l.unitPrice ?? listPrice;
       assertInt(unitPrice);
       assert(unitPrice >= 0, "invalid_amount");
-      if (unitPrice !== item.price) assert(canOverride, "forbidden", "price override not allowed", { action: ACTIONS.salePriceOverride });
+      if (unitPrice !== listPrice) assert(canOverride, "forbidden", "price override not allowed", { action: ACTIONS.salePriceOverride });
       const discount = l.discount ?? 0;
       assertInt(discount);
       assert(discount >= 0 && discount <= l.qty * unitPrice, "invalid_discount");
@@ -191,7 +264,7 @@ export async function createSale(ctx: PosContext, actor: Actor, input: SaleInput
         assert(st, "staff_unavailable");
       }
       if (requireStaff && item.kind === "service") assert(staffId, "staff_required", "pick who did this service", { itemId: item.id });
-      prepared.push({ item, qty: l.qty, unitPrice, discount, staffId });
+      prepared.push({ item: { ...item, price: listPrice }, qty: l.qty, unitPrice, discount, staffId, grams, perKg: item.price, options: picked.options, optionIds: picked.ids, serials, warranty: rule ? warrantyUntil(now, rule.warranty_months) : null });
     }
 
     const cartDiscount = input.discount ?? 0;
@@ -243,11 +316,25 @@ export async function createSale(ctx: PosContext, actor: Actor, input: SaleInput
     );
     let pos = 0;
     for (const l of prepared) {
+      const lineId = newId();
       await tx.execute(
         `INSERT INTO sale_line (id, sale_id, item_id, name_snapshot, kind_snapshot, category_id_snapshot, qty, unit_price, list_price, discount, line_total, staff_id, position)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-        [newId(), saleId, l.item.id, snapshotName(l.item), l.item.kind, l.item.category_id, l.qty, l.unitPrice, l.item.price, l.discount, l.qty * l.unitPrice - l.discount, l.staffId, pos++],
+        [lineId, saleId, l.item.id, snapshotName(l.item), l.item.kind, l.item.category_id, l.qty, l.unitPrice, l.item.price, l.discount, l.qty * l.unitPrice - l.discount, l.staffId, pos++],
       );
+      if (l.grams !== null) {
+        await tx.execute("INSERT INTO sale_line_weight (line_id, grams, price_per_kg) VALUES (?, ?, ?)", [lineId, l.grams, l.perKg]);
+      }
+      for (let i = 0; i < l.serials.length; i++) {
+        await tx.execute("INSERT INTO sale_line_serial (id, line_id, serial, warranty_until, position) VALUES (?, ?, ?, ?, ?)", [newId(), lineId, l.serials[i]!, l.warranty, i]);
+      }
+      for (let i = 0; i < l.options.length; i++) {
+        const o = l.options[i]!;
+        await tx.execute(
+          "INSERT INTO sale_line_option (id, line_id, choice_id, group_snapshot, name_snapshot, price, position) VALUES (?, ?, ?, ?, ?, ?, ?)",
+          [newId(), lineId, l.optionIds[i]!, o.group, o.name, o.price, i],
+        );
+      }
       if (l.unitPrice !== l.item.price) {
         await audit(tx, { staffId: actor.id, action: "sale.price_override", entity: "sale", entityId: saleId, before: { itemId: l.item.id, price: l.item.price }, after: { price: l.unitPrice }, now: nowIso });
       }
@@ -327,9 +414,9 @@ export async function refundSale(ctx: PosContext, actor: Actor, input: RefundInp
     assert(orig.kind === "sale" && orig.status === "completed", "cannot_refund");
     if (input.method === "credit") assert(orig.customer_id, "customer_required_for_credit");
 
-    const lines = await tx.select<SaleLineRow & { category_id_snapshot: string | null; refunded: number }>(
-      `SELECT l.*, COALESCE((SELECT -SUM(r.qty) FROM sale_line r WHERE r.refund_of_line_id = l.id), 0) AS refunded
-       FROM sale_line l WHERE l.sale_id = ? ORDER BY l.position`,
+    const lines = await tx.select<Omit<SaleLineRow, "options" | "serials"> & { category_id_snapshot: string | null; refunded: number }>(
+      `SELECT l.*, w.grams, w.price_per_kg, COALESCE((SELECT -SUM(r.qty) FROM sale_line r WHERE r.refund_of_line_id = l.id), 0) AS refunded
+       FROM sale_line l LEFT JOIN sale_line_weight w ON w.line_id = l.id WHERE l.sale_id = ? ORDER BY l.position`,
       [orig.id],
     );
     const wanted = input.lines ?? lines.map((l) => ({ saleLineId: l.id, qty: l.qty - l.refunded })).filter((l) => l.qty > 0);
@@ -382,11 +469,16 @@ export async function refundSale(ctx: PosContext, actor: Actor, input: RefundInp
     );
     let pos = 0;
     for (const r of refundLines) {
+      const lineId = newId();
       await tx.execute(
         `INSERT INTO sale_line (id, sale_id, item_id, refund_of_line_id, name_snapshot, kind_snapshot, category_id_snapshot, qty, unit_price, list_price, discount, line_total, staff_id, position)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-        [newId(), refundId, r.line.item_id, r.line.id, r.line.name_snapshot, r.line.kind_snapshot, r.line.category_id_snapshot, -r.qty, r.line.unit_price, r.line.list_price, -r.discount, -r.qty * r.line.unit_price + r.discount, r.line.staff_id, pos++],
+        [lineId, refundId, r.line.item_id, r.line.id, r.line.name_snapshot, r.line.kind_snapshot, r.line.category_id_snapshot, -r.qty, r.line.unit_price, r.line.list_price, -r.discount, -r.qty * r.line.unit_price + r.discount, r.line.staff_id, pos++],
       );
+      // Weighed goods go back whole (the line is qty 1): the refund carries the weight, negative.
+      if (r.line.grams !== null) {
+        await tx.execute("INSERT INTO sale_line_weight (line_id, grams, price_per_kg) VALUES (?, ?, ?)", [lineId, -r.line.grams * r.qty, r.line.price_per_kg]);
+      }
     }
     if (total !== 0) {
       await tx.execute(
@@ -415,12 +507,16 @@ const SALE_SELECT = `SELECT s.*, st.name AS cashier_name, c.name AS customer_nam
 export async function getSale(ctx: PosContext, id: string): Promise<SaleDetail | undefined> {
   const sale = await one<SaleRow>(ctx.db, `${SALE_SELECT} WHERE s.id = ?`, [id]);
   if (!sale) return undefined;
-  const lines = await ctx.db.select<SaleLineRow>(
-    `SELECT l.*, st.name AS staff_name,
+  const rows = await ctx.db.select<Omit<SaleLineRow, "options" | "serials">>(
+    `SELECT l.*, st.name AS staff_name, w.grams, w.price_per_kg,
        COALESCE((SELECT -SUM(r.qty) FROM sale_line r WHERE r.refund_of_line_id = l.id), 0) AS refunded_qty
-     FROM sale_line l LEFT JOIN staff st ON st.id = l.staff_id WHERE l.sale_id = ? ORDER BY l.position`,
+     FROM sale_line l LEFT JOIN staff st ON st.id = l.staff_id LEFT JOIN sale_line_weight w ON w.line_id = l.id
+     WHERE l.sale_id = ? ORDER BY l.position`,
     [id],
   );
+  const opts = await lineOptions(ctx.db, rows.map((l) => l.refund_of_line_id ?? l.id));
+  const sns = await lineSerials(ctx.db, rows.map((l) => l.refund_of_line_id ?? l.id));
+  const lines: SaleLineRow[] = rows.map((l) => ({ ...l, options: opts.get(l.refund_of_line_id ?? l.id) ?? [], serials: sns.get(l.refund_of_line_id ?? l.id) ?? [] }));
   const payments = await ctx.db.select<PaymentRow>("SELECT id, method, amount, tendered, change, reference FROM payment WHERE sale_id = ? ORDER BY created_at, rowid", [id]);
   const refunds = await ctx.db.select<SaleRow>(`${SALE_SELECT} WHERE s.refund_of_id = ? ORDER BY s.created_at`, [id]);
   return { ...sale, lines, payments, refunds };

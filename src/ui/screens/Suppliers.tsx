@@ -1,3 +1,4 @@
+import { EXPIRY_KEY } from "../../modules/expiry";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ExportButtons, exportSubtitle } from "../export";
@@ -164,7 +165,7 @@ function SupplierAccount({ supplier, canManage, onClose, onEdit, onReceive, onCh
   );
 }
 
-interface Line { item: Item; qty: number; cost: number }
+interface Line { item: Item; qty: number; cost: number; expiresOn?: string }
 
 /** Delivery note: scan or search each product, enter quantity and unit cost, pay now or later. */
 function ReceiveDialog({ supplier, onClose, onDone }: { supplier: Supplier; onClose: () => void; onDone: () => void }) {
@@ -178,6 +179,7 @@ function ReceiveDialog({ supplier, onClose, onDone }: { supplier: Supplier; onCl
   const [paid, setPaid] = useState<number | null>(null);
   const [method, setMethod] = useState<Method>("cash");
   const [busy, setBusy] = useState(false);
+  const expiryOn = usePos((s) => s.modules.has(EXPIRY_KEY));
   const products = (items ?? []).filter((i) => i.kind === "product");
   const matches = useMemo(() => {
     const s = q.trim().toLowerCase();
@@ -200,7 +202,7 @@ function ReceiveDialog({ supplier, onClose, onDone }: { supplier: Supplier; onCl
     const ok = await attempt(() => receivePurchase(ctx(), actor(), {
       supplierId: supplier.id,
       reference,
-      lines: lines.map((l) => ({ itemId: l.item.id, qty: l.qty, unitCost: l.cost })),
+      lines: lines.map((l) => ({ itemId: l.item.id, qty: l.qty, unitCost: l.cost, expiresOn: l.expiresOn || undefined })),
       payment: paid ? { amount: paid, method } : undefined,
     }), t("common.saved"));
     setBusy(false);
@@ -234,12 +236,13 @@ function ReceiveDialog({ supplier, onClose, onDone }: { supplier: Supplier; onCl
           </div>
           <Field label={`${t("suppliers.reference")} (${t("common.optional")})`}><Input value={reference} onChange={(e) => setReference(e.target.value)} placeholder="FA-0123" /></Field>
         </div>
-        <Table head={[t("common.name"), t("common.qty"), t("inventory.unitCost"), t("common.total"), ""]} empty={t("suppliers.noLines")}>
+        <Table head={[t("common.name"), t("common.qty"), t("inventory.unitCost"), ...(expiryOn ? [t("expiry.date")] : []), t("common.total"), ""]} empty={t("suppliers.noLines")}>
           {lines.map((l, i) => (
             <tr key={l.item.id}>
               <td className="px-3 py-2 font-semibold">{itemName(l.item, lang)}</td>
               <td className="w-28 px-3 py-1"><MoneyInput value={l.qty} onChange={(n) => setLines(lines.map((x, j) => (j === i ? { ...x, qty: n ?? 0 } : x)))} /></td>
               <td className="w-36 px-3 py-1"><MoneyInput value={l.cost} onChange={(n) => setLines(lines.map((x, j) => (j === i ? { ...x, cost: n ?? 0 } : x)))} /></td>
+              {expiryOn && <td className="w-44 px-3 py-1"><Input type="date" value={l.expiresOn ?? ""} onChange={(e) => setLines(lines.map((x, j) => (j === i ? { ...x, expiresOn: e.target.value } : x)))} /></td>}
               <td className="num px-3 py-2 font-bold">{money(l.qty * l.cost)}</td>
               <td className="px-3 py-2"><button className="text-rose-700" onClick={() => setLines(lines.filter((_, j) => j !== i))}>×</button></td>
             </tr>

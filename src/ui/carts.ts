@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import type { Customer } from "../core/customers";
 import type { TabState } from "../modules/tabs";
+import type { PickedOption } from "./options";
 import { TOUR_EVENT } from "./tour/Tour";
 
 export interface CartLine {
@@ -14,6 +15,14 @@ export interface CartLine {
   qty: number;
   discount: number;
   staffId: string | null;
+  /** Weighed goods: grams on this line (qty stays 1), the price per kilo, and the price a scale label printed. */
+  grams?: number;
+  perKg?: number;
+  scalePrice?: number;
+  /** Options and extras picked for this line; their prices are already in listPrice. */
+  options?: PickedOption[];
+  /** Serial number / IMEI of the unit (qty stays 1). */
+  serial?: string;
 }
 
 export interface Cart {
@@ -22,6 +31,8 @@ export interface Cart {
   customer: Pick<Customer, "id" | "name" | "balance" | "credit_limit"> | null;
   /** Set when this cart is a table's order (tables module). */
   table?: { id: string; name: string } | null;
+  /** Set when this cart charges a repair ticket at pick-up (repairs module). */
+  repair?: { id: string; number: number } | null;
 }
 
 export type Tabs = TabState<Cart>;

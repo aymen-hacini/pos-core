@@ -3,6 +3,7 @@ import type { PosContext } from "./context";
 import { one } from "./db/types";
 import { ACTIONS, requirePermission, type Actor } from "./permissions";
 import { assert, assertInt, isoNow, newId } from "./util";
+import { syncVariantNames } from "./variants";
 
 export interface Category {
   id: string;
@@ -143,6 +144,8 @@ export async function saveItem(ctx: PosContext, actor: Actor, input: ItemInput &
          color = COALESCE(?, color), icon = COALESCE(?, icon), active = ?, updated_at = ? WHERE id = ?`,
         [input.category_id, ar, fr, input.kind, input.price, input.cost ?? null, barcode, input.color ?? null, input.icon ?? null, input.active === false ? 0 : 1, now, id],
       );
+      // A model's variants carry its name and category.
+      if (before.name_ar !== ar || before.name_fr !== fr || before.category_id !== input.category_id) await syncVariantNames(tx, id, now);
       if (before.price !== input.price) {
         await audit(tx, { staffId: actor.id, action: "item.price_change", entity: "item", entityId: id, before: { price: before.price }, after: { price: input.price }, now });
       }
@@ -165,6 +168,8 @@ export async function deleteItem(ctx: PosContext, actor: Actor, id: string): Pro
     const before = await one<Item>(tx, "SELECT * FROM item WHERE id = ?", [id]);
     assert(before, "not_found");
     await tx.execute("UPDATE item SET deleted_at = ?, active = 0, updated_at = ? WHERE id = ?", [now, now, id]);
+    // Deleting a model takes its sizes and colours with it.
+    await tx.execute("UPDATE item SET deleted_at = ?, active = 0, updated_at = ? WHERE id IN (SELECT item_id FROM item_variant WHERE parent_id = ?)", [now, now, id]);
     await audit(tx, { staffId: actor.id, action: "item.delete", entity: "item", entityId: id, before, now });
   });
 }

@@ -322,3 +322,134 @@ CREATE TABLE item_photo (
   updated_at TEXT NOT NULL
 );
 `;
+
+/**
+ * Goods sold by weight. An item with a row here is priced per kilo (item.price)
+ * and each sale line records the weight. The line itself stays qty 1 at the
+ * price of that weight, so every total and check on sale_line holds unchanged.
+ * Stock of a weighed item is counted in grams.
+ */
+export const CORE_SCHEMA_V3 = /* sql */ `
+CREATE TABLE item_weight (
+  item_id TEXT PRIMARY KEY REFERENCES item(id),
+  plu TEXT UNIQUE CHECK (plu IS NULL OR (length(plu) BETWEEN 1 AND 6 AND plu NOT GLOB '*[^0-9]*')),
+  updated_at TEXT NOT NULL
+);
+
+CREATE TABLE sale_line_weight (
+  line_id TEXT PRIMARY KEY REFERENCES sale_line(id),
+  grams INTEGER NOT NULL CHECK (grams <> 0),
+  price_per_kg INTEGER NOT NULL CHECK (price_per_kg >= 0)
+);
+CREATE TRIGGER sale_line_weight_append_only_u BEFORE UPDATE ON sale_line_weight
+BEGIN SELECT RAISE(ABORT, 'sale_line_weight is append-only'); END;
+CREATE TRIGGER sale_line_weight_append_only_d BEFORE DELETE ON sale_line_weight
+BEGIN SELECT RAISE(ABORT, 'sale_line_weight is append-only'); END;
+`;
+
+/**
+ * Options and extras (sizes, sauces, toppings, "no onions", ice cream flavours).
+ * A group (Size, Sauces) holds choices with a price added to the item; items
+ * are linked to the groups the cashier is asked about. Each sale line keeps a
+ * snapshot of the chosen options (name and price at the time), so the receipt
+ * and the kitchen ticket stay right if the menu changes later.
+ */
+export const CORE_SCHEMA_V4 = /* sql */ `
+CREATE TABLE option_group (
+  id TEXT PRIMARY KEY,
+  name_ar TEXT NOT NULL DEFAULT '',
+  name_fr TEXT NOT NULL DEFAULT '',
+  min_select INTEGER NOT NULL DEFAULT 0 CHECK (min_select >= 0),
+  -- 0 = no limit.
+  max_select INTEGER NOT NULL DEFAULT 1 CHECK (max_select >= 0),
+  position INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  deleted_at TEXT,
+  CHECK (name_ar <> '' OR name_fr <> ''),
+  CHECK (max_select = 0 OR max_select >= min_select)
+);
+
+CREATE TABLE option_choice (
+  id TEXT PRIMARY KEY,
+  group_id TEXT NOT NULL REFERENCES option_group(id),
+  name_ar TEXT NOT NULL DEFAULT '',
+  name_fr TEXT NOT NULL DEFAULT '',
+  price INTEGER NOT NULL DEFAULT 0 CHECK (price >= 0),
+  position INTEGER NOT NULL DEFAULT 0,
+  deleted_at TEXT,
+  CHECK (name_ar <> '' OR name_fr <> '')
+);
+CREATE INDEX option_choice_group ON option_choice(group_id);
+
+CREATE TABLE item_option_group (
+  item_id TEXT NOT NULL REFERENCES item(id),
+  group_id TEXT NOT NULL REFERENCES option_group(id),
+  position INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (item_id, group_id)
+);
+CREATE INDEX item_option_group_group ON item_option_group(group_id);
+
+CREATE TABLE sale_line_option (
+  id TEXT PRIMARY KEY,
+  line_id TEXT NOT NULL REFERENCES sale_line(id),
+  choice_id TEXT REFERENCES option_choice(id),
+  group_snapshot TEXT NOT NULL,
+  name_snapshot TEXT NOT NULL,
+  price INTEGER NOT NULL CHECK (price >= 0),
+  position INTEGER NOT NULL
+);
+CREATE INDEX sale_line_option_line ON sale_line_option(line_id);
+CREATE TRIGGER sale_line_option_append_only_u BEFORE UPDATE ON sale_line_option
+BEGIN SELECT RAISE(ABORT, 'sale_line_option is append-only'); END;
+CREATE TRIGGER sale_line_option_append_only_d BEFORE DELETE ON sale_line_option
+BEGIN SELECT RAISE(ABORT, 'sale_line_option is append-only'); END;
+`;
+
+/**
+ * Sizes and colours (clothing, shoes). A model (T-shirt) is an item whose
+ * variants are items of their own (T-shirt M Noir): each has its price,
+ * barcode and stock, so sales, stock, reports and refunds work unchanged.
+ * The model itself is not sold; the till opens a size and colour grid instead.
+ */
+export const CORE_SCHEMA_V5 = /* sql */ `
+CREATE TABLE item_variant (
+  item_id TEXT PRIMARY KEY REFERENCES item(id),
+  parent_id TEXT NOT NULL REFERENCES item(id),
+  size TEXT NOT NULL DEFAULT '',
+  color TEXT NOT NULL DEFAULT '',
+  position INTEGER NOT NULL DEFAULT 0,
+  CHECK (item_id <> parent_id),
+  CHECK (size <> '' OR color <> ''),
+  UNIQUE (parent_id, size, color)
+);
+CREATE INDEX item_variant_parent ON item_variant(parent_id);
+`;
+
+/**
+ * Serial numbers, IMEI and warranty (phones, electronics, tools). An item with
+ * a rule asks for one serial per unit at the checkout; each sale line keeps
+ * its serials and the warranty end date, so a customer coming back can be
+ * found by the serial alone.
+ */
+export const CORE_SCHEMA_V6 = /* sql */ `
+CREATE TABLE item_serial_rule (
+  item_id TEXT PRIMARY KEY REFERENCES item(id),
+  warranty_months INTEGER NOT NULL DEFAULT 0 CHECK (warranty_months BETWEEN 0 AND 120),
+  updated_at TEXT NOT NULL
+);
+
+CREATE TABLE sale_line_serial (
+  id TEXT PRIMARY KEY,
+  line_id TEXT NOT NULL REFERENCES sale_line(id),
+  serial TEXT NOT NULL CHECK (length(serial) BETWEEN 3 AND 40),
+  warranty_until TEXT,
+  position INTEGER NOT NULL
+);
+CREATE INDEX sale_line_serial_line ON sale_line_serial(line_id);
+CREATE INDEX sale_line_serial_serial ON sale_line_serial(serial);
+CREATE TRIGGER sale_line_serial_append_only_u BEFORE UPDATE ON sale_line_serial
+BEGIN SELECT RAISE(ABORT, 'sale_line_serial is append-only'); END;
+CREATE TRIGGER sale_line_serial_append_only_d BEFORE DELETE ON sale_line_serial
+BEGIN SELECT RAISE(ABORT, 'sale_line_serial is append-only'); END;
+`;

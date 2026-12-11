@@ -1,6 +1,9 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ExportButtons, exportSubtitle } from "../export";
+import { optionName } from "../../core/options";
+import { fmtDay, WarrantyDialog } from "../serials";
+import { formatWeight } from "../../core/weight";
 import { getSale, lineNames, listSales, refundSale, voidSale, type PaymentMethod, type SaleDetail } from "../../core/sales";
 import { attempt, Badge, Button, ConfirmReason, cx, Field, fmtDateTime, Input, Modal, Page, Table, today, useLoad, useMoney } from "../components/kit";
 import { Icon } from "../components/icons";
@@ -15,6 +18,7 @@ export function Sales() {
   const [q, setQ] = useState("");
   const [sales, reload] = useLoad(() => listSales(ctx(), { from, to, search: q }), [from, to, q]);
   const [open, setOpen] = useState<string | null>(null);
+  const [checking, setChecking] = useState(false);
 
   return (
     <Page
@@ -24,6 +28,7 @@ export function Sales() {
           <Input type="date" className="w-40" value={from} onChange={(e) => setFrom(e.target.value)} />
           <Input type="date" className="w-40" value={to} onChange={(e) => setTo(e.target.value)} />
           <Input className="w-48" placeholder={t("common.search")} value={q} onChange={(e) => setQ(e.target.value)} />
+          <Button data-tour="warranty-open" onClick={() => setChecking(true)}><Icon name="barcode" className="size-4" /> {t("serials.check")}</Button>
           <ExportButtons disabled={!sales} base={from === to ? `${t("sales.title")}-${from}` : `${t("sales.title")}-${from}-${to}`} build={async () => {
             const all = await listSales(ctx(), { from, to, search: q, limit: 1_000_000 });
             const status = (s: { kind: string; status: string }) => t(s.kind === "refund" ? "sales.refund" : `sales.${s.status}`);
@@ -54,6 +59,7 @@ export function Sales() {
           </tr>
         ))}
       </Table>
+      {checking && <WarrantyDialog onClose={() => setChecking(false)} onOpenSale={(id) => { setChecking(false); setOpen(id); }} />}
       {open && <SaleModal id={open} onClose={() => setOpen(null)} onChanged={reload} onOpen={setOpen} />}
     </Page>
   );
@@ -107,7 +113,16 @@ function SaleModal({ id, onClose, onChanged, onOpen }: { id: string; onClose: ()
           const n = lineNames(l.name_snapshot);
           return (
             <tr key={l.id}>
-              <td className="px-3 py-2">{i18n.language === "ar" ? n.ar : n.fr}</td>
+              <td className="px-3 py-2">
+                {i18n.language === "ar" ? n.ar : n.fr}
+                {l.grams != null && <div className="num text-xs text-muted">{formatWeight(Math.abs(l.grams), i18n.language as "ar" | "fr")}</div>}
+                {l.options.length > 0 && <div className="text-xs text-brand-700">{l.options.map((o) => optionName(o.name, i18n.language as "ar" | "fr") + (o.price ? ` +${money(o.price)}` : "")).join(" · ")}</div>}
+                {l.serials.map((sn) => (
+                  <div key={sn.serial} className="num text-xs text-brand-700" dir="ltr">
+                    {t("serials.sn")} {sn.serial}{sn.warranty_until && ` · ${t("serials.warrantyUntil", { date: fmtDay(sn.warranty_until, i18n.language as "ar" | "fr") })}`}
+                  </div>
+                ))}
+              </td>
               <td className="num px-3 py-2">{l.qty}</td>
               <td className="num px-3 py-2">{money(l.unit_price)}</td>
               <td className="num px-3 py-2">{l.discount ? money(l.discount) : "—"}</td>
@@ -220,7 +235,8 @@ function RefundDialog({ sale, onClose, onDone }: { sale: SaleDetail; onClose: ()
           const left = l.qty - l.refunded_qty;
           return (
             <div key={l.id} className="flex items-center justify-between gap-3">
-              <span className="flex-1">{i18n.language === "ar" ? n.ar : n.fr} <span className="num text-muted">×{left}</span></span>
+              <span className="flex-1">{i18n.language === "ar" ? n.ar : n.fr} <span className="num text-muted">×{left}</span>
+                {l.options.length > 0 && <span className="block text-xs text-brand-700">{l.options.map((o) => optionName(o.name, i18n.language as "ar" | "fr")).join(" · ")}</span>}</span>
               <Input type="number" min={0} max={left} className="num w-24" value={qty[l.id] ?? 0} onChange={(e) => setQty({ ...qty, [l.id]: Math.max(0, Math.min(left, Number(e.target.value) || 0)) })} />
             </div>
           );

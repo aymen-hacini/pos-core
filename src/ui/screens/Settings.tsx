@@ -10,9 +10,10 @@ import { listSystemPrinters, type PrinterConfig, type PrinterTarget } from "../.
 import { attempt, Button, Card, cx, Field, Input, Page, Select, Toggle, useLoad } from "../components/kit";
 import { Icon } from "../components/icons";
 import { printTest } from "../print";
-import { ctx, usePos } from "../store";
+import { actor, ctx, usePos } from "../store";
 import { NetworkSettings, UpdateSettings } from "./Network";
 import { shipsModule } from "../../edition";
+import { DEFAULT_SCALE, getScaleConfig, setScaleConfig, type ScaleConfig } from "../../core/weight";
 
 export function Settings() {
   const { t } = useTranslation();
@@ -23,6 +24,7 @@ export function Settings() {
         <PrinterSettings />
         <ModuleSettings />
         <BackupSettings />
+        <ScaleSettings />
         <NetworkSettings />
         <UpdateSettings />
       </div>
@@ -183,6 +185,38 @@ function BackupSettings() {
           }}>{t("settings.backupNow")}</Button>
           {demo && <Button variant="danger" onClick={async () => { localStorage.clear(); await resetBrowserDb(); location.reload(); }}>{t("settings.resetDemo")}</Button>}
         </div>
+      </div>
+    </Card>
+  );
+}
+
+/** Label scale (fruit and vegetables, meat): how to read the barcodes it prints. Shown with the barcode module. */
+function ScaleSettings() {
+  const { t } = useTranslation();
+  const on = usePos((s) => s.modules.has("barcode"));
+  const [saved] = useLoad(() => getScaleConfig(ctx()), []);
+  const [v, setV] = useState<ScaleConfig | null>(null);
+  if (!on || !saved) return null;
+  const c = v ?? saved;
+  return (
+    <Card tour="settings-scale" title={t("weight.scale")} actions={<Button size="sm" variant="primary" onClick={() => attempt(() => setScaleConfig(ctx(), actor(), c), t("common.saved"))}>{t("common.save")}</Button>}>
+      <div className="space-y-3">
+        <p className="text-sm text-muted">{t("weight.scaleHint")}</p>
+        <div className="grid grid-cols-3 gap-3">
+          <Field label={t("weight.prefixes")}>
+            <Input dir="ltr" className="num" value={c.prefixes.join(" ")} onChange={(e) => setV({ ...c, prefixes: e.target.value.split(/[\s,]+/).filter(Boolean) })} />
+          </Field>
+          <Field label={t("weight.pluDigits")}>
+            <Select value={c.pluDigits} onChange={(e) => setV({ ...c, pluDigits: Number(e.target.value) as 4 | 5 })}><option value={4}>4</option><option value={5}>5</option></Select>
+          </Field>
+          <Field label={t("weight.value")}>
+            <Select value={c.value} onChange={(e) => setV({ ...c, value: e.target.value as ScaleConfig["value"] })}>
+              <option value="weight">{t("weight.values.weight")}</option>
+              <option value="price">{t("weight.values.price")}</option>
+            </Select>
+          </Field>
+        </div>
+        {v && <Button size="sm" variant="ghost" onClick={() => setV(DEFAULT_SCALE)}>{t("common.reset")}</Button>}
       </div>
     </Card>
   );

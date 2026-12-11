@@ -3,6 +3,7 @@ import { one } from "./db/types";
 import { setModuleEnabled } from "./modules";
 import { seedPermissions } from "./permissions";
 import { hashPin, isValidPin } from "./pin";
+import { variantName } from "./variants";
 import { PRESETS, type BusinessType, type Vocabulary } from "./presets";
 import { assert, isoNow, newId } from "./util";
 
@@ -121,6 +122,7 @@ export async function setupShop(ctx: PosContext, input: SetupInput): Promise<{ o
 
     if (input.seedCatalog !== false) {
       let catOrder = 0;
+      const itemIds = new Map<string, string>();
       for (const c of preset.categories) {
         const catId = newId();
         await tx.execute(
@@ -133,8 +135,48 @@ export async function setupShop(ctx: PosContext, input: SetupInput): Promise<{ o
           await tx.execute(
             `INSERT INTO item (id, category_id, name_ar, name_fr, kind, price, color, sort_order, created_at, updated_at)
              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-            [newId(), catId, it.name_ar, it.name_fr, it.kind, it.price, c.color, itemOrder++, now, now],
+            [itemIds.set(it.name_fr, newId()).get(it.name_fr)!, catId, it.name_ar, it.name_fr, it.kind, it.price, c.color, itemOrder++, now, now],
           );
+        }
+      }
+      for (const v of preset.variants ?? []) {
+        const parentId = itemIds.get(v.item);
+        if (!parentId) continue;
+        const parent = preset.categories.flatMap((c) => c.items.map((i) => ({ ...i, color: c.color }))).find((i) => i.name_fr === v.item)!;
+        const colors = v.colors.length ? v.colors : [{ ar: "", fr: "" }];
+        let pos = 0;
+        for (const size of v.sizes) {
+          for (const c of colors) {
+            const id = newId();
+            // Colours have an Arabic and a French name; the variant row keeps the shop's language.
+            const color = input.language === "ar" ? c.ar : c.fr;
+            await tx.execute(
+              `INSERT INTO item (id, category_id, name_ar, name_fr, kind, price, color, sort_order, created_at, updated_at)
+               SELECT ?, category_id, ?, ?, 'product', price, color, 0, ?, ? FROM item WHERE id = ?`,
+              [id, variantName(parent.name_ar, size, c.ar), variantName(parent.name_fr, size, c.fr), now, now, parentId],
+            );
+            await tx.execute("INSERT INTO item_variant (item_id, parent_id, size, color, position) VALUES (?, ?, ?, ?, ?)", [id, parentId, size, color, pos++]);
+          }
+        }
+      }
+      for (const r of preset.serials ?? []) {
+        const itemId = itemIds.get(r.item);
+        if (itemId) await tx.execute("INSERT INTO item_serial_rule (item_id, warranty_months, updated_at) VALUES (?, ?, ?)", [itemId, r.months, now]);
+      }
+      let groupOrder = 0;
+      for (const g of preset.optionGroups ?? []) {
+        const groupId = newId();
+        await tx.execute(
+          `INSERT INTO option_group (id, name_ar, name_fr, min_select, max_select, position, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+          [groupId, g.name_ar, g.name_fr, g.min, g.max, groupOrder++, now, now],
+        );
+        let pos = 0;
+        for (const c of g.choices) {
+          await tx.execute("INSERT INTO option_choice (id, group_id, name_ar, name_fr, price, position) VALUES (?, ?, ?, ?, ?, ?)", [newId(), groupId, c.name_ar, c.name_fr, c.price, pos++]);
+        }
+        for (const name of g.items) {
+          const itemId = itemIds.get(name);
+          if (itemId) await tx.execute("INSERT INTO item_option_group (item_id, group_id, position) VALUES (?, ?, ?)", [itemId, groupId, groupOrder]);
         }
       }
     }

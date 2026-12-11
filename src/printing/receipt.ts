@@ -4,6 +4,8 @@
  * (the browser shapes Arabic correctly) before they become ESC/POS raster.
  */
 import { formatDzd } from "../core/money";
+import { optionName } from "../core/options";
+import { formatWeight } from "../core/weight";
 import type { ZReport } from "../core/reports";
 import type { SaleDetail } from "../core/sales";
 import { lineNames } from "../core/sales";
@@ -27,6 +29,8 @@ export interface ReceiptLabels {
   cashier: string;
   customer: string;
   staff: string;
+  serial: string;
+  warranty: string;
   subtotal: string;
   discount: string;
   rounding: string;
@@ -77,7 +81,7 @@ export interface ReceiptOptions {
   locale?: string;
 }
 
-function money(n: number, o: ReceiptOptions): string {
+export function money(n: number, o: ReceiptOptions): string {
   return formatDzd(n, o.numerals, o.labels.currency);
 }
 
@@ -85,14 +89,14 @@ function label(o: ReceiptOptions, key: keyof ReceiptLabels): string {
   return o.bilingual && o.altLabels ? `${o.labels[key]} / ${o.altLabels[key]}` : o.labels[key];
 }
 
-function dateTime(iso: string, o: ReceiptOptions): string {
+export function dateTime(iso: string, o: ReceiptOptions): string {
   const d = new Date(iso);
   const p = (n: number) => String(n).padStart(2, "0");
   const s = `${p(d.getDate())}/${p(d.getMonth() + 1)}/${d.getFullYear()} ${p(d.getHours())}:${p(d.getMinutes())}`;
   return o.numerals === "arabic" ? s.replace(/[0-9]/g, (c) => "٠١٢٣٤٥٦٧٨٩"[Number(c)]!) : s;
 }
 
-function header(shop: Shop): Block[] {
+export function header(shop: Shop): Block[] {
   const b: Block[] = [{ type: "text", text: shop.name, align: "center", size: "xl", bold: true }];
   if (shop.address) b.push({ type: "text", text: shop.address, align: "center", size: "s" });
   if (shop.phone) b.push({ type: "text", text: shop.phone, align: "center", size: "s" });
@@ -125,7 +129,21 @@ export function saleReceipt(
     const qty = Math.abs(l.qty);
     b.push({ type: "row", left: qty > 1 ? `${main} ×${qty}` : main, right: money(l.line_total, o), bold: true });
     if (o.bilingual && names.ar !== names.fr) b.push({ type: "text", text: o.lang === "ar" ? names.fr : names.ar, size: "s" });
+    for (const opt of l.options ?? []) {
+      const name = optionName(opt.name, o.lang);
+      b.push(opt.price ? { type: "row", left: `  + ${name}`, right: money(opt.price, o), size: "s" } : { type: "text", text: `  + ${name}`, size: "s" });
+    }
+    for (const sn of l.serials ?? []) {
+      b.push({ type: "text", text: `${o.labels.serial}: ${sn.serial}`, size: "s" });
+      if (sn.warranty_until) {
+        const [y, m, d] = sn.warranty_until.split("-");
+        b.push({ type: "text", text: `${label(o, "warranty")}: ${d}/${m}/${y}`, size: "s" });
+      }
+    }
     if (qty > 1) b.push({ type: "text", text: `${qty} × ${money(l.unit_price, o)}`, size: "s" });
+    if (l.grams != null && l.price_per_kg != null) {
+      b.push({ type: "text", text: `${formatWeight(Math.abs(l.grams), o.lang)} × ${money(l.price_per_kg, o)}/${o.lang === "ar" ? "كغ" : "kg"}`, size: "s" });
+    }
     if (l.discount) b.push({ type: "row", left: `  ${label(o, "discount")}`, right: money(-l.discount, o), size: "s" });
     if (l.staff_name) b.push({ type: "text", text: `${label(o, "staff")}: ${l.staff_name}`, size: "s" });
   }
