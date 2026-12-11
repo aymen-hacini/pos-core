@@ -17,7 +17,7 @@ export const fr = {
     status: "Statut", actions: "Actions", today: "Aujourd'hui", optional: "facultatif", saved: "Enregistré",
   },
   nav: {
-    suppliers: "Fournisseurs", repairs: "Réparations", quotes: "Devis", guide: "Guide", checkout: "Caisse", sales: "Ventes", shift: "Caisse du jour", customers: "Clients", catalog: "Catalogue", inventory: "Stock", taxes: "Impôts",
+    suppliers: "Fournisseurs", repairs: "Réparations", quotes: "Devis", kitchen: "Cuisine", guide: "Guide", checkout: "Caisse", sales: "Ventes", shift: "Caisse du jour", customers: "Clients", catalog: "Catalogue", inventory: "Stock", taxes: "Impôts",
     queue: "File", appointments: "Rendez-vous", tables: "Tables", staff: "Équipe", reports: "Rapports", settings: "Paramètres", audit: "Journal", lock: "Verrouiller",
   },
   setup: {
@@ -167,6 +167,15 @@ export const fr = {
       footer: "Présentez ce bon pour récupérer votre appareil.",
     },
   },
+  kitchen: {
+    title: "Cuisine", counter: "Comptoir", send: "Envoyer en cuisine ({{n}})", allSent: "Commande n° {{n}} en cuisine", nothing: "Rien à envoyer en cuisine",
+    sent: "Commande n° {{n}} envoyée en cuisine", minutes: "{{n}} min", followUp: "suite du n° {{n}}", empty: "Aucune commande", done: "Servies aujourd'hui",
+    recall: "Rappeler", reprint: "Réimprimer le ticket", cancel: "Annuler la commande", setup: "Plats envoyés en cuisine",
+    setupHint: "Les articles des catégories cochées partent en cuisine ; les autres (boissons…) restent au comptoir.",
+    status: { new: "Nouvelles", preparing: "En préparation", ready: "Prêtes" },
+    action: { new: "Commencer", preparing: "Prête", ready: "Servie" },
+    ticket: { title: "CUISINE", note: "Note", added: "suite" },
+  },
   quotes: {
     title: "Devis et proformas", short: "Devis", new: "Nouveau devis", search: "N°, client, téléphone…",
     howTo: "Un devis se prépare à la caisse : ajoutez les articles puis « Devis » (Alt+D). Rechargez-le ici pour l'encaisser.",
@@ -248,12 +257,12 @@ export const fr = {
     numerals: "Chiffres", latin: "0123456789", arabic: "٠١٢٣٤٥٦٧٨٩", rounding: "Arrondi des totaux", roundingNone: "Aucun",
     receipt: "Ticket", footer: "Message en bas du ticket", bilingual: "Ticket bilingue (arabe + français)",
     printer: "Imprimante", printerType: "Connexion", printerNone: "Aucune (aperçu à l'écran)", printerWindows: "Imprimante Windows (USB)",
-    printerNetwork: "Réseau (IP)", printerDevice: "Port série / parallèle", printerName: "Nom de l'imprimante", host: "Adresse IP", port: "Port",
+    kitchenPrinter: "Imprimante cuisine", kitchenPrinterHint: "Les tickets cuisine y sont imprimés.", kitchenSame: "La même que les tickets", printerNetwork: "Réseau (IP)", printerDevice: "Port série / parallèle", printerName: "Nom de l'imprimante", host: "Adresse IP", port: "Port",
     devicePath: "Port (ex. COM3)", paper: "Largeur du papier", cut: "Couper le papier", drawer: "Ouvrir le tiroir-caisse",
     autoPrint: "Imprimer automatiquement après chaque vente", testPrint: "Imprimer un test", modules: "Modules",
     backup: "Sauvegarde", backupDir: "Dossier de sauvegarde (clé USB ou 2ᵉ disque)", backupNow: "Sauvegarder maintenant",
     backupDone: "Sauvegarde créée : {{path}}", backupHint: "Sauvegarde automatique toutes les heures et à la fermeture de caisse, 30 jours conservés.",
-    moduleNames: { suppliers: "Fournisseurs (livraisons, dettes fournisseurs)", queue: "File d'attente (tickets numérotés, temps d'attente)", appointments: "Rendez-vous (planning par employé)", barcode: "Codes-barres (scanner pour ajouter, créer et réapprovisionner)", tabs: "Plusieurs paniers ouverts (servir 2 ou 3 clients à la fois)", tables: "Tables (libres, occupées, réservées)", services: "Services et équipe (commissions)", inventory: "Stock (entrées, inventaire, alertes)", repairs: "Réparations (fiches, acomptes, suivi atelier)", expiry: "Dates de péremption et lots (premier périmé, premier vendu)", quotes: "Devis et factures proforma (A4, à encaisser plus tard)", taxes: "Impôts et cotisations (IFU, CASNOS, échéancier)" },
+    moduleNames: { suppliers: "Fournisseurs (livraisons, dettes fournisseurs)", queue: "File d'attente (tickets numérotés, temps d'attente)", appointments: "Rendez-vous (planning par employé)", barcode: "Codes-barres (scanner pour ajouter, créer et réapprovisionner)", tabs: "Plusieurs paniers ouverts (servir 2 ou 3 clients à la fois)", tables: "Tables (libres, occupées, réservées)", services: "Services et équipe (commissions)", inventory: "Stock (entrées, inventaire, alertes)", repairs: "Réparations (fiches, acomptes, suivi atelier)", expiry: "Dates de péremption et lots (premier périmé, premier vendu)", quotes: "Devis et factures proforma (A4, à encaisser plus tard)", kitchen: "Tickets cuisine (écran cuisine, commandes numérotées)", taxes: "Impôts et cotisations (IFU, CASNOS, échéancier)" },
     resetDemo: "Effacer les données de démo",
   },
   taxes: {
@@ -409,7 +418,7 @@ export const fr = {
     groups: { queue: "File et rendez-vous", tables: "Tables", checkout: "À la caisse", payment: "Paiement", anywhere: "Partout" },
     items: {
       queueAdd: "Nouveau client dans la file", apptDay: "Jour précédent / suivant", apptToday: "Aujourd'hui", apptNew: "Nouveau rendez-vous",
-      quote: "Enregistrer le panier comme devis", newTab: "Nouveau panier (autre client)", nextTab: "Panier suivant", table: "Choisir la table",
+      quote: "Enregistrer le panier comme devis", kitchen: "Envoyer en cuisine", newTab: "Nouveau panier (autre client)", nextTab: "Panier suivant", table: "Choisir la table",
       tableFilter: "Libres / occupées / réservées", tableAll: "Toutes les tables",
       search: "Chercher un article", moveTiles: "Se déplacer entre les articles", addItem: "Ajouter l'article choisi",
       pickStaff: "Choisir le coiffeur 1 à 9", qty: "Quantité de la dernière ligne", removeLast: "Retirer la dernière ligne",
@@ -471,6 +480,11 @@ export const fr = {
         title: "Réparations", summary: "Dépôt avec acompte, suivi par étape, récupération à la caisse.",
         add: "Un client dépose un appareil : créez sa fiche (raccourci F2).", form: "Téléphone, appareil, IMEI, panne, ce qui est laissé avec, devis et acompte. Le bon de dépôt s'imprime avec une copie pour l'appareil.",
         close: "Fermez.", board: "Chaque appareil avance de colonne en colonne : reçu, diagnostic, attente pièce, en réparation, prêt. Les dates dépassées sont en rouge.",
+      },
+      kitchen: {
+        title: "Tickets cuisine", summary: "Envoyer les plats en cuisine, suivre les commandes jusqu'au service.",
+        send: "Les plats du panier partent en cuisine avec ce bouton (Alt+K) : un ticket numéroté s'imprime. Ce qui est encaissé sans avoir été envoyé part tout seul.",
+        board: "L'écran cuisine montre les commandes par étape avec leur temps d'attente. Touchez Commencer, Prête puis Servie.",
       },
       quotes: {
         title: "Devis et proformas", summary: "Préparer un devis à la caisse, l'imprimer en A4, l'encaisser plus tard.",

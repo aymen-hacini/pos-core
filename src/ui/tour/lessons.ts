@@ -209,6 +209,15 @@ export const LESSONS: Lesson[] = [
     ],
   },
   {
+    id: "kitchen",
+    icon: "kitchen",
+    needsModule: "kitchen",
+    steps: [
+      { key: "send", screen: "checkout", target: "send-kitchen" },
+      { key: "board", screen: "kitchen", target: "kitchen-board" },
+    ],
+  },
+  {
     id: "quotes",
     icon: "quotes",
     needsModule: "quotes",

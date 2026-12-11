@@ -44,6 +44,8 @@ export interface Preset {
   variants?: { item: string; sizes: string[]; colors: { ar: string; fr: string }[] }[];
   /** Items sold with a serial number / IMEI, and their warranty in months. */
   serials?: { item: string; months: number }[];
+  /** Categories (French name) whose items are sent to the kitchen. */
+  kitchen?: string[];
 }
 
 const SAUCES: PresetOptionGroup["choices"] = [
@@ -167,9 +169,10 @@ export const PRESETS: Record<BusinessType, Preset> = {
   },
   restaurant: {
     type: "restaurant",
-    modules: ["tables", "tabs", "inventory", "suppliers", "taxes"],
+    modules: ["tables", "tabs", "inventory", "suppliers", "taxes", "kitchen"],
     vocabulary: { item: "item", staff: "waiter", customer: "customer" },
     roundingStep: 10,
+    kitchen: ["Sandwichs", "Plats"],
     categories: [
       { name_ar: "سندويتشات", name_fr: "Sandwichs", color: "#ea580c", items: [
         { name_ar: "سندويتش شاورما", name_fr: "Sandwich chawarma", kind: "product", price: 350 },

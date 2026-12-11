@@ -6,6 +6,8 @@ import { i18n } from "../i18n";
 import { staffEarnings, SERVICES_KEY } from "../modules/services";
 import { getRepair } from "../modules/repairs";
 import { getQuote } from "../modules/quotes";
+import { getKitchenOrder } from "../modules/kitchen";
+import { kitchenTicket, type KitchenTicketLabels } from "../printing/kitchen";
 import { renderQuoteHtml, type QuoteLabels } from "../printing/quote";
 import { formatDzd } from "../core/money";
 import { formatWeight } from "../core/weight";
@@ -112,5 +114,18 @@ export function printQuote(quoteId: string) {
     const money = (n: number) => formatDzd(n, shop.numerals, bundle.receipt.currency as string);
     const qty = (l: { qty: number; grams: number | null }) => (l.grams ? formatWeight(l.grams, lang) : String(l.qty));
     printHtml(renderQuoteHtml(shop, q, bundle.quotes.print as QuoteLabels, money, lang, qty));
+  });
+}
+
+/** Kitchen ticket, on the kitchen printer when one is set. Follows the shop language. */
+export function printKitchenTicket(orderId: string, opts: { added?: boolean } = {}) {
+  return run(async () => {
+    const { printer } = usePos.getState();
+    const order = await getKitchenOrder(ctx(), orderId);
+    if (!order) return;
+    const o = receiptOptions();
+    const labels = i18n.getResourceBundle(o.lang, "translation").kitchen.ticket as KitchenTicketLabels;
+    const cfg = printer.kitchen ? { ...printer, target: printer.kitchen } : printer;
+    await printBlocks(cfg, kitchenTicket(order, o, labels, opts), { dir: o.lang === "ar" ? "rtl" : "ltr" });
   });
 }

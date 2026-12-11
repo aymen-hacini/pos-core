@@ -86,6 +86,7 @@ function PrinterSettings() {
   const [cfg, setCfg] = useState<PrinterConfig>(current);
   const [printers] = useLoad(() => listSystemPrinters(), []);
   const kind = cfg.target.kind;
+  const kitchenOn = usePos((s) => s.modules.has("kitchen"));
   const setTarget = (target: PrinterTarget) => setCfg({ ...cfg, target });
   const save = async () => {
     if (await attempt(() => setSetting(ctx(), "printer", cfg), t("common.saved"))) await usePos.getState().refresh();
@@ -143,6 +144,30 @@ function PrinterSettings() {
         <Toggle checked={cfg.autoPrint} onChange={(b) => setCfg({ ...cfg, autoPrint: b })} label={t("settings.autoPrint")} />
         <Toggle checked={cfg.cut} onChange={(b) => setCfg({ ...cfg, cut: b })} label={t("settings.cut")} />
         <Toggle checked={cfg.drawer} onChange={(b) => setCfg({ ...cfg, drawer: b })} label={t("settings.drawer")} />
+        {kitchenOn && (
+          <div data-tour="kitchen-printer" className="space-y-2 rounded-xl bg-surface p-3">
+            <Field label={t("settings.kitchenPrinter")} hint={t("settings.kitchenPrinterHint")}>
+              <Select value={cfg.kitchen?.kind ?? "same"} onChange={(e) => {
+                const k = e.target.value;
+                setCfg({ ...cfg, kitchen: k === "same" ? null : k === "windows" ? { kind: "windows", name: printers?.[0] ?? "" } : { kind: "network", host: "192.168.1.101", port: 9100 } });
+              }}>
+                <option value="same">{t("settings.kitchenSame")}</option>
+                <option value="windows">{t("settings.printerWindows")}</option>
+                <option value="network">{t("settings.printerNetwork")}</option>
+              </Select>
+            </Field>
+            {cfg.kitchen?.kind === "windows" && (
+              <Field label={t("settings.printerName")}>
+                {printers && printers.length > 0
+                  ? <Select value={cfg.kitchen.name} onChange={(e) => setCfg({ ...cfg, kitchen: { kind: "windows", name: e.target.value } })}>{printers.map((p) => <option key={p} value={p}>{p}</option>)}</Select>
+                  : <Input value={cfg.kitchen.name} onChange={(e) => setCfg({ ...cfg, kitchen: { kind: "windows", name: e.target.value } })} />}
+              </Field>
+            )}
+            {cfg.kitchen?.kind === "network" && (
+              <Field label={t("settings.host")}><Input dir="ltr" value={cfg.kitchen.host} onChange={(e) => setCfg({ ...cfg, kitchen: { kind: "network", host: e.target.value, port: 9100 } })} /></Field>
+            )}
+          </div>
+        )}
       </div>
     </Card>
   );

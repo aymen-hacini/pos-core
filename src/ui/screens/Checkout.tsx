@@ -12,6 +12,8 @@ import { EXPIRY_KEY, nextExpiryMap } from "../../modules/expiry";
 import { markRepairDelivered } from "../../modules/repairs";
 import { markQuoteConverted, QUOTES_KEY } from "../../modules/quotes";
 import { SaveQuoteDialog } from "../quotes";
+import { KITCHEN_KEY, kitchenItems, sendToKitchen } from "../../modules/kitchen";
+import { printKitchenTicket } from "../print";
 import { variantIndex } from "../../core/variants";
 import { itemOptionsMap, listOptionGroups, type OptionGroup } from "../../core/options";
 import { findItemByPlu, formatWeight, getScaleConfig, parseScaleBarcode, parseWeightInput, weighedMap } from "../../core/weight";
@@ -51,6 +53,8 @@ export function Checkout() {
   const canOverride = useCan("sale.price_override");
   const canQuote = useCan("quotes.manage");
   const [quoting, setQuoting] = useState(false);
+  const kitchenOn = modules.has(KITCHEN_KEY);
+  const [kitchenSet] = useLoad(() => (kitchenOn ? kitchenItems(ctx().db) : Promise.resolve(new Set<string>())), [kitchenOn]);
 
   const [categories] = useLoad(() => listCategories(ctx()), []);
   const [items, reloadItems] = useLoad(() => listItems(ctx()), []);
@@ -239,7 +243,7 @@ export function Checkout() {
     if (l.grams !== undefined || l.serial) return d < 0 ? removeLine(l.key) : undefined; // weighed or serial: one unit per line
     if (l.qty + d <= 0) return removeLine(l.key);
     play(d > 0 ? "add" : "remove");
-    setLine(l.key, { qty: l.qty + d, discount: Math.min(l.discount, (l.qty + d) * l.unitPrice) });
+    setLine(l.key, { qty: l.qty + d, discount: Math.min(l.discount, (l.qty + d) * l.unitPrice), ...(l.sent ? { sent: Math.min(l.sent, l.qty + d) } : {}) });
   };
   const hold = async () => {
     if (!cart.lines.length) return;
@@ -247,6 +251,36 @@ export function Checkout() {
     if (await attempt(() => holdCart(ctx(), label, cart, actor().id))) setCart(cart.table ? { ...EMPTY, table: cart.table } : EMPTY);
   };
   const canPay = cart.lines.length > 0 && !missingStaff;
+  /** Kitchen units of a cart not yet sent. */
+  const unsentOf = (c: Cart) => c.lines.filter((l) => kitchenSet?.has(l.itemId) && l.qty > (l.sent ?? 0));
+  const unsentCount = unsentOf(cart).reduce((n, l) => n + l.qty - (l.sent ?? 0), 0);
+  /** Sends what is new in the cart to the kitchen and prints the ticket. Returns the cart with the lines marked sent. */
+  const sendKitchen = async (c: Cart): Promise<Cart | null> => {
+    const lines = unsentOf(c);
+    if (!lines.length) return c;
+    const base = c.table?.name ?? c.customer?.name ?? t("kitchen.counter");
+    // More dishes for an order already in the kitchen: say which one it follows.
+    const label = c.kitchen ? `${base} · ${t("kitchen.followUp", { n: c.kitchen.number })}` : base;
+    let res: { id: string; number: number } | null = null;
+    const ok = await attempt(async () => {
+      res = await sendToKitchen(ctx(), actor(), {
+        label,
+        lines: lines.map((l) => ({
+          itemId: l.itemId, name_fr: l.name_fr, name_ar: l.name_ar, qty: l.qty - (l.sent ?? 0),
+          options_fr: l.options?.length ? optionsLine(l.options, "fr") : "", options_ar: l.options?.length ? optionsLine(l.options, "ar") : "",
+        })),
+      });
+    });
+    if (!ok || !res) return null;
+    const sent: { id: string; number: number } = res;
+    void printKitchenTicket(sent.id, { added: !!c.kitchen });
+    usePos.getState().toast("ok", t("kitchen.sent", { n: sent.number }));
+    return { ...c, kitchen: c.kitchen ?? { number: sent.number }, lines: c.lines.map((l) => (kitchenSet?.has(l.itemId) ? { ...l, sent: l.qty } : l)) };
+  };
+  const sendNow = async () => {
+    const next = await sendKitchen(cart);
+    if (next && next !== cart) { play("success"); setCart(next); }
+  };
   const quotesOn = modules.has(QUOTES_KEY) && canQuote;
 
   /** Arrow keys move between tiles; the grid is RTL-aware. */
@@ -275,6 +309,7 @@ export function Checkout() {
     { keys: "F10", run: () => setPickTable(true), enabled: tablesOn },
     { keys: "F12|Mod+Enter", run: () => setPaying(true), enabled: canPay },
     { keys: "Alt+D", run: () => setQuoting(true), enabled: quotesOn && cart.lines.length > 0 },
+    { keys: "Alt+K", run: () => void sendNow(), enabled: kitchenOn && unsentCount > 0 },
     { keys: "+", run: () => lastLine && bumpQty(lastLine, 1), enabled: !!lastLine },
     { keys: "-", run: () => lastLine && bumpQty(lastLine, -1), enabled: !!lastLine },
     { keys: "Delete", run: () => lastLine && removeLine(lastLine.key), enabled: !!lastLine },
@@ -494,6 +529,11 @@ export function Checkout() {
             <span key={totals.total} className="num animate-pop text-[34px] leading-tight font-bold tracking-tight">{money(totals.total)}</span>
           </div>
           {cart.quote && <div className="mb-1 rounded-lg bg-brand-50 px-2.5 py-1 text-xs font-semibold text-brand-800">{t(`quotes.kind.${cart.quote.kind}`)} #{cart.quote.number}</div>}
+          {kitchenOn && (
+            <Button data-tour="send-kitchen" size="sm" className="mb-2 w-full" variant={unsentCount ? "primary" : "secondary"} disabled={!unsentCount} onClick={() => void sendNow()} kbd="Alt+K">
+              <Icon name="kitchen" className="size-4" /> {unsentCount ? t("kitchen.send", { n: unsentCount }) : cart.kitchen ? t("kitchen.allSent", { n: cart.kitchen.number }) : t("kitchen.nothing")}
+            </Button>
+          )}
           <div className={cx("grid gap-2 whitespace-nowrap", quotesOn ? "grid-cols-[auto_auto_auto_1fr]" : "grid-cols-[auto_auto_1fr]")}>
             <Button data-tour="hold" size="sm" disabled={!cart.lines.length} onClick={hold} kbd="F8">{t("checkout.hold")}</Button>
             <Button data-tour="cart-discount" size="sm" disabled={!canDiscount || !cart.lines.length} onClick={() => setDiscounting(true)} kbd="F4">{t("checkout.discount")}</Button>
@@ -541,10 +581,13 @@ export function Checkout() {
               const paidTable = cart.table;
               const paidRepair = cart.repair;
               const paidQuote = cart.quote;
+              const paidCart = cart;
               setCart(EMPTY);
               if (paidTable) void attempt(() => freeTable(ctx(), actor(), paidTable.id));
               if (paidRepair) void attempt(() => markRepairDelivered(ctx(), actor(), paidRepair.id, res.id));
               if (paidQuote) void attempt(() => markQuoteConverted(ctx(), actor(), paidQuote.id, res.id));
+              // Fast food: what was paid but never sent goes to the kitchen now.
+              if (kitchenOn) void sendKitchen(paidCart);
               setPaying(false);
               setLastSale({ ...res, change });
               const hasCash = payments.some((p) => p.method === "cash");

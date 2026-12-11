@@ -36,6 +36,7 @@ import { Appointments } from "./screens/Appointments";
 import { Suppliers } from "./screens/Suppliers";
 import { Repairs } from "./screens/Repairs";
 import { Quotes } from "./screens/Quotes";
+import { Kitchen } from "./screens/Kitchen";
 import { Taxes } from "./screens/Taxes";
 import { usePos, useCan, type Screen } from "./store";
 
@@ -149,6 +150,7 @@ const NAV: { screen: Screen; action?: Parameters<typeof useCan>[0]; module?: str
   { screen: "appointments", module: "appointments" },
   { screen: "repairs", action: "repairs.manage", module: "repairs" },
   { screen: "quotes", action: "quotes.manage", module: "quotes" },
+  { screen: "kitchen", action: "kitchen.use", module: "kitchen" },
   { screen: "sales" },
   { screen: "shift" },
   { screen: "customers" },
@@ -234,6 +236,7 @@ function Shell() {
           {screen === "suppliers" && <Suppliers />}
           {screen === "repairs" && <Repairs />}
           {screen === "quotes" && <Quotes />}
+          {screen === "kitchen" && <Kitchen />}
           {screen === "staff" && <StaffScreen />}
           {screen === "reports" && <Reports />}
           {screen === "taxes" && <Taxes />}

@@ -130,6 +130,7 @@ export async function setupShop(ctx: PosContext, input: SetupInput): Promise<{ o
            VALUES (?, ?, ?, ?, ?, ?, ?)`,
           [catId, c.name_ar, c.name_fr, catOrder++, c.color, now, now],
         );
+        if (preset.kitchen?.includes(c.name_fr)) await tx.execute("INSERT INTO kitchen_category (category_id) VALUES (?)", [catId]);
         let itemOrder = 0;
         for (const it of c.items) {
           await tx.execute(

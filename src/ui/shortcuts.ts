@@ -104,6 +104,7 @@ export const SHORTCUT_SHEET: { group: string; items: { keys: string; label: stri
       { keys: "F7", label: "nextTab" },
       { keys: "F10", label: "table" },
       { keys: "Alt+D", label: "quote" },
+      { keys: "Alt+K", label: "kitchen" },
       { keys: "F12", label: "pay" },
     ],
   },

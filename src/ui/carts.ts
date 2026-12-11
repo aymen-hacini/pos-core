@@ -23,6 +23,8 @@ export interface CartLine {
   options?: PickedOption[];
   /** Serial number / IMEI of the unit (qty stays 1). */
   serial?: string;
+  /** Kitchen module: how many of this line's units were already sent to the kitchen. */
+  sent?: number;
 }
 
 export interface Cart {
@@ -34,6 +36,8 @@ export interface Cart {
   /** Set when this cart charges a repair ticket at pick-up (repairs module). */
   repair?: { id: string; number: number } | null;
   /** Set when this cart was loaded from a quote (quotes module): paying it marks the quote as sold. */
+  /** Kitchen module: today's order number, once something was sent. */
+  kitchen?: { number: number } | null;
   quote?: { id: string; number: number; kind: "quote" | "proforma"; clientName: string; clientDetails: string; note: string } | null;
 }
 
