@@ -36,6 +36,8 @@ export interface Cart {
   /** Set when this cart charges a repair ticket at pick-up (repairs module). */
   repair?: { id: string; number: number } | null;
   /** Set when this cart was loaded from a quote (quotes module): paying it marks the quote as sold. */
+  /** Set when this cart is a pre-order being picked up (preorders module). */
+  preorder?: { id: string; number: number } | null;
   /** Kitchen module: today's order number, once something was sent. */
   kitchen?: { number: number } | null;
   quote?: { id: string; number: number; kind: "quote" | "proforma"; clientName: string; clientDetails: string; note: string } | null;

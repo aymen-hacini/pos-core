@@ -30,6 +30,7 @@ const paths: Record<string, string> = {
   clock: "M12 21a9 9 0 1 0 0-18a9 9 0 0 0 0 18M12 7v5l3 2",
   expiry: "M6 3h12M6 21h12M7 3v3a5 5 0 0 0 10 0V3M7 21v-3a5 5 0 0 1 10 0v3",
   quotes: "M7 3h7l5 5v13H7zM14 3v5h5M10 12h6M10 16h6",
+  preorders: "M4 7h16v13H4zM8 3v4M16 3v4M4 11h16M9 15h2M13 15h2",
   kitchen: "M6 13.9A4 4 0 0 1 7 6a5 5 0 0 1 10 0a4 4 0 0 1 1 7.9V20H6zM6 17h12",
   suppliers: "M2 7h11v9H2zM13 10h4l3 3v3h-7zM6 18.5a1.5 1.5 0 1 0 0-.01M17 18.5a1.5 1.5 0 1 0 0-.01",
   tables: "M3 9h18M5 9l-1 10M19 9l1 10M8 9v6h8V9M12 5v4M9 5h6",

@@ -57,7 +57,7 @@ export const EDITIONS: Record<EditionId, Edition> = {
   autoparts: { id: "autoparts", name: { fr: "POS Pièces auto", ar: "نقطة بيع قطع الغيار" }, business: "autoparts", modules: [...COMMON, "quotes"], color: "#b91c1c",
     glyph: "M12 12m-3 0a3 3 0 1 0 6 0a3 3 0 1 0-6 0M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1" },
   bakery: { id: "bakery", name: { fr: "POS Boulangerie", ar: "نقطة بيع المخبزة" }, business: "bakery",
-    modules: ["tabs", "inventory", "suppliers", "taxes", "barcode"], color: "#a16207",
+    modules: ["tabs", "inventory", "suppliers", "taxes", "barcode", "preorders"], color: "#a16207",
     glyph: "M4 14c0-5 4-8 8-8s8 3 8 8v2H4zM8 10l1 4M12 9v5M16 10l-1 4" },
   butcher: { id: "butcher", name: { fr: "POS Boucherie", ar: "نقطة بيع القصابة" }, business: "butcher", modules: [...COMMON, "expiry"], color: "#991b1b",
     glyph: "M15 4c3 0 5 2 5 5 0 4-5 6-8 9-2 2-6 2-7-1s1-5 3-6c3-2 3-7 7-7zM16 8.5h.01" },

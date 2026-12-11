@@ -316,7 +316,7 @@ export const PRESETS: Record<BusinessType, Preset> = {
   },
   bakery: {
     type: "bakery",
-    modules: ["inventory", "suppliers", "taxes"],
+    modules: ["inventory", "suppliers", "taxes", "preorders"],
     vocabulary: { item: "product", staff: "seller", customer: "client" },
     roundingStep: 5,
     categories: [
@@ -329,6 +329,8 @@ export const PRESETS: Record<BusinessType, Preset> = {
         { name_ar: "كرواسون", name_fr: "Croissant", kind: "product", price: 50 },
         { name_ar: "بان أو شوكولا", name_fr: "Pain au chocolat", kind: "product", price: 60 },
         { name_ar: "مقروط", name_fr: "Makrout", kind: "product", price: 40 },
+        { name_ar: "كعكة عيد ميلاد", name_fr: "Gâteau d'anniversaire", kind: "product", price: 3500 },
+        { name_ar: "ميني بيتزا", name_fr: "Mini-pizza", kind: "product", price: 30 },
       ] },
     ],
   },

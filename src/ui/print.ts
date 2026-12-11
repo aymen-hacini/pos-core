@@ -7,6 +7,8 @@ import { staffEarnings, SERVICES_KEY } from "../modules/services";
 import { getRepair } from "../modules/repairs";
 import { getQuote } from "../modules/quotes";
 import { getKitchenOrder } from "../modules/kitchen";
+import { getPreorder, productionList } from "../modules/preorders";
+import { preorderSlip, productionSheet, type PreorderSlipLabels, type ProductionLabels } from "../printing/preorder";
 import { kitchenTicket, type KitchenTicketLabels } from "../printing/kitchen";
 import { renderQuoteHtml, type QuoteLabels } from "../printing/quote";
 import { formatDzd } from "../core/money";
@@ -127,5 +129,30 @@ export function printKitchenTicket(orderId: string, opts: { added?: boolean } = 
     const labels = i18n.getResourceBundle(o.lang, "translation").kitchen.ticket as KitchenTicketLabels;
     const cfg = printer.kitchen ? { ...printer, target: printer.kitchen } : printer;
     await printBlocks(cfg, kitchenTicket(order, o, labels, opts), { dir: o.lang === "ar" ? "rtl" : "ltr" });
+  });
+}
+
+/** Pre-order slip for the customer, then the copy kept with the order. */
+export function printPreorderSlip(id: string) {
+  return run(async () => {
+    const { shop, printer } = usePos.getState();
+    const p = await getPreorder(ctx(), id);
+    if (!shop || !p) return;
+    const o = receiptOptions();
+    const labels = i18n.getResourceBundle(o.lang, "translation").preorders.slip as PreorderSlipLabels;
+    const dir = o.lang === "ar" ? "rtl" : "ltr";
+    await printBlocks(printer, preorderSlip(shop, p, o, labels), { dir });
+    await printBlocks(printer, preorderSlip(shop, p, o, labels, true), { dir });
+  });
+}
+
+/** The day's production list (what to make for the orders). */
+export function printProduction(day: string) {
+  return run(async () => {
+    const { printer } = usePos.getState();
+    const rows = await productionList(ctx(), day);
+    const o = receiptOptions();
+    const labels = i18n.getResourceBundle(o.lang, "translation").preorders.production as ProductionLabels;
+    await printBlocks(printer, productionSheet(day, rows, o, labels), { dir: o.lang === "ar" ? "rtl" : "ltr" });
   });
 }

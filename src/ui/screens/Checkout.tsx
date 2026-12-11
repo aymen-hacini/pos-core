@@ -11,6 +11,7 @@ import { serialRules } from "../../core/serials";
 import { EXPIRY_KEY, nextExpiryMap } from "../../modules/expiry";
 import { markRepairDelivered } from "../../modules/repairs";
 import { markQuoteConverted, QUOTES_KEY } from "../../modules/quotes";
+import { markPreorderPickedUp } from "../../modules/preorders";
 import { SaveQuoteDialog } from "../quotes";
 import { KITCHEN_KEY, kitchenItems, sendToKitchen } from "../../modules/kitchen";
 import { printKitchenTicket } from "../print";
@@ -582,10 +583,12 @@ export function Checkout() {
               const paidRepair = cart.repair;
               const paidQuote = cart.quote;
               const paidCart = cart;
+              const paidPreorder = cart.preorder;
               setCart(EMPTY);
               if (paidTable) void attempt(() => freeTable(ctx(), actor(), paidTable.id));
               if (paidRepair) void attempt(() => markRepairDelivered(ctx(), actor(), paidRepair.id, res.id));
               if (paidQuote) void attempt(() => markQuoteConverted(ctx(), actor(), paidQuote.id, res.id));
+              if (paidPreorder) void attempt(() => markPreorderPickedUp(ctx(), actor(), paidPreorder.id, res.id));
               // Fast food: what was paid but never sent goes to the kitchen now.
               if (kitchenOn) void sendKitchen(paidCart);
               setPaying(false);

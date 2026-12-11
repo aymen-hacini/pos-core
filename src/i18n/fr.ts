@@ -17,7 +17,7 @@ export const fr = {
     status: "Statut", actions: "Actions", today: "Aujourd'hui", optional: "facultatif", saved: "Enregistré",
   },
   nav: {
-    suppliers: "Fournisseurs", repairs: "Réparations", quotes: "Devis", kitchen: "Cuisine", guide: "Guide", checkout: "Caisse", sales: "Ventes", shift: "Caisse du jour", customers: "Clients", catalog: "Catalogue", inventory: "Stock", taxes: "Impôts",
+    suppliers: "Fournisseurs", repairs: "Réparations", quotes: "Devis", kitchen: "Cuisine", preorders: "Commandes", guide: "Guide", checkout: "Caisse", sales: "Ventes", shift: "Caisse du jour", customers: "Clients", catalog: "Catalogue", inventory: "Stock", taxes: "Impôts",
     queue: "File", appointments: "Rendez-vous", tables: "Tables", staff: "Équipe", reports: "Rapports", settings: "Paramètres", audit: "Journal", lock: "Verrouiller",
   },
   setup: {
@@ -167,6 +167,21 @@ export const fr = {
       footer: "Présentez ce bon pour récupérer votre appareil.",
     },
   },
+  preorders: {
+    title: "Commandes", new: "Nouvelle commande", edit: "Modifier la commande", order: "Commande", search: "N°, client, téléphone, inscription…",
+    today: "Aujourd'hui", tomorrow: "Demain", empty: "Aucune commande pour cette période.",
+    range: { today: "Aujourd'hui", tomorrow: "Demain", week: "7 jours", all: "Toutes" },
+    status: { open: "À préparer", ready: "Prête", picked_up: "Récupérée", cancelled: "Annulée" },
+    pickupOn: "À récupérer le", time: "Heure", note: "Inscription / remarque", notePlaceholder: "Joyeux anniversaire Lina, sans noix…",
+    noItems: "Ajoutez les articles commandés.", createPrint: "Enregistrer et imprimer", rest: "Reste à payer",
+    depositShort: "Acompte {{amount}}", noDeposit: "Sans acompte", markReady: "Marquer prête", notReady: "Pas encore prête",
+    cancel: "Annuler la commande", keepDeposit: "L'acompte reste sur le compte du client, pour un prochain achat.",
+    production: { title: "À produire", orders: "{{n}} cmd", empty: "Rien à produire ce jour-là." },
+    slip: {
+      title: "BON DE COMMANDE", copy: "Copie labo", date: "Prise le", customer: "Client", phone: "Tél.", pickup: "À récupérer le",
+      note: "Inscription", total: "Total", deposit: "Acompte versé", rest: "Reste à payer", footer: "Présentez ce bon pour récupérer votre commande.",
+    },
+  },
   kitchen: {
     title: "Cuisine", counter: "Comptoir", send: "Envoyer en cuisine ({{n}})", allSent: "Commande n° {{n}} en cuisine", nothing: "Rien à envoyer en cuisine",
     sent: "Commande n° {{n}} envoyée en cuisine", minutes: "{{n}} min", followUp: "suite du n° {{n}}", empty: "Aucune commande", done: "Servies aujourd'hui",
@@ -262,7 +277,7 @@ export const fr = {
     autoPrint: "Imprimer automatiquement après chaque vente", testPrint: "Imprimer un test", modules: "Modules",
     backup: "Sauvegarde", backupDir: "Dossier de sauvegarde (clé USB ou 2ᵉ disque)", backupNow: "Sauvegarder maintenant",
     backupDone: "Sauvegarde créée : {{path}}", backupHint: "Sauvegarde automatique toutes les heures et à la fermeture de caisse, 30 jours conservés.",
-    moduleNames: { suppliers: "Fournisseurs (livraisons, dettes fournisseurs)", queue: "File d'attente (tickets numérotés, temps d'attente)", appointments: "Rendez-vous (planning par employé)", barcode: "Codes-barres (scanner pour ajouter, créer et réapprovisionner)", tabs: "Plusieurs paniers ouverts (servir 2 ou 3 clients à la fois)", tables: "Tables (libres, occupées, réservées)", services: "Services et équipe (commissions)", inventory: "Stock (entrées, inventaire, alertes)", repairs: "Réparations (fiches, acomptes, suivi atelier)", expiry: "Dates de péremption et lots (premier périmé, premier vendu)", quotes: "Devis et factures proforma (A4, à encaisser plus tard)", kitchen: "Tickets cuisine (écran cuisine, commandes numérotées)", taxes: "Impôts et cotisations (IFU, CASNOS, échéancier)" },
+    moduleNames: { suppliers: "Fournisseurs (livraisons, dettes fournisseurs)", queue: "File d'attente (tickets numérotés, temps d'attente)", appointments: "Rendez-vous (planning par employé)", barcode: "Codes-barres (scanner pour ajouter, créer et réapprovisionner)", tabs: "Plusieurs paniers ouverts (servir 2 ou 3 clients à la fois)", tables: "Tables (libres, occupées, réservées)", services: "Services et équipe (commissions)", inventory: "Stock (entrées, inventaire, alertes)", repairs: "Réparations (fiches, acomptes, suivi atelier)", expiry: "Dates de péremption et lots (premier périmé, premier vendu)", quotes: "Devis et factures proforma (A4, à encaisser plus tard)", kitchen: "Tickets cuisine (écran cuisine, commandes numérotées)", preorders: "Commandes à l'avance (acompte, liste de production)", taxes: "Impôts et cotisations (IFU, CASNOS, échéancier)" },
     resetDemo: "Effacer les données de démo",
   },
   taxes: {
@@ -339,6 +354,10 @@ export const fr = {
     note_required: "La note est vide",
     too_many_lines: "Trop de lignes (50 au plus)",
     repair_customer_mismatch: "La vente n'est pas au nom du client de la réparation",
+    invalid_time: "Heure invalide",
+    deposit_too_high: "L'acompte dépasse le total",
+    preorder_closed: "Cette commande est déjà récupérée ou annulée",
+    preorder_customer_mismatch: "La vente n'est pas au nom du client de la commande",
     invalid_discount: "Remise invalide",
     invalid_input: "Données invalides",
     not_found: "Introuvable",
@@ -480,6 +499,11 @@ export const fr = {
         title: "Réparations", summary: "Dépôt avec acompte, suivi par étape, récupération à la caisse.",
         add: "Un client dépose un appareil : créez sa fiche (raccourci F2).", form: "Téléphone, appareil, IMEI, panne, ce qui est laissé avec, devis et acompte. Le bon de dépôt s'imprime avec une copie pour l'appareil.",
         close: "Fermez.", board: "Chaque appareil avance de colonne en colonne : reçu, diagnostic, attente pièce, en réparation, prêt. Les dates dépassées sont en rouge.",
+      },
+      preorders: {
+        title: "Commandes à l'avance", summary: "Prendre une commande avec acompte, savoir quoi produire, l'encaisser au retrait.",
+        add: "Un client commande un gâteau pour demain : créez la commande (F2).", form: "Téléphone, date et heure de retrait, articles, inscription et acompte. Le bon s'imprime avec une copie pour le labo.",
+        close: "Fermez.", production: "« À produire » additionne les articles de toutes les commandes du jour choisi. Imprimez-le pour le labo.",
       },
       kitchen: {
         title: "Tickets cuisine", summary: "Envoyer les plats en cuisine, suivre les commandes jusqu'au service.",

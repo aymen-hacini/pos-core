@@ -209,6 +209,18 @@ export const LESSONS: Lesson[] = [
     ],
   },
   {
+    id: "preorders",
+    icon: "preorders",
+    needsModule: "preorders",
+    needsShift: true,
+    steps: [
+      { key: "add", screen: "preorders", target: "preorder-add", click: true },
+      { key: "form", target: "preorder-form" },
+      { key: "close", target: "modal-close", click: true },
+      { key: "production", target: "production" },
+    ],
+  },
+  {
     id: "kitchen",
     icon: "kitchen",
     needsModule: "kitchen",
