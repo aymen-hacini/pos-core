@@ -5,14 +5,19 @@ import { setupShop } from "../../core/shop";
 import { applyLanguage } from "../../i18n";
 import { attempt, Button, cx, Field, Input, Toggle } from "../components/kit";
 import { ctx, usePos } from "../store";
+import { EDITION } from "../../edition";
 
-const TYPES: BusinessType[] = ["barbershop", "grocery", "boutique", "cafe", "other"];
+const TYPES: BusinessType[] = [
+  "barbershop", "grocery", "restaurant", "cafe", "icecream", "bakery", "butcher",
+  "hardware", "autoparts", "repair", "phone", "clothing", "cosmetics", "other",
+];
 
 export function Setup() {
   const { t } = useTranslation();
   const [lang, setLang] = useState<"ar" | "fr">("ar");
   const [shopName, setShopName] = useState("");
-  const [type, setType] = useState<BusinessType>("barbershop");
+  // An edition is made for one business: no need to ask.
+  const [type, setType] = useState<BusinessType>(EDITION.business ?? "barbershop");
   const [ownerName, setOwnerName] = useState("");
   const [pin, setPin] = useState("");
   const [pin2, setPin2] = useState("");
@@ -27,6 +32,7 @@ export function Setup() {
       <div className="w-full max-w-2xl rounded-2xl bg-white p-8 shadow-2xl">
         <div className="mb-6 flex items-start justify-between gap-4">
           <div>
+            {EDITION.business && <div className="mb-1 inline-flex items-center gap-2 rounded-full px-3 py-0.5 text-sm font-bold text-white" style={{ background: EDITION.color }}>{lang === "ar" ? EDITION.name.ar : EDITION.name.fr}</div>}
             <h1 className="text-3xl font-bold">{t("setup.title")}</h1>
             <p className="text-muted">{t("setup.subtitle")}</p>
           </div>
@@ -42,7 +48,7 @@ export function Setup() {
           <Field label={t("setup.shopName")}>
             <Input autoFocus value={shopName} onChange={(e) => setShopName(e.target.value)} />
           </Field>
-          <Field label={t("setup.businessType")}>
+          {!EDITION.business && <Field label={t("setup.businessType")}>
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
               {TYPES.map((ty) => (
                 <button key={ty} onClick={() => setType(ty)} className={cx("rounded-xl border-2 p-3 text-start font-semibold", type === ty ? "border-brand-600 bg-brand-50" : "border-line")}>
@@ -50,7 +56,7 @@ export function Setup() {
                 </button>
               ))}
             </div>
-          </Field>
+          </Field>}
           <div className="grid gap-4 sm:grid-cols-3">
             <Field label={t("setup.ownerName")}>
               <Input value={ownerName} onChange={(e) => setOwnerName(e.target.value)} />

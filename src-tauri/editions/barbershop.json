@@ -1,0 +1,33 @@
+{
+  "productName": "POS Coiffure",
+  "mainBinaryName": "pos-barbershop",
+  "identifier": "dz.poscore.barbershop",
+  "app": {
+    "windows": [
+      {
+        "title": "POS Coiffure",
+        "width": 1366,
+        "height": 768,
+        "minWidth": 1024,
+        "minHeight": 640,
+        "maximized": true
+      }
+    ]
+  },
+  "bundle": {
+    "icon": [
+      "icons/editions/barbershop/32x32.png",
+      "icons/editions/barbershop/128x128.png",
+      "icons/editions/barbershop/128x128@2x.png",
+      "icons/editions/barbershop/icon.ico",
+      "icons/editions/barbershop/icon.png"
+    ]
+  },
+  "plugins": {
+    "updater": {
+      "endpoints": [
+        "https://github.com/aymen-hacini/pos-core/releases/latest/download/latest-barbershop.json"
+      ]
+    }
+  }
+}

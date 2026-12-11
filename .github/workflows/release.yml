@@ -1,11 +1,12 @@
 name: Release
 
 # Push a tag like v0.2.0 (same number as "version" in src-tauri/tauri.conf.json and
-# package.json). This builds the signed Windows installer, publishes a GitHub release
-# and its latest.json, which installed tills check to update themselves.
+# package.json). This builds one signed Windows installer per edition (business type),
+# publishes them in one GitHub release, plus latest-<edition>.json, which installed
+# tills of that edition read to update themselves.
 #
-# Needs the repository secret TAURI_SIGNING_PRIVATE_KEY (the updater private key).
-# Its public half is "plugins.updater.pubkey" in tauri.conf.json.
+# Needs the repository secret TAURI_SIGNING_PRIVATE_KEY (the updater private key),
+# and TAURI_SIGNING_PRIVATE_KEY_PASSWORD if the key has a password.
 
 on:
   push:
@@ -16,8 +17,12 @@ permissions:
   contents: write
 
 jobs:
-  windows:
+  build:
     runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        edition: [all, barbershop, grocery, restaurant, cafe, icecream, repair, hardware, autoparts, bakery, butcher, phone, clothing, cosmetics]
     steps:
       - uses: actions/checkout@v4
       - name: Tag matches the app version
@@ -31,21 +36,49 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: npm test
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: src-tauri
-      - uses: tauri-apps/tauri-action@v0
+          key: ${{ matrix.edition }}
+      - name: Edition config
+        shell: bash
+        run: node scripts/release-config.cjs "${{ matrix.edition }}" > src-tauri/release.json
+      - name: Build
+        shell: bash
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VITE_EDITION: ${{ matrix.edition }}
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
-          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ""
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: npx tauri build --bundles nsis --config src-tauri/release.json
+      - name: Collect
+        shell: bash
+        run: |
+          mkdir out
+          exe=$(ls src-tauri/target/release/bundle/nsis/*.exe | head -1)
+          name="POS-${{ matrix.edition }}-setup.exe"
+          [ "${{ matrix.edition }}" = all ] && name="POS-setup.exe"
+          cp "$exe" "out/$name"
+          cp "$exe.sig" "out/$name.sig"
+      - uses: actions/upload-artifact@v4
         with:
-          tagName: v__VERSION__
-          releaseName: POS v__VERSION__
-          releaseBody: "Installer for Windows. Tills already installed update themselves from Settings › Updates."
-          releaseDraft: false
-          prerelease: false
-          updaterJsonPreferNsis: true
-          args: --bundles nsis --config {"bundle":{"createUpdaterArtifacts":true}}
+          name: edition-${{ matrix.edition }}
+          path: out/*
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist-release
+          merge-multiple: true
+      - name: Update manifests
+        run: node scripts/release-manifests.cjs dist-release "${GITHUB_REF_NAME}" "https://github.com/${GITHUB_REPOSITORY}/releases/download/${GITHUB_REF_NAME}"
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release create "${GITHUB_REF_NAME}" dist-release/* --title "POS ${GITHUB_REF_NAME}" \
+            --notes "One installer per business (POS-<business>-setup.exe). Tills already installed update themselves from Settings › Updates."

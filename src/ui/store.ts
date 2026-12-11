@@ -2,6 +2,7 @@ import { create } from "zustand";
 import type { PosContext } from "../core/context";
 import type { Cart } from "./carts";
 import { enabledModuleKeys } from "../core/modules";
+import { shipsModule } from "../edition";
 import { can, type Action } from "../core/permissions";
 import { getShop, getSetting, type Shop } from "../core/shop";
 import type { Staff } from "../core/staff";
@@ -84,7 +85,8 @@ export const usePos = create<PosState>((set, get) => ({
       getSetting(ctx, "backup_dir", ""),
       getOpenShift(ctx),
     ]);
-    set({ shop, modules, printer: { ...DEFAULT_PRINTER, ...printer }, backupDir, shift: shift ?? null });
+    // Modules this edition does not ship stay off even if the database says otherwise.
+    set({ shop, modules: new Set([...modules].filter(shipsModule)), printer: { ...DEFAULT_PRINTER, ...printer }, backupDir, shift: shift ?? null });
     const user = get().user;
     applyLanguage(user?.language ?? shop.language);
   },

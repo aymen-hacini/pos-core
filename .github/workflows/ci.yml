@@ -35,9 +35,14 @@ jobs:
       - run: cargo test --manifest-path src-tauri/Cargo.toml
 
   windows-installer:
-    name: Windows installer
+    name: Windows installer (${{ matrix.edition }})
     runs-on: windows-latest
     needs: test
+    strategy:
+      fail-fast: false
+      matrix:
+        # The generic build and one business edition; the release workflow builds them all.
+        edition: [all, grocery]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -49,9 +54,16 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: src-tauri
-      - run: npx tauri build --bundles nsis
+          key: ${{ matrix.edition }}
+      - name: Build
+        shell: bash
+        env:
+          VITE_EDITION: ${{ matrix.edition }}
+        run: |
+          if [ "${{ matrix.edition }}" = all ]; then npx tauri build --bundles nsis
+          else npx tauri build --bundles nsis --config "src-tauri/editions/${{ matrix.edition }}.json"; fi
       - uses: actions/upload-artifact@v4
         with:
-          name: pos-windows-installer
+          name: pos-windows-installer-${{ matrix.edition }}
           path: src-tauri/target/release/bundle/nsis/*.exe
           if-no-files-found: error

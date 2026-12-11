@@ -1,0 +1,33 @@
+{
+  "productName": "POS Quincaillerie",
+  "mainBinaryName": "pos-hardware",
+  "identifier": "dz.poscore.hardware",
+  "app": {
+    "windows": [
+      {
+        "title": "POS Quincaillerie",
+        "width": 1366,
+        "height": 768,
+        "minWidth": 1024,
+        "minHeight": 640,
+        "maximized": true
+      }
+    ]
+  },
+  "bundle": {
+    "icon": [
+      "icons/editions/hardware/32x32.png",
+      "icons/editions/hardware/128x128.png",
+      "icons/editions/hardware/128x128@2x.png",
+      "icons/editions/hardware/icon.ico",
+      "icons/editions/hardware/icon.png"
+    ]
+  },
+  "plugins": {
+    "updater": {
+      "endpoints": [
+        "https://github.com/aymen-hacini/pos-core/releases/latest/download/latest-hardware.json"
+      ]
+    }
+  }
+}
