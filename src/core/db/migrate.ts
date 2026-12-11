@@ -1,6 +1,6 @@
 import type { Db } from "./types";
 import type { Migration, ModuleRegistry } from "../modules";
-import { CORE_SCHEMA_V1, CORE_SCHEMA_V2, CORE_SCHEMA_V3, CORE_SCHEMA_V4, CORE_SCHEMA_V5, CORE_SCHEMA_V6 } from "./schema-core";
+import { CORE_SCHEMA_V1, CORE_SCHEMA_V2, CORE_SCHEMA_V3, CORE_SCHEMA_V4, CORE_SCHEMA_V5, CORE_SCHEMA_V6, CORE_SCHEMA_V7 } from "./schema-core";
 
 export const CORE_MIGRATIONS: Migration[] = [
   { id: "core/0001", sql: CORE_SCHEMA_V1 },
@@ -9,6 +9,7 @@ export const CORE_MIGRATIONS: Migration[] = [
   { id: "core/0004", sql: CORE_SCHEMA_V4 },
   { id: "core/0005", sql: CORE_SCHEMA_V5 },
   { id: "core/0006", sql: CORE_SCHEMA_V6 },
+  { id: "core/0007", sql: CORE_SCHEMA_V7 },
 ];
 
 /**

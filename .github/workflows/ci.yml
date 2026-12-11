@@ -59,6 +59,8 @@ jobs:
         shell: bash
         env:
           VITE_EDITION: ${{ matrix.edition }}
+          VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_ANON_KEY: ${{ vars.VITE_SUPABASE_ANON_KEY }}
         run: |
           if [ "${{ matrix.edition }}" = all ]; then npx tauri build --bundles nsis
           else npx tauri build --bundles nsis --config "src-tauri/editions/${{ matrix.edition }}.json"; fi

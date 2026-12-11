@@ -84,7 +84,17 @@ CREATE TRIGGER supplier_ledger_append_only_d BEFORE DELETE ON supplier_ledger BE
 
 export const suppliersModule: ModuleManifest = {
   key: SUPPLIERS_KEY,
-  migrations: [{ id: "suppliers/0001", sql: SCHEMA }],
+  migrations: [
+    { id: "suppliers/0001", sql: SCHEMA },
+    {
+      // Cloud sync may renumber a purchase whose number another till took first.
+      id: "suppliers/0002",
+      sql: `DROP TRIGGER purchase_append_only_u;
+CREATE TRIGGER purchase_append_only_u BEFORE UPDATE ON purchase
+WHEN (SELECT bypass FROM sync_state WHERE id = 1) = 0
+BEGIN SELECT RAISE(ABORT, 'purchases are append-only'); END;`,
+    },
+  ],
   permissions: [{ action: SUPPLIERS_MANAGE, roles: ["manager"] }],
 };
 

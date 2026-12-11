@@ -94,5 +94,5 @@ The database is `pos.db` in the app data folder (`%APPDATA%\dz.poscore.app` on W
 - **Phase 3:**
   - Done: product photos, barcode module, several open carts, table status.
   - Done: the general functions (suppliers, Excel/PDF export, several tills, auto-updater).
-  - Next: a separate installer per business (barbershop, grocery, restaurant, café, ice cream, repair shop, hardware, auto/moto parts, bakery, butcher, …) built from the shared core, and last cloud sync on Supabase and licensing.
+  - Cloud sync on Supabase (paid add-on; the offline till stays free): see `supabase/README.md` for setup and licences.
 - **Phase 4:** full table service and kitchen tickets, SMS reminders, multi-branch.

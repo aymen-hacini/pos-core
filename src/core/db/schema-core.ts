@@ -453,3 +453,43 @@ BEGIN SELECT RAISE(ABORT, 'sale_line_serial is append-only'); END;
 CREATE TRIGGER sale_line_serial_append_only_d BEFORE DELETE ON sale_line_serial
 BEGIN SELECT RAISE(ABORT, 'sale_line_serial is append-only'); END;
 `;
+
+/**
+ * Cloud sync (paid add-on; the offline till never needs it).
+ *
+ * sync_state is one row: whether sync is switched on, the pull cursor, and two
+ * flags the sync engine raises while it writes: `applying` keeps rows that came
+ * from the cloud out of the outbox, `bypass` lets it renumber a document whose
+ * number another till took first (see src/core/sync/local.ts).
+ * sync_own lists numbered documents made on this till, so only their maker
+ * renumbers them. sync_conflict parks a row the cloud sent that this till could
+ * not store, for the owner to see.
+ */
+export const CORE_SCHEMA_V7 = /* sql */ `
+CREATE TABLE sync_state (
+  id INTEGER PRIMARY KEY CHECK (id = 1),
+  enabled INTEGER NOT NULL DEFAULT 0 CHECK (enabled IN (0,1)),
+  applying INTEGER NOT NULL DEFAULT 0 CHECK (applying IN (0,1)),
+  bypass INTEGER NOT NULL DEFAULT 0 CHECK (bypass IN (0,1)),
+  cursor INTEGER NOT NULL DEFAULT 0 CHECK (cursor >= 0),
+  last_sync_at TEXT,
+  last_error TEXT
+);
+INSERT INTO sync_state (id) VALUES (1);
+
+CREATE TABLE sync_own (
+  entity TEXT NOT NULL,
+  entity_id TEXT NOT NULL,
+  PRIMARY KEY (entity, entity_id)
+);
+
+CREATE TABLE sync_conflict (
+  id TEXT PRIMARY KEY,
+  entity TEXT NOT NULL,
+  entity_id TEXT NOT NULL,
+  payload_json TEXT NOT NULL,
+  error TEXT NOT NULL,
+  created_at TEXT NOT NULL
+);
+CREATE INDEX sync_outbox_key ON sync_outbox(entity, entity_id);
+`;

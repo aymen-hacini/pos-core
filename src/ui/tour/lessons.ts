@@ -335,6 +335,14 @@ export const LESSONS: Lesson[] = [
     ],
   },
   {
+    id: "cloud",
+    icon: "cloud",
+    steps: [
+      { key: "card", screen: "settings", target: "settings-cloud" },
+      { key: "licence", target: "settings-cloud" },
+    ],
+  },
+  {
     id: "shortcuts",
     icon: "keyboard",
     steps: [
