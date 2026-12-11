@@ -31,6 +31,8 @@ export interface Cart {
   customer: Pick<Customer, "id" | "name" | "balance" | "credit_limit"> | null;
   /** Set when this cart is a table's order (tables module). */
   table?: { id: string; name: string } | null;
+  /** Set when this cart charges a repair ticket at pick-up (repairs module). */
+  repair?: { id: string; number: number } | null;
 }
 
 export type Tabs = TabState<Cart>;

@@ -81,7 +81,7 @@ export interface ReceiptOptions {
   locale?: string;
 }
 
-function money(n: number, o: ReceiptOptions): string {
+export function money(n: number, o: ReceiptOptions): string {
   return formatDzd(n, o.numerals, o.labels.currency);
 }
 
@@ -89,14 +89,14 @@ function label(o: ReceiptOptions, key: keyof ReceiptLabels): string {
   return o.bilingual && o.altLabels ? `${o.labels[key]} / ${o.altLabels[key]}` : o.labels[key];
 }
 
-function dateTime(iso: string, o: ReceiptOptions): string {
+export function dateTime(iso: string, o: ReceiptOptions): string {
   const d = new Date(iso);
   const p = (n: number) => String(n).padStart(2, "0");
   const s = `${p(d.getDate())}/${p(d.getMonth() + 1)}/${d.getFullYear()} ${p(d.getHours())}:${p(d.getMinutes())}`;
   return o.numerals === "arabic" ? s.replace(/[0-9]/g, (c) => "٠١٢٣٤٥٦٧٨٩"[Number(c)]!) : s;
 }
 
-function header(shop: Shop): Block[] {
+export function header(shop: Shop): Block[] {
   const b: Block[] = [{ type: "text", text: shop.name, align: "center", size: "xl", bold: true }];
   if (shop.address) b.push({ type: "text", text: shop.address, align: "center", size: "s" });
   if (shop.phone) b.push({ type: "text", text: shop.phone, align: "center", size: "s" });

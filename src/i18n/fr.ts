@@ -17,7 +17,7 @@ export const fr = {
     status: "Statut", actions: "Actions", today: "Aujourd'hui", optional: "facultatif", saved: "Enregistré",
   },
   nav: {
-    suppliers: "Fournisseurs", guide: "Guide", checkout: "Caisse", sales: "Ventes", shift: "Caisse du jour", customers: "Clients", catalog: "Catalogue", inventory: "Stock", taxes: "Impôts",
+    suppliers: "Fournisseurs", repairs: "Réparations", guide: "Guide", checkout: "Caisse", sales: "Ventes", shift: "Caisse du jour", customers: "Clients", catalog: "Catalogue", inventory: "Stock", taxes: "Impôts",
     queue: "File", appointments: "Rendez-vous", tables: "Tables", staff: "Équipe", reports: "Rapports", settings: "Paramètres", audit: "Journal", lock: "Verrouiller",
   },
   setup: {
@@ -30,6 +30,7 @@ export const fr = {
   lock: { title: "Qui êtes-vous ?", enterPin: "Entrez votre code PIN", wrong: "Code PIN incorrect" },
   checkout: {
     pickStaff: "Choisir le {{staff}}", anyone: "—", cart: "Panier", empty: "Touchez un {{item}} pour l'ajouter",
+    advance: "Utiliser l'acompte ({{amount}})", advanceHint: "Le client a de l'avance sur son compte.",
     pay: "Encaisser", hold: "Mettre en attente", held: "En attente", recall: "Reprendre", clear: "Vider",
     discount: "Remise", lineDiscount: "Remise sur la ligne", priceOverride: "Changer le prix", customer: "Client",
     addCustomer: "Ajouter un client", noShift: "Aucune caisse ouverte", openShiftFirst: "Ouvrez la caisse pour commencer à vendre.",
@@ -148,6 +149,23 @@ export const fr = {
     soldByWeight: "Vendu au poids (prix au kilo)", plu: "Code PLU de la balance", pluHint: "Le numéro de l'article dans la balance, pour lire ses étiquettes.",
     scale: "Balance à étiquettes", scaleHint: "Les étiquettes de la balance commencent par un de ces préfixes. Réglez comme sur la balance.",
     prefixes: "Préfixes", pluDigits: "Chiffres du PLU", value: "La balance imprime", values: { weight: "le poids (grammes)", price: "le prix (dinars)" },
+  },
+  repairs: {
+    title: "Réparations", new: "Nouvelle réparation", search: "N°, téléphone, nom, appareil, IMEI…", board: "Tableau", history: "Toutes les fiches",
+    empty: "Aucune fiche de réparation.", ticket: "Fiche", customer: "Client", phoneHint: "Un client déjà connu est retrouvé par son numéro.",
+    device: "Appareil", devicePlaceholder: "Redmi Note 12, PC HP, montre…", serial: "N° de série / IMEI", problem: "Panne décrite",
+    accessories: "Laissé avec l'appareil", accessoriesPlaceholder: "Chargeur, coque, carte SIM…", estimate: "Devis estimé", promised: "Prêt pour le",
+    technician: "Technicien", deposit: "Acompte versé", depositHint: "Mis sur le compte du client ; déduit à la récupération.",
+    createPrint: "Créer et imprimer le bon", stage: "Étape", work: "Travaux et pièces", noWork: "Ajoutez le travail fait et les pièces utilisées.",
+    addWork: "Ajouter un service ou une pièce du catalogue…", historyTitle: "Historique", notePlaceholder: "Ajouter une note (appel client, pièce commandée…)",
+    charge: "Encaisser", printSlip: "Imprimer le bon", cancel: "Annuler la réparation", sale: "Vente",
+    giveBack: "Rendre l'acompte en espèces ({{amount}})", depositOnAccount: "Acompte de {{amount}} sur le compte du client",
+    status: { received: "Reçu", diagnosing: "Diagnostic", waiting_parts: "Attente pièce", in_progress: "En réparation", ready: "Prêt", delivered: "Rendu", cancelled: "Annulé" },
+    slip: {
+      title: "BON DE DÉPÔT", copy: "Copie atelier", number: "N°", date: "Date", customer: "Client", phone: "Tél.", device: "Appareil", serial: "N° série",
+      problem: "Panne", accessories: "Laissé avec", estimate: "Devis estimé", deposit: "Acompte versé", promised: "Prêt le",
+      footer: "Présentez ce bon pour récupérer votre appareil.",
+    },
   },
   serials: {
     toggle: "Vendu avec n° de série / IMEI", warrantyMonths: "Garantie (mois)", warrantyHint: "0 = sans garantie.",
@@ -278,6 +296,13 @@ export const fr = {
   },
   audit: { title: "Journal d'audit", who: "Qui", action: "Action", entity: "Élément" },
   errors: {
+    device_required: "Indiquez l'appareil",
+    problem_required: "Décrivez la panne",
+    repair_closed: "Cette réparation est déjà close",
+    invalid_status: "Étape invalide",
+    note_required: "La note est vide",
+    too_many_lines: "Trop de lignes (50 au plus)",
+    repair_customer_mismatch: "La vente n'est pas au nom du client de la réparation",
     serial_required: "Indiquez le n° de série / IMEI de chaque article",
     invalid_serial: "N° de série invalide (3 à 40 caractères)",
     serial_twice: "Ce n° de série est déjà dans le panier",
@@ -407,6 +432,11 @@ export const fr = {
         new: "Ouvrez la fiche d'un produit (type « Produit »).", weighed: "Cochez « Vendu au poids » : le prix devient le prix au kilo. Le code PLU sert à lire les étiquettes de la balance.",
         close: "Fermez.", sell: "À la caisse, touchez le produit : tapez le poids (1,250) ou le montant demandé. Ou scannez l'étiquette de la balance.",
         scale: "Ici, réglez le format des étiquettes comme sur votre balance.",
+      },
+      repairs: {
+        title: "Réparations", summary: "Dépôt avec acompte, suivi par étape, récupération à la caisse.",
+        add: "Un client dépose un appareil : créez sa fiche (raccourci F2).", form: "Téléphone, appareil, IMEI, panne, ce qui est laissé avec, devis et acompte. Le bon de dépôt s'imprime avec une copie pour l'appareil.",
+        close: "Fermez.", board: "Chaque appareil avance de colonne en colonne : reçu, diagnostic, attente pièce, en réparation, prêt. Les dates dépassées sont en rouge.",
       },
       serials: {
         title: "N° de série et garantie", summary: "IMEI à la vente, garantie retrouvée en un scan.",

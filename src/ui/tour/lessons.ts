@@ -209,6 +209,18 @@ export const LESSONS: Lesson[] = [
     ],
   },
   {
+    id: "repairs",
+    icon: "repairs",
+    needsModule: "repairs",
+    needsShift: true,
+    steps: [
+      { key: "add", screen: "repairs", target: "repair-add", click: true },
+      { key: "form", target: "repair-form" },
+      { key: "close", target: "modal-close", click: true },
+      { key: "board", target: "repair-board" },
+    ],
+  },
+  {
     id: "serials",
     icon: "barcode",
     steps: [

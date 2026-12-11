@@ -14,17 +14,21 @@ export const LayerContext = createContext(0);
 const openLayers: symbol[] = [];
 export const topLayer = () => openLayers.length;
 
-/** Called by Modal: registers a layer for as long as the modal is mounted. */
-export function useLayer(): number {
+/**
+ * Called by Modal: registers a layer for as long as the modal is mounted. Returns its nesting depth,
+ * and isTop(), true when it is the most recently opened layer, even if it was opened as a sibling
+ * (the print preview opens over whichever modal printed).
+ */
+export function useLayer(): { depth: number; isTop: () => boolean } {
   const depth = useContext(LayerContext) + 1;
+  const me = useRef(Symbol("layer")).current;
   useEffect(() => {
-    const me = Symbol("layer");
     openLayers.push(me);
     return () => {
       openLayers.splice(openLayers.indexOf(me), 1);
     };
-  }, []);
-  return depth;
+  }, [me]);
+  return { depth, isTop: () => openLayers[openLayers.length - 1] === me };
 }
 
 export interface Binding {

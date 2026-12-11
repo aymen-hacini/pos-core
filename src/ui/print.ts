@@ -4,7 +4,9 @@ import { getSale } from "../core/sales";
 import { scopeShift } from "../core/reports";
 import { i18n } from "../i18n";
 import { staffEarnings, SERVICES_KEY } from "../modules/services";
+import { getRepair } from "../modules/repairs";
 import { printBlocks } from "../printing/printer";
+import { repairSlip, type RepairSlipLabels } from "../printing/repair";
 import { customerStatement, saleReceipt, zReportReceipt, testPage, type ReceiptLabels, type ReceiptOptions } from "../printing/receipt";
 import { getCustomer, ledger } from "../core/customers";
 import { errorText } from "./components/kit";
@@ -77,5 +79,19 @@ export function printStatement(customerId: string) {
     const o = receiptOptions();
     const kind = (k: string) => i18n.getFixedT(o.lang)(`customers.kinds.${k}`);
     await printBlocks(printer, customerStatement(shop, c, entries, o, kind), { dir: o.lang === "ar" ? "rtl" : "ltr" });
+  });
+}
+
+/** The claim slip for the customer, then a short copy to tape on the device. */
+export function printRepairSlip(ticketId: string) {
+  return run(async () => {
+    const { shop, printer } = usePos.getState();
+    const t = await getRepair(ctx(), ticketId);
+    if (!shop || !t) return;
+    const o = receiptOptions();
+    const labels = i18n.getResourceBundle(o.lang, "translation").repairs.slip as RepairSlipLabels;
+    const dir = o.lang === "ar" ? "rtl" : "ltr";
+    await printBlocks(printer, repairSlip(shop, t, o, labels), { dir });
+    await printBlocks(printer, repairSlip(shop, t, o, labels, true), { dir });
   });
 }

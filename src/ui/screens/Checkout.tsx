@@ -8,6 +8,7 @@ import { quickCashOptions } from "../../core/money";
 import { PRESETS } from "../../core/presets";
 import { computeTotals, createSale, weighPrice, type PaymentInput, type PaymentMethod } from "../../core/sales";
 import { serialRules } from "../../core/serials";
+import { markRepairDelivered } from "../../modules/repairs";
 import { variantIndex } from "../../core/variants";
 import { itemOptionsMap, listOptionGroups, type OptionGroup } from "../../core/options";
 import { findItemByPlu, formatWeight, getScaleConfig, parseScaleBarcode, parseWeightInput, weighedMap } from "../../core/weight";
@@ -409,7 +410,7 @@ export function Checkout() {
             <span className="grid size-8 shrink-0 place-items-center rounded-full bg-surface text-muted"><Icon name="customers" className="size-4" /></span>
             <span className="min-w-0 truncate font-semibold">
               {cart.customer ? cart.customer.name : <span className="text-muted">{t("checkout.addCustomer")}</span>}
-              {cart.customer && cart.customer.balance !== 0 && <span className="num ms-2 text-sm font-normal text-rose-700">{money(cart.customer.balance)}</span>}
+              {cart.customer && cart.customer.balance !== 0 && <span className={cx("num ms-2 text-sm font-normal", cart.customer.balance > 0 ? "text-rose-700" : "text-emerald-700")}>{money(cart.customer.balance)}</span>}
             </span>
           </button>
           <Button data-tour="held" size="sm" variant="ghost" onClick={() => setShowHeld(true)} kbd="F9">{t("checkout.held")}</Button>
@@ -526,8 +527,10 @@ export function Checkout() {
               play("success");
               // The paid tab stays on screen, empty, to show the change; switching away closes it.
               const paidTable = cart.table;
+              const paidRepair = cart.repair;
               setCart(EMPTY);
               if (paidTable) void attempt(() => freeTable(ctx(), actor(), paidTable.id));
+              if (paidRepair) void attempt(() => markRepairDelivered(ctx(), actor(), paidRepair.id, res.id));
               setPaying(false);
               setLastSale({ ...res, change });
               const hasCash = payments.some((p) => p.method === "cash");
@@ -745,6 +748,8 @@ function PayDialog({ total, customer, onClose, onPaid }: {
   const quick = quickCashOptions(remaining);
   const methods: PaymentMethod[] = ["cash", "transfer", ...(canCredit ? (["credit"] as const) : [])];
   const creditBlocked = method === "credit" && !customer;
+  // Money already paid in advance (repair deposit, pre-order) sits on the customer's account as a negative balance.
+  const advance = customer && customer.balance < 0 && !payments.some((p) => p.method === "credit") ? Math.min(-customer.balance, remaining) : 0;
   const change = method === "cash" && given !== null && given > remaining ? given - remaining : 0;
   const short = method === "cash" && given !== null && given > 0 && given < remaining;
 
@@ -793,6 +798,23 @@ function PayDialog({ total, customer, onClose, onPaid }: {
               </ul>
             )}
           </div>
+          {advance > 0 && (
+            <button
+              data-tour="use-advance"
+              onClick={() => {
+                play("add");
+                const list = [...payments, { method: "credit" as const, amount: advance }];
+                if (list.reduce((s, x) => s + x.amount, 0) === total) void finish(list); else setPayments(list);
+              }}
+              className="flex w-full items-center justify-between gap-3 rounded-xl bg-emerald-50 p-3 text-start ring-1 ring-emerald-200 hover:bg-emerald-100"
+            >
+              <span>
+                <span className="block text-sm font-bold text-emerald-900">{t("checkout.advance", { amount: money(-customer!.balance) })}</span>
+                <span className="block text-xs text-emerald-800">{t("checkout.advanceHint")}</span>
+              </span>
+              <span className="num shrink-0 rounded-lg bg-emerald-600 px-3 py-1.5 font-bold text-white">−{money(advance)}</span>
+            </button>
+          )}
           <div data-tour="pay-methods" className="grid grid-cols-3 gap-2">
             {methods.map((m, i) => (
               <button

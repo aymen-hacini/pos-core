@@ -229,7 +229,7 @@ export const PRESETS: Record<BusinessType, Preset> = {
   },
   repair: {
     type: "repair",
-    modules: ["services", "inventory", "suppliers", "taxes"],
+    modules: ["services", "repairs", "inventory", "suppliers", "taxes"],
     vocabulary: { item: "service", staff: "technician", customer: "client" },
     roundingStep: 50,
     categories: [
@@ -298,7 +298,7 @@ export const PRESETS: Record<BusinessType, Preset> = {
   },
   phone: {
     type: "phone",
-    modules: ["services", "inventory", "barcode", "suppliers", "taxes"],
+    modules: ["services", "repairs", "inventory", "barcode", "suppliers", "taxes"],
     vocabulary: { item: "article", staff: "seller", customer: "client" },
     roundingStep: 50,
     categories: [

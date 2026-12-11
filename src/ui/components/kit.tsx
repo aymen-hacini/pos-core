@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type ButtonHTMLAttributes, type ComponentProps, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
-import { LayerContext, topLayer, useLayer } from "../shortcuts";
+import { LayerContext, useLayer } from "../shortcuts";
 import { play } from "../sound";
 import { useTranslation } from "react-i18next";
 import { formatDzd } from "../../core/money";
@@ -189,13 +189,13 @@ export function Toggle({ checked, onChange, label }: { checked: boolean; onChang
 }
 
 export function Modal({ title, onClose, children, footer, wide }: { title: string; onClose: () => void; children: ReactNode; footer?: ReactNode; wide?: boolean }) {
-  const depth = useLayer();
+  const { depth, isTop } = useLayer();
   const closeRef = useRef(onClose);
   closeRef.current = onClose;
   useEffect(() => {
     play("open");
     const h = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && depth === topLayer()) {
+      if (e.key === "Escape" && isTop()) {
         e.preventDefault();
         closeRef.current();
       }

@@ -19,7 +19,7 @@ export const ar: Dict = {
     status: "الحالة", actions: "إجراءات", today: "اليوم", optional: "اختياري", saved: "تم الحفظ",
   },
   nav: {
-    suppliers: "الموردون", guide: "الدليل", checkout: "البيع", sales: "المبيعات", shift: "صندوق اليوم", customers: "الزبائن", catalog: "الكتالوج", inventory: "المخزون", taxes: "الضرائب",
+    suppliers: "الموردون", repairs: "التصليحات", guide: "الدليل", checkout: "البيع", sales: "المبيعات", shift: "صندوق اليوم", customers: "الزبائن", catalog: "الكتالوج", inventory: "المخزون", taxes: "الضرائب",
     queue: "الطابور", appointments: "المواعيد", tables: "الطاولات", staff: "الفريق", reports: "التقارير", settings: "الإعدادات", audit: "السجل", lock: "قفل",
   },
   setup: {
@@ -32,6 +32,7 @@ export const ar: Dict = {
   lock: { title: "من أنت؟", enterPin: "أدخل رمزك السري", wrong: "رمز سري خاطئ" },
   checkout: {
     pickStaff: "اختر {{staff}}", anyone: "—", cart: "السلة", empty: "المس {{item}} لإضافته",
+    advance: "استعمال العربون ({{amount}})", advanceHint: "للزبون رصيد مسبق في حسابه.",
     pay: "الدفع", hold: "تعليق", held: "معلّقة", recall: "استرجاع", clear: "إفراغ",
     discount: "تخفيض", lineDiscount: "تخفيض على السطر", priceOverride: "تغيير السعر", customer: "الزبون",
     addCustomer: "إضافة زبون", noShift: "لا يوجد صندوق مفتوح", openShiftFirst: "افتح الصندوق لبدء البيع.",
@@ -150,6 +151,23 @@ export const ar: Dict = {
     soldByWeight: "يُباع بالوزن (السعر للكيلو)", plu: "رمز PLU في الميزان", pluHint: "رقم السلعة في الميزان، لقراءة ملصقاته.",
     scale: "ميزان الملصقات", scaleHint: "تبدأ ملصقات الميزان بإحدى هذه البادئات. اضبطها كما في الميزان.",
     prefixes: "البادئات", pluDigits: "عدد أرقام PLU", value: "يطبع الميزان", values: { weight: "الوزن (غرام)", price: "السعر (دينار)" },
+  },
+  repairs: {
+    title: "التصليحات", new: "تصليح جديد", search: "الرقم، الهاتف، الاسم، الجهاز، IMEI…", board: "اللوحة", history: "كل البطاقات",
+    empty: "لا توجد بطاقات تصليح.", ticket: "بطاقة", customer: "الزبون", phoneHint: "يُعثر على الزبون المعروف من رقم هاتفه.",
+    device: "الجهاز", devicePlaceholder: "Redmi Note 12، حاسوب HP، ساعة…", serial: "الرقم التسلسلي / IMEI", problem: "العطل المذكور",
+    accessories: "تُرك مع الجهاز", accessoriesPlaceholder: "شاحن، غلاف، شريحة…", estimate: "التكلفة التقديرية", promised: "جاهز يوم",
+    technician: "التقني", deposit: "العربون المدفوع", depositHint: "يُسجَّل في حساب الزبون ويُخصم عند الاستلام.",
+    createPrint: "إنشاء وطباعة الوصل", stage: "المرحلة", work: "الأعمال وقطع الغيار", noWork: "أضف العمل المنجز وقطع الغيار المستعملة.",
+    addWork: "أضف خدمة أو قطعة من الكتالوج…", historyTitle: "السجل", notePlaceholder: "أضف ملاحظة (اتصال بالزبون، قطعة مطلوبة…)",
+    charge: "التحصيل", printSlip: "طباعة الوصل", cancel: "إلغاء التصليح", sale: "البيع",
+    giveBack: "إرجاع العربون نقدًا ({{amount}})", depositOnAccount: "عربون {{amount}} في حساب الزبون",
+    status: { received: "مُستلم", diagnosing: "تشخيص", waiting_parts: "في انتظار قطعة", in_progress: "قيد التصليح", ready: "جاهز", delivered: "سُلِّم", cancelled: "ملغى" },
+    slip: {
+      title: "وصل إيداع", copy: "نسخة الورشة", number: "رقم", date: "التاريخ", customer: "الزبون", phone: "الهاتف", device: "الجهاز", serial: "الرقم التسلسلي",
+      problem: "العطل", accessories: "تُرك معه", estimate: "التكلفة التقديرية", deposit: "العربون المدفوع", promised: "جاهز يوم",
+      footer: "قدّم هذا الوصل لاستلام جهازك.",
+    },
   },
   serials: {
     toggle: "يُباع برقم تسلسلي / IMEI", warrantyMonths: "الضمان (بالأشهر)", warrantyHint: "0 = بلا ضمان.",
@@ -280,6 +298,13 @@ export const ar: Dict = {
   },
   audit: { title: "سجل التدقيق", who: "من", action: "الإجراء", entity: "العنصر" },
   errors: {
+    device_required: "حدد الجهاز",
+    problem_required: "صف العطل",
+    repair_closed: "هذا التصليح مغلق",
+    invalid_status: "مرحلة غير صالحة",
+    note_required: "الملاحظة فارغة",
+    too_many_lines: "أسطر كثيرة (50 على الأكثر)",
+    repair_customer_mismatch: "البيع ليس باسم زبون التصليح",
     serial_required: "أدخل الرقم التسلسلي / IMEI لكل وحدة",
     invalid_serial: "رقم تسلسلي غير صالح (من 3 إلى 40 حرفًا)",
     serial_twice: "هذا الرقم التسلسلي موجود في السلة",
@@ -409,6 +434,11 @@ export const ar: Dict = {
         new: "افتح بطاقة منتج (النوع «منتج»).", weighed: "فعّل «يُباع بالوزن» فيصبح السعر سعر الكيلو. ويُستعمل رمز PLU لقراءة ملصقات الميزان.",
         close: "أغلق.", sell: "في الصندوق، المس المنتج ثم أدخل الوزن (1,250) أو المبلغ المطلوب، أو امسح ملصق الميزان.",
         scale: "هنا تضبط صيغة الملصقات كما في ميزانك.",
+      },
+      repairs: {
+        title: "التصليحات", summary: "إيداع بعربون، متابعة بالمراحل، واستلام في الصندوق.",
+        add: "زبون يودع جهازًا: أنشئ بطاقته (الاختصار F2).", form: "الهاتف والجهاز وIMEI والعطل وما تُرك معه والتكلفة والعربون. ويُطبع وصل الإيداع مع نسخة تُلصق على الجهاز.",
+        close: "أغلق.", board: "ينتقل كل جهاز من عمود إلى آخر: مُستلم، تشخيص، انتظار قطعة، قيد التصليح، جاهز. والمواعيد المتجاوزة بالأحمر.",
       },
       serials: {
         title: "الرقم التسلسلي والضمان", summary: "IMEI عند البيع، والضمان يُعثر عليه بمسحة واحدة.",
