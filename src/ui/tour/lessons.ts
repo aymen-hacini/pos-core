@@ -209,6 +209,36 @@ export const LESSONS: Lesson[] = [
     ],
   },
   {
+    id: "preorders",
+    icon: "preorders",
+    needsModule: "preorders",
+    needsShift: true,
+    steps: [
+      { key: "add", screen: "preorders", target: "preorder-add", click: true },
+      { key: "form", target: "preorder-form" },
+      { key: "close", target: "modal-close", click: true },
+      { key: "production", target: "production" },
+    ],
+  },
+  {
+    id: "kitchen",
+    icon: "kitchen",
+    needsModule: "kitchen",
+    steps: [
+      { key: "send", screen: "checkout", target: "send-kitchen" },
+      { key: "board", screen: "kitchen", target: "kitchen-board" },
+    ],
+  },
+  {
+    id: "quotes",
+    icon: "quotes",
+    needsModule: "quotes",
+    steps: [
+      { key: "cart", screen: "checkout", target: "save-quote" },
+      { key: "list", screen: "quotes", target: "quote-list" },
+    ],
+  },
+  {
     id: "expiry",
     icon: "expiry",
     needsModule: "expiry",

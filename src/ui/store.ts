@@ -11,7 +11,7 @@ import { DEFAULT_PRINTER, type PrinterConfig } from "../printing/printer";
 import { applyLanguage } from "../i18n";
 import { play } from "./sound";
 
-export type Screen = "checkout" | "sales" | "shift" | "customers" | "catalog" | "inventory" | "tables" | "queue" | "appointments" | "repairs" | "suppliers" | "taxes" | "staff" | "reports" | "settings" | "audit" | "guide";
+export type Screen = "checkout" | "sales" | "shift" | "customers" | "catalog" | "inventory" | "tables" | "queue" | "appointments" | "repairs" | "quotes" | "kitchen" | "preorders" | "suppliers" | "taxes" | "staff" | "reports" | "settings" | "audit" | "guide";
 
 export interface Toast {
   id: number;
@@ -48,7 +48,7 @@ const ACTIONS_TO_CACHE: Action[] = [
   "sale.create", "sale.discount", "sale.price_override", "sale.void", "sale.refund", "sale.credit",
   "catalog.manage", "staff.manage", "customer.manage", "customer.repayment", "customer.adjust",
   "shift.open", "shift.close", "cash.move", "reports.view", "settings.manage", "audit.view",
-  "services.commissions.manage", "inventory.manage", "taxes.view", "tables.manage", "appointments.manage", "suppliers.manage", "repairs.manage",
+  "services.commissions.manage", "inventory.manage", "taxes.view", "tables.manage", "appointments.manage", "suppliers.manage", "repairs.manage", "quotes.manage", "kitchen.use", "preorders.manage",
 ];
 
 export const usePos = create<PosState>((set, get) => ({

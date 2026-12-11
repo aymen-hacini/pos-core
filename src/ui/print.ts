@@ -5,6 +5,15 @@ import { scopeShift } from "../core/reports";
 import { i18n } from "../i18n";
 import { staffEarnings, SERVICES_KEY } from "../modules/services";
 import { getRepair } from "../modules/repairs";
+import { getQuote } from "../modules/quotes";
+import { getKitchenOrder } from "../modules/kitchen";
+import { getPreorder, productionList } from "../modules/preorders";
+import { preorderSlip, productionSheet, type PreorderSlipLabels, type ProductionLabels } from "../printing/preorder";
+import { kitchenTicket, type KitchenTicketLabels } from "../printing/kitchen";
+import { renderQuoteHtml, type QuoteLabels } from "../printing/quote";
+import { formatDzd } from "../core/money";
+import { formatWeight } from "../core/weight";
+import { printHtml } from "./export";
 import { printBlocks } from "../printing/printer";
 import { repairSlip, type RepairSlipLabels } from "../printing/repair";
 import { customerStatement, saleReceipt, zReportReceipt, testPage, type ReceiptLabels, type ReceiptOptions } from "../printing/receipt";
@@ -93,5 +102,57 @@ export function printRepairSlip(ticketId: string) {
     const dir = o.lang === "ar" ? "rtl" : "ltr";
     await printBlocks(printer, repairSlip(shop, t, o, labels), { dir });
     await printBlocks(printer, repairSlip(shop, t, o, labels, true), { dir });
+  });
+}
+
+/** A4 quote / pro forma in the shop's language; the print dialog also saves it as PDF. */
+export function printQuote(quoteId: string) {
+  return run(async () => {
+    const shop = usePos.getState().shop;
+    const q = await getQuote(ctx(), quoteId);
+    if (!shop || !q) return;
+    const lang = shop.language;
+    const bundle = i18n.getResourceBundle(lang, "translation");
+    const money = (n: number) => formatDzd(n, shop.numerals, bundle.receipt.currency as string);
+    const qty = (l: { qty: number; grams: number | null }) => (l.grams ? formatWeight(l.grams, lang) : String(l.qty));
+    printHtml(renderQuoteHtml(shop, q, bundle.quotes.print as QuoteLabels, money, lang, qty));
+  });
+}
+
+/** Kitchen ticket, on the kitchen printer when one is set. Follows the shop language. */
+export function printKitchenTicket(orderId: string, opts: { added?: boolean } = {}) {
+  return run(async () => {
+    const { printer } = usePos.getState();
+    const order = await getKitchenOrder(ctx(), orderId);
+    if (!order) return;
+    const o = receiptOptions();
+    const labels = i18n.getResourceBundle(o.lang, "translation").kitchen.ticket as KitchenTicketLabels;
+    const cfg = printer.kitchen ? { ...printer, target: printer.kitchen } : printer;
+    await printBlocks(cfg, kitchenTicket(order, o, labels, opts), { dir: o.lang === "ar" ? "rtl" : "ltr" });
+  });
+}
+
+/** Pre-order slip for the customer, then the copy kept with the order. */
+export function printPreorderSlip(id: string) {
+  return run(async () => {
+    const { shop, printer } = usePos.getState();
+    const p = await getPreorder(ctx(), id);
+    if (!shop || !p) return;
+    const o = receiptOptions();
+    const labels = i18n.getResourceBundle(o.lang, "translation").preorders.slip as PreorderSlipLabels;
+    const dir = o.lang === "ar" ? "rtl" : "ltr";
+    await printBlocks(printer, preorderSlip(shop, p, o, labels), { dir });
+    await printBlocks(printer, preorderSlip(shop, p, o, labels, true), { dir });
+  });
+}
+
+/** The day's production list (what to make for the orders). */
+export function printProduction(day: string) {
+  return run(async () => {
+    const { printer } = usePos.getState();
+    const rows = await productionList(ctx(), day);
+    const o = receiptOptions();
+    const labels = i18n.getResourceBundle(o.lang, "translation").preorders.production as ProductionLabels;
+    await printBlocks(printer, productionSheet(day, rows, o, labels), { dir: o.lang === "ar" ? "rtl" : "ltr" });
   });
 }

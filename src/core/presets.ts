@@ -44,6 +44,8 @@ export interface Preset {
   variants?: { item: string; sizes: string[]; colors: { ar: string; fr: string }[] }[];
   /** Items sold with a serial number / IMEI, and their warranty in months. */
   serials?: { item: string; months: number }[];
+  /** Categories (French name) whose items are sent to the kitchen. */
+  kitchen?: string[];
 }
 
 const SAUCES: PresetOptionGroup["choices"] = [
@@ -167,9 +169,10 @@ export const PRESETS: Record<BusinessType, Preset> = {
   },
   restaurant: {
     type: "restaurant",
-    modules: ["tables", "tabs", "inventory", "suppliers", "taxes"],
+    modules: ["tables", "tabs", "inventory", "suppliers", "taxes", "kitchen"],
     vocabulary: { item: "item", staff: "waiter", customer: "customer" },
     roundingStep: 10,
+    kitchen: ["Sandwichs", "Plats"],
     categories: [
       { name_ar: "سندويتشات", name_fr: "Sandwichs", color: "#ea580c", items: [
         { name_ar: "سندويتش شاورما", name_fr: "Sandwich chawarma", kind: "product", price: 350 },
@@ -256,33 +259,64 @@ export const PRESETS: Record<BusinessType, Preset> = {
   },
   hardware: {
     type: "hardware",
-    modules: ["inventory", "barcode", "suppliers", "taxes"],
+    modules: ["inventory", "barcode", "suppliers", "taxes", "quotes"],
     vocabulary: { item: "article", staff: "seller", customer: "client" },
     roundingStep: 10,
     categories: [
-      { name_ar: "عدّة", name_fr: "Outillage", color: "#ea580c", items: [] },
-      { name_ar: "كهرباء", name_fr: "Électricité", color: "#ca8a04", items: [] },
-      { name_ar: "سباكة", name_fr: "Plomberie", color: "#2563eb", items: [] },
-      { name_ar: "دهان", name_fr: "Peinture", color: "#16a34a", items: [] },
-      { name_ar: "براغي ومسامير", name_fr: "Visserie", color: "#64748b", items: [] },
+      { name_ar: "عدّة", name_fr: "Outillage", color: "#ea580c", items: [
+        { name_ar: "مطرقة", name_fr: "Marteau", kind: "product", price: 800 },
+        { name_ar: "طقم مفكات", name_fr: "Jeu de tournevis", kind: "product", price: 1200 },
+        { name_ar: "مثقب كهربائي", name_fr: "Perceuse", kind: "product", price: 9500 },
+      ] },
+      { name_ar: "كهرباء", name_fr: "Électricité", color: "#ca8a04", items: [
+        { name_ar: "كابل 2.5 مم (متر)", name_fr: "Câble 2,5 mm² (m)", kind: "product", price: 120 },
+        { name_ar: "قاطع 16 أمبير", name_fr: "Disjoncteur 16 A", kind: "product", price: 650 },
+        { name_ar: "مصباح LED", name_fr: "Ampoule LED", kind: "product", price: 250 },
+      ] },
+      { name_ar: "سباكة", name_fr: "Plomberie", color: "#2563eb", items: [
+        { name_ar: "حنفية", name_fr: "Robinet", kind: "product", price: 1800 },
+        { name_ar: "أنبوب PVC", name_fr: "Tube PVC", kind: "product", price: 450 },
+      ] },
+      { name_ar: "دهان", name_fr: "Peinture", color: "#16a34a", items: [
+        { name_ar: "دهان 5 كغ", name_fr: "Peinture 5 kg", kind: "product", price: 2800 },
+        { name_ar: "فرشاة", name_fr: "Pinceau", kind: "product", price: 250 },
+      ] },
+      { name_ar: "براغي ومسامير", name_fr: "Visserie", color: "#64748b", items: [
+        { name_ar: "علبة براغي", name_fr: "Boîte de vis", kind: "product", price: 300 },
+        { name_ar: "دسارات", name_fr: "Chevilles", kind: "product", price: 200 },
+      ] },
     ],
   },
   autoparts: {
     type: "autoparts",
-    modules: ["inventory", "barcode", "suppliers", "taxes"],
+    modules: ["inventory", "barcode", "suppliers", "taxes", "quotes"],
     vocabulary: { item: "article", staff: "seller", customer: "client" },
     roundingStep: 10,
     categories: [
-      { name_ar: "زيوت وسوائل", name_fr: "Huiles et liquides", color: "#ca8a04", items: [] },
-      { name_ar: "فلاتر", name_fr: "Filtres", color: "#2563eb", items: [] },
-      { name_ar: "مكابح", name_fr: "Freinage", color: "#dc2626", items: [] },
-      { name_ar: "كهرباء السيارة", name_fr: "Électricité auto", color: "#7c3aed", items: [] },
-      { name_ar: "دراجات نارية", name_fr: "Moto", color: "#16a34a", items: [] },
+      { name_ar: "زيوت وسوائل", name_fr: "Huiles et liquides", color: "#ca8a04", items: [
+        { name_ar: "زيت محرك 5 ل", name_fr: "Huile moteur 5 L", kind: "product", price: 4200 },
+        { name_ar: "سائل التبريد", name_fr: "Liquide de refroidissement", kind: "product", price: 900 },
+      ] },
+      { name_ar: "فلاتر", name_fr: "Filtres", color: "#2563eb", items: [
+        { name_ar: "فلتر زيت", name_fr: "Filtre à huile", kind: "product", price: 800 },
+        { name_ar: "فلتر هواء", name_fr: "Filtre à air", kind: "product", price: 1200 },
+      ] },
+      { name_ar: "مكابح", name_fr: "Freinage", color: "#dc2626", items: [
+        { name_ar: "طقم وسادات الفرامل", name_fr: "Plaquettes de frein", kind: "product", price: 3500 },
+      ] },
+      { name_ar: "كهرباء السيارة", name_fr: "Électricité auto", color: "#7c3aed", items: [
+        { name_ar: "بطارية 70 أمبير", name_fr: "Batterie 70 Ah", kind: "product", price: 14500 },
+        { name_ar: "شمعة إشعال", name_fr: "Bougie d'allumage", kind: "product", price: 600 },
+      ] },
+      { name_ar: "دراجات نارية", name_fr: "Moto", color: "#16a34a", items: [
+        { name_ar: "خوذة", name_fr: "Casque", kind: "product", price: 6500 },
+        { name_ar: "سلسلة دراجة", name_fr: "Chaîne moto", kind: "product", price: 2800 },
+      ] },
     ],
   },
   bakery: {
     type: "bakery",
-    modules: ["inventory", "suppliers", "taxes"],
+    modules: ["inventory", "suppliers", "taxes", "preorders"],
     vocabulary: { item: "product", staff: "seller", customer: "client" },
     roundingStep: 5,
     categories: [
@@ -295,6 +329,8 @@ export const PRESETS: Record<BusinessType, Preset> = {
         { name_ar: "كرواسون", name_fr: "Croissant", kind: "product", price: 50 },
         { name_ar: "بان أو شوكولا", name_fr: "Pain au chocolat", kind: "product", price: 60 },
         { name_ar: "مقروط", name_fr: "Makrout", kind: "product", price: 40 },
+        { name_ar: "كعكة عيد ميلاد", name_fr: "Gâteau d'anniversaire", kind: "product", price: 3500 },
+        { name_ar: "ميني بيتزا", name_fr: "Mini-pizza", kind: "product", price: 30 },
       ] },
     ],
   },

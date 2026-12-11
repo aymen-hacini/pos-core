@@ -17,6 +17,8 @@ export interface PrinterConfig {
   /** Open the cash drawer on cash sales. */
   drawer: boolean;
   autoPrint: boolean;
+  /** Kitchen tickets go here (restaurants); null: the receipt printer. */
+  kitchen?: PrinterTarget | null;
 }
 
 export const DEFAULT_PRINTER: PrinterConfig = {
