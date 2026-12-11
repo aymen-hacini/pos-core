@@ -29,6 +29,8 @@ export interface ReceiptLabels {
   cashier: string;
   customer: string;
   staff: string;
+  serial: string;
+  warranty: string;
   subtotal: string;
   discount: string;
   rounding: string;
@@ -130,6 +132,13 @@ export function saleReceipt(
     for (const opt of l.options ?? []) {
       const name = optionName(opt.name, o.lang);
       b.push(opt.price ? { type: "row", left: `  + ${name}`, right: money(opt.price, o), size: "s" } : { type: "text", text: `  + ${name}`, size: "s" });
+    }
+    for (const sn of l.serials ?? []) {
+      b.push({ type: "text", text: `${o.labels.serial}: ${sn.serial}`, size: "s" });
+      if (sn.warranty_until) {
+        const [y, m, d] = sn.warranty_until.split("-");
+        b.push({ type: "text", text: `${label(o, "warranty")}: ${d}/${m}/${y}`, size: "s" });
+      }
     }
     if (qty > 1) b.push({ type: "text", text: `${qty} × ${money(l.unit_price, o)}`, size: "s" });
     if (l.grams != null && l.price_per_kg != null) {

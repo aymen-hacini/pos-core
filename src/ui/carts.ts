@@ -21,6 +21,8 @@ export interface CartLine {
   scalePrice?: number;
   /** Options and extras picked for this line; their prices are already in listPrice. */
   options?: PickedOption[];
+  /** Serial number / IMEI of the unit (qty stays 1). */
+  serial?: string;
 }
 
 export interface Cart {

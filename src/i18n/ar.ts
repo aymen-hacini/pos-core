@@ -151,6 +151,14 @@ export const ar: Dict = {
     scale: "ميزان الملصقات", scaleHint: "تبدأ ملصقات الميزان بإحدى هذه البادئات. اضبطها كما في الميزان.",
     prefixes: "البادئات", pluDigits: "عدد أرقام PLU", value: "يطبع الميزان", values: { weight: "الوزن (غرام)", price: "السعر (دينار)" },
   },
+  serials: {
+    toggle: "يُباع برقم تسلسلي / IMEI", warrantyMonths: "الضمان (بالأشهر)", warrantyHint: "0 = بلا ضمان.",
+    add: "إضافة", serial: "الرقم التسلسلي أو IMEI", sn: "S/N", hint: "امسح الرمز الشريطي للعلبة أو اكتب الرقم (‎*#06#‎ على الهاتف).",
+    imeiCheck: "هذا الرقم لا يجتاز فحص IMEI: تحقق منه.", warrantyUntil: "الضمان حتى {{date}}", noWarranty: "بلا ضمان",
+    check: "التحقق من الضمان", searchPlaceholder: "الرقم التسلسلي أو IMEI (يكفي جزء منه)", notFound: "لا توجد عملية بيع بهذا الرقم.",
+    soldOn: "بيع في {{date}} · التذكرة {{number}}", covered: "مضمون حتى {{date}}", expired: "انتهى الضمان في {{date}}",
+    find: "بحث", openSale: "عرض البيع", status: { refunded: "مُسترجع", voided: "بيع ملغى" },
+  },
   variants: {
     title: "المقاسات والألوان", count: "المقاسات والألوان: {{count}}", add: "إضافة",
     hint: "بطاقة لكل مقاس ولون، ولكل منها سعره ورمزه الشريطي ومخزونه.", saveFirst: "احفظ الصنف أولًا.",
@@ -272,6 +280,14 @@ export const ar: Dict = {
   },
   audit: { title: "سجل التدقيق", who: "من", action: "الإجراء", entity: "العنصر" },
   errors: {
+    serial_required: "أدخل الرقم التسلسلي / IMEI لكل وحدة",
+    invalid_serial: "رقم تسلسلي غير صالح (من 3 إلى 40 حرفًا)",
+    serial_twice: "هذا الرقم التسلسلي موجود في السلة",
+    serial_already_sold: "سبق بيع هذا الرقم التسلسلي ({{serial}})",
+    no_serial_for_item: "هذا الصنف لا يُباع برقم تسلسلي",
+    invalid_warranty: "ضمان غير صالح (من 0 إلى 120 شهرًا)",
+    serials_for_products: "الرقم التسلسلي خاص بالمنتجات",
+    serials_not_for_weighed: "المنتج الذي يُباع بالوزن لا يمكن أن يكون له رقم تسلسلي",
     pick_variant: "اختر المقاس أو اللون",
     too_many_variants: "تركيبات كثيرة (200 على الأكثر)",
     variant_needs_size_or_color: "تحتاج كل تركيبة إلى مقاس أو لون",
@@ -321,7 +337,7 @@ export const ar: Dict = {
   },
   receipt: {
     receipt: "تذكرة", refund: "استرجاع", voided: "ملغاة", reprint: "نسخة", number: "الرقم", date: "التاريخ",
-    cashier: "أمين الصندوق", customer: "الزبون", staff: "بواسطة", subtotal: "المجموع الفرعي", discount: "تخفيض", rounding: "تقريب",
+    cashier: "أمين الصندوق", customer: "الزبون", staff: "بواسطة", serial: "الرقم التسلسلي", warranty: "الضمان حتى", subtotal: "المجموع الفرعي", discount: "تخفيض", rounding: "تقريب",
     total: "المجموع", cash: "نقدًا", transfer: "تحويل", credit: "كريدي", tendered: "المستلم", change: "الباقي",
     balance: "رصيد الزبون", thanks: "شكرًا لزيارتكم!", currency: "دج", zReport: "تقرير Z", shift: "الصندوق",
     openedAt: "الفتح", closedAt: "الإغلاق", openedBy: "فتحه", closedBy: "أغلقه", sales: "المبيعات",
@@ -393,6 +409,12 @@ export const ar: Dict = {
         new: "افتح بطاقة منتج (النوع «منتج»).", weighed: "فعّل «يُباع بالوزن» فيصبح السعر سعر الكيلو. ويُستعمل رمز PLU لقراءة ملصقات الميزان.",
         close: "أغلق.", sell: "في الصندوق، المس المنتج ثم أدخل الوزن (1,250) أو المبلغ المطلوب، أو امسح ملصق الميزان.",
         scale: "هنا تضبط صيغة الملصقات كما في ميزانك.",
+      },
+      serials: {
+        title: "الرقم التسلسلي والضمان", summary: "IMEI عند البيع، والضمان يُعثر عليه بمسحة واحدة.",
+        new: "افتح بطاقة منتج (النوع «منتج»).", field: "فعّل «يُباع برقم تسلسلي / IMEI» وحدد مدة الضمان بالأشهر.",
+        close: "أغلق.", sell: "في الصندوق، يطلب الصنف رقمه التسلسلي: امسح العلبة. وتطبع التذكرة الرقم ونهاية الضمان.",
+        check: "عاد زبون؟ تحقق من الضمان هنا بالرقم: التاريخ والتذكرة والزبون.",
       },
       variants: {
         title: "المقاسات والألوان", summary: "موديل واحد بكل مقاساته وألوانه، ولكل منها مخزونه.",

@@ -159,6 +159,10 @@ export async function setupShop(ctx: PosContext, input: SetupInput): Promise<{ o
           }
         }
       }
+      for (const r of preset.serials ?? []) {
+        const itemId = itemIds.get(r.item);
+        if (itemId) await tx.execute("INSERT INTO item_serial_rule (item_id, warranty_months, updated_at) VALUES (?, ?, ?)", [itemId, r.months, now]);
+      }
       let groupOrder = 0;
       for (const g of preset.optionGroups ?? []) {
         const groupId = newId();

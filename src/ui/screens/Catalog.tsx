@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { deleteCategory, deleteItem, findItemByBarcode, itemName, listCategories, listItems, saveCategory, saveItem, type Category, type Item } from "../../core/catalog";
 import { getItemPhoto, photoMap, setItemPhoto } from "../../core/photos";
 import { itemOptionGroups, listOptionGroups, setItemOptionGroups, type OptionGroup } from "../../core/options";
+import { serialRules, setSerialRule } from "../../core/serials";
 import { variantIndex } from "../../core/variants";
 import { setWeighed, weighedMap } from "../../core/weight";
 import { BARCODE_KEY, isValidGs1, nextInternalBarcode, normalizeBarcode } from "../../modules/barcode";
@@ -164,6 +165,9 @@ function ItemEditor({ value, categories, groups, variantCount, onVariants, onClo
   const set = <K extends keyof typeof v>(k: K, val: (typeof v)[K]) => setV({ ...v, [k]: val });
   const [savedGroups] = useLoad(async () => (value.id ? (await itemOptionGroups(ctx().db, value.id)).map((g) => g.id) : []), [value.id]);
   const [pickedGroups, setPickedGroups] = useState<string[] | null>(null);
+  const [savedSerial] = useLoad(async () => (value.id ? (await serialRules(ctx())).get(value.id) : undefined), [value.id]);
+  const [serial, setSerial] = useState<{ on: boolean; months: number } | null>(null);
+  const sr = serial ?? { on: savedSerial !== undefined, months: savedSerial ?? 12 };
   const itemGroups = pickedGroups ?? savedGroups ?? [];
   const toggleGroup = (id: string) => setPickedGroups(itemGroups.includes(id) ? itemGroups.filter((g) => g !== id) : [...itemGroups, id]);
 
@@ -183,6 +187,10 @@ function ItemEditor({ value, categories, groups, variantCount, onVariants, onClo
               const wantWeighed = v.kind === "product" && w.on;
               if (wantWeighed !== (savedWeight !== undefined) || (wantWeighed && w.plu !== (savedWeight ?? ""))) {
                 await setWeighed(ctx(), actor(), id, { weighed: wantWeighed, plu: w.plu });
+              }
+              const wantSerial = v.kind === "product" && !wantWeighed && sr.on;
+              if (serial && (wantSerial !== (savedSerial !== undefined) || (wantSerial && sr.months !== savedSerial))) {
+                await setSerialRule(ctx(), actor(), id, { on: wantSerial, warrantyMonths: sr.months });
               }
               if (pickedGroups && pickedGroups.join() !== (savedGroups ?? []).join()) {
                 await setItemOptionGroups(ctx(), actor(), id, wantWeighed ? [] : pickedGroups);
@@ -250,6 +258,12 @@ function ItemEditor({ value, categories, groups, variantCount, onVariants, onClo
             </div>
           )}
         </div>
+        {v.kind === "product" && !w.on && (
+          <div data-tour="serial-field" className="grid grid-cols-2 items-end gap-3">
+            <Toggle checked={sr.on} onChange={(on) => setSerial({ ...sr, on })} label={t("serials.toggle")} />
+            {sr.on && <Field label={t("serials.warrantyMonths")} hint={t("serials.warrantyHint")}><MoneyInput value={sr.months} onChange={(n) => setSerial({ ...sr, months: Math.max(0, Math.min(120, n ?? 0)) })} /></Field>}
+          </div>
+        )}
         {v.kind === "product" && !w.on && (
           <div data-tour="variants-field" className="flex items-center justify-between gap-3 rounded-xl bg-surface px-3 py-2.5">
             <div className="min-w-0">

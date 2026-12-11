@@ -42,6 +42,8 @@ export interface Preset {
   optionGroups?: PresetOptionGroup[];
   /** Starter sizes and colours, by the model's French name. */
   variants?: { item: string; sizes: string[]; colors: { ar: string; fr: string }[] }[];
+  /** Items sold with a serial number / IMEI, and their warranty in months. */
+  serials?: { item: string; months: number }[];
 }
 
 const SAUCES: PresetOptionGroup["choices"] = [
@@ -300,8 +302,14 @@ export const PRESETS: Record<BusinessType, Preset> = {
     vocabulary: { item: "article", staff: "seller", customer: "client" },
     roundingStep: 50,
     categories: [
-      { name_ar: "هواتف", name_fr: "Téléphones", color: "#2563eb", items: [] },
-      { name_ar: "إكسسوارات", name_fr: "Accessoires", color: "#7c3aed", items: [] },
+      { name_ar: "هواتف", name_fr: "Téléphones", color: "#2563eb", items: [
+        { name_ar: "هاتف ذكي", name_fr: "Smartphone", kind: "product", price: 30000 },
+        { name_ar: "هاتف بسيط", name_fr: "Téléphone simple", kind: "product", price: 3500 },
+      ] },
+      { name_ar: "إكسسوارات", name_fr: "Accessoires", color: "#7c3aed", items: [
+        { name_ar: "شاحن", name_fr: "Chargeur", kind: "product", price: 1200 },
+        { name_ar: "واقي شاشة", name_fr: "Verre trempé", kind: "product", price: 500 },
+      ] },
       { name_ar: "تصليح", name_fr: "Réparations", color: "#ea580c", items: [
         { name_ar: "تغيير الشاشة", name_fr: "Changement d'écran", kind: "service", price: 3000 },
         { name_ar: "تغيير البطارية", name_fr: "Changement de batterie", kind: "service", price: 1500 },
@@ -309,6 +317,7 @@ export const PRESETS: Record<BusinessType, Preset> = {
       ] },
       { name_ar: "تعبئة الرصيد", name_fr: "Flexy et recharges", color: "#16a34a", items: [] },
     ],
+    serials: [{ item: "Smartphone", months: 12 }, { item: "Téléphone simple", months: 6 }],
   },
   clothing: {
     type: "clothing",

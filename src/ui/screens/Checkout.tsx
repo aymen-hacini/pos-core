@@ -7,6 +7,7 @@ import { holdCart, listHeldCarts, recallCart } from "../../core/held";
 import { quickCashOptions } from "../../core/money";
 import { PRESETS } from "../../core/presets";
 import { computeTotals, createSale, weighPrice, type PaymentInput, type PaymentMethod } from "../../core/sales";
+import { serialRules } from "../../core/serials";
 import { variantIndex } from "../../core/variants";
 import { itemOptionsMap, listOptionGroups, type OptionGroup } from "../../core/options";
 import { findItemByPlu, formatWeight, getScaleConfig, parseScaleBarcode, parseWeightInput, weighedMap } from "../../core/weight";
@@ -23,6 +24,7 @@ import { Icon } from "../components/icons";
 import { PhotoPicker } from "../components/PhotoPicker";
 import { OptionsDialog, optionsLine, type PickedOption } from "../options";
 import { VariantPicker } from "../variants";
+import { SerialDialog } from "../serials";
 import { useHotkeys } from "../shortcuts";
 import { play } from "../sound";
 import { printSale } from "../print";
@@ -54,6 +56,8 @@ export function Checkout() {
   const [choosing, setChoosing] = useState<{ item: Item; groups: OptionGroup[] } | null>(null);
   const [variants] = useLoad(() => variantIndex(ctx()), []);
   const [pickingVariant, setPickingVariant] = useState<Item | null>(null);
+  const [serialRule] = useLoad(() => serialRules(ctx()), []);
+  const [askSerial, setAskSerial] = useState<Item | null>(null);
   const [photos, reloadPhotos] = useLoad(() => photoMap(ctx().db), []);
   const [staff] = useLoad(() => listStaff(ctx()), []);
   const workers = staff ?? [];
@@ -146,9 +150,20 @@ export function Checkout() {
   const missingStaff = servicesOn && cart.lines.some((l) => l.kind === "service" && !l.staffId);
   const lastLine = cart.lines[cart.lines.length - 1];
 
-  const add = (item: Item, weight?: { grams: number } | { price: number }, options?: PickedOption[]) => {
+  const add = (item: Item, weight?: { grams: number } | { price: number }, options?: PickedOption[], serial?: string) => {
     if (weighed?.has(item.id) && !weight) { play("tap"); return setWeighing(item); }
     if (variants?.models.get(item.id)) { play("tap"); return setPickingVariant(item); }
+    if (serialRule?.has(item.id)) {
+      if (!serial) { play("tap"); return setAskSerial(item); }
+      // One line per unit sold by serial: never merged, quantity stays 1.
+      if (cart.lines.some((l) => l.serial === serial)) return usePos.getState().toast("error", t("errors.serial_twice"));
+      setLastSale(null);
+      play("add");
+      const key = crypto.randomUUID();
+      setCart((c) => ({ ...c, lines: [...c.lines, { key, itemId: item.id, name_ar: item.name_ar, name_fr: item.name_fr, kind: item.kind, listPrice: item.price, unitPrice: item.price, qty: 1, discount: 0, staffId: servicesOn ? currentStaff : null, serial }] }));
+      setTimeout(() => { setFlashKey(key); cartEnd.current?.scrollIntoView({ block: "nearest" }); }, 0);
+      return;
+    }
     const groupIds = optionMap?.get(item.id);
     if (groupIds?.length && !options) {
       const groups = groupIds.map((id) => optionGroups?.find((g) => g.id === id)).filter((g): g is OptionGroup => !!g && g.choices.length > 0);
@@ -213,7 +228,7 @@ export function Checkout() {
     setCart((c) => ({ ...c, lines: c.lines.map((l) => (l.key === key ? { ...l, ...patch } : l)) }));
   const removeLine = (key: string) => { play("remove"); setCart((c) => ({ ...c, lines: c.lines.filter((l) => l.key !== key) })); };
   const bumpQty = (l: CartLine, d: number) => {
-    if (l.grams !== undefined) return d < 0 ? removeLine(l.key) : undefined; // weighed: weigh again instead
+    if (l.grams !== undefined || l.serial) return d < 0 ? removeLine(l.key) : undefined; // weighed or serial: one unit per line
     if (l.qty + d <= 0) return removeLine(l.key);
     play(d > 0 ? "add" : "remove");
     setLine(l.key, { qty: l.qty + d, discount: Math.min(l.discount, (l.qty + d) * l.unitPrice) });
@@ -423,6 +438,7 @@ export function Checkout() {
                     <button data-tour={idx === 0 ? "line-edit" : undefined} className="min-w-0 flex-1 text-start" onClick={() => { play("tap"); setEditing(l); }}>
                       <div className="truncate font-semibold">{lang === "ar" ? l.name_ar : l.name_fr}</div>
                       {l.options?.length ? <div className="text-xs leading-snug text-brand-700">{optionsLine(l.options, lang)}</div> : null}
+                      {l.serial && <div className="num text-xs text-brand-700" dir="ltr">{t("serials.sn")} {l.serial}</div>}
                       <div className="num text-xs text-muted">
                         {l.grams !== undefined
                           ? <>{formatWeight(l.grams, lang)} × {money(l.perKg ?? 0)}/{t("weight.kg")}</>
@@ -436,12 +452,12 @@ export function Checkout() {
                     </button>
                     <div className="flex flex-col items-end gap-1">
                       <span className="num font-bold">{money(l.qty * l.unitPrice - l.discount)}</span>
-                      {l.grams === undefined && <div data-tour={idx === 0 ? "line-qty" : undefined} className="flex items-center rounded-full bg-surface" dir="ltr">
+                      {l.grams === undefined && !l.serial && <div data-tour={idx === 0 ? "line-qty" : undefined} className="flex items-center rounded-full bg-surface" dir="ltr">
                         <button aria-label="−" className="grid size-7 place-items-center rounded-full text-lg leading-none hover:bg-line" onClick={() => bumpQty(l, -1)}>−</button>
                         <span className="num w-6 text-center text-sm font-bold">{l.qty}</span>
                         <button aria-label="+" className="grid size-7 place-items-center rounded-full text-lg leading-none hover:bg-line" onClick={() => bumpQty(l, 1)}>+</button>
                       </div>}
-                      {l.grams !== undefined && <button aria-label={t("common.delete")} className="grid size-7 place-items-center rounded-full text-muted hover:bg-line" onClick={() => removeLine(l.key)}>×</button>}
+                      {(l.grams !== undefined || l.serial) && <button aria-label={t("common.delete")} className="grid size-7 place-items-center rounded-full text-muted hover:bg-line" onClick={() => removeLine(l.key)}>×</button>}
                     </div>
                   </div>
                 </li>
@@ -500,6 +516,7 @@ export function Checkout() {
                   itemId: l.itemId, qty: l.qty, unitPrice: l.unitPrice !== l.listPrice ? l.unitPrice : undefined, discount: l.discount || undefined, staffId: l.staffId,
                   ...(l.scalePrice !== undefined ? { scalePrice: l.scalePrice } : l.grams !== undefined ? { grams: l.grams } : {}),
                   ...(l.options?.length ? { options: l.options.map((o) => o.id) } : {}),
+                  ...(l.serial ? { serials: [l.serial] } : {}),
                 })),
                 discount: cart.discount || undefined,
                 customerId: cart.customer?.id ?? null,
@@ -565,6 +582,14 @@ export function Checkout() {
           item={weighing}
           onClose={() => setWeighing(null)}
           onWeighed={(w) => { const it = weighing; setWeighing(null); add(it, w); }}
+        />
+      )}
+      {askSerial && (
+        <SerialDialog
+          item={askSerial}
+          warrantyMonths={serialRule?.get(askSerial.id) ?? 0}
+          onClose={() => setAskSerial(null)}
+          onSerial={(sn) => { const it = askSerial; setAskSerial(null); add(it, undefined, undefined, sn); }}
         />
       )}
       {pickingVariant && (

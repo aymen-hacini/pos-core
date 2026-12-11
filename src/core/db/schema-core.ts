@@ -425,3 +425,31 @@ CREATE TABLE item_variant (
 );
 CREATE INDEX item_variant_parent ON item_variant(parent_id);
 `;
+
+/**
+ * Serial numbers, IMEI and warranty (phones, electronics, tools). An item with
+ * a rule asks for one serial per unit at the checkout; each sale line keeps
+ * its serials and the warranty end date, so a customer coming back can be
+ * found by the serial alone.
+ */
+export const CORE_SCHEMA_V6 = /* sql */ `
+CREATE TABLE item_serial_rule (
+  item_id TEXT PRIMARY KEY REFERENCES item(id),
+  warranty_months INTEGER NOT NULL DEFAULT 0 CHECK (warranty_months BETWEEN 0 AND 120),
+  updated_at TEXT NOT NULL
+);
+
+CREATE TABLE sale_line_serial (
+  id TEXT PRIMARY KEY,
+  line_id TEXT NOT NULL REFERENCES sale_line(id),
+  serial TEXT NOT NULL CHECK (length(serial) BETWEEN 3 AND 40),
+  warranty_until TEXT,
+  position INTEGER NOT NULL
+);
+CREATE INDEX sale_line_serial_line ON sale_line_serial(line_id);
+CREATE INDEX sale_line_serial_serial ON sale_line_serial(serial);
+CREATE TRIGGER sale_line_serial_append_only_u BEFORE UPDATE ON sale_line_serial
+BEGIN SELECT RAISE(ABORT, 'sale_line_serial is append-only'); END;
+CREATE TRIGGER sale_line_serial_append_only_d BEFORE DELETE ON sale_line_serial
+BEGIN SELECT RAISE(ABORT, 'sale_line_serial is append-only'); END;
+`;

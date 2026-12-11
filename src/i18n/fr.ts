@@ -149,6 +149,14 @@ export const fr = {
     scale: "Balance à étiquettes", scaleHint: "Les étiquettes de la balance commencent par un de ces préfixes. Réglez comme sur la balance.",
     prefixes: "Préfixes", pluDigits: "Chiffres du PLU", value: "La balance imprime", values: { weight: "le poids (grammes)", price: "le prix (dinars)" },
   },
+  serials: {
+    toggle: "Vendu avec n° de série / IMEI", warrantyMonths: "Garantie (mois)", warrantyHint: "0 = sans garantie.",
+    add: "Ajouter", serial: "N° de série ou IMEI", sn: "S/N", hint: "Scannez le code-barres de la boîte ou tapez le numéro (*#06# sur le téléphone).",
+    imeiCheck: "Ce numéro ne passe pas le contrôle IMEI : vérifiez-le.", warrantyUntil: "Garantie jusqu'au {{date}}", noWarranty: "Sans garantie",
+    check: "Vérifier une garantie", searchPlaceholder: "N° de série ou IMEI (une partie suffit)", notFound: "Aucune vente avec ce numéro.",
+    soldOn: "Vendu le {{date}} · ticket {{number}}", covered: "Sous garantie jusqu'au {{date}}", expired: "Garantie finie le {{date}}",
+    find: "Chercher", openSale: "Voir la vente", status: { refunded: "Remboursé", voided: "Vente annulée" },
+  },
   variants: {
     title: "Tailles et couleurs", count: "Variantes : {{count}}", add: "Ajouter",
     hint: "Une fiche par taille et couleur, chacune avec son prix, son code-barres et son stock.", saveFirst: "Enregistrez d'abord l'article.",
@@ -270,6 +278,14 @@ export const fr = {
   },
   audit: { title: "Journal d'audit", who: "Qui", action: "Action", entity: "Élément" },
   errors: {
+    serial_required: "Indiquez le n° de série / IMEI de chaque article",
+    invalid_serial: "N° de série invalide (3 à 40 caractères)",
+    serial_twice: "Ce n° de série est déjà dans le panier",
+    serial_already_sold: "Ce n° de série a déjà été vendu ({{serial}})",
+    no_serial_for_item: "Cet article ne se vend pas avec un n° de série",
+    invalid_warranty: "Garantie invalide (0 à 120 mois)",
+    serials_for_products: "Le n° de série est réservé aux produits",
+    serials_not_for_weighed: "Un produit vendu au poids ne peut pas avoir de n° de série",
     pick_variant: "Choisissez la taille ou la couleur",
     too_many_variants: "Trop de combinaisons (200 au plus)",
     variant_needs_size_or_color: "Chaque variante a besoin d'une taille ou d'une couleur",
@@ -319,7 +335,7 @@ export const fr = {
   },
   receipt: {
     receipt: "Ticket", refund: "Remboursement", voided: "ANNULÉ", reprint: "Duplicata", number: "N°", date: "Date",
-    cashier: "Caissier", customer: "Client", staff: "Par", subtotal: "Sous-total", discount: "Remise", rounding: "Arrondi",
+    cashier: "Caissier", customer: "Client", staff: "Par", serial: "N° de série", warranty: "Garantie jusqu'au", subtotal: "Sous-total", discount: "Remise", rounding: "Arrondi",
     total: "TOTAL", cash: "Espèces", transfer: "Virement", credit: "Crédit", tendered: "Reçu", change: "Rendu",
     balance: "Solde client", thanks: "Merci de votre visite !", currency: "DA", zReport: "RAPPORT Z", shift: "Caisse",
     openedAt: "Ouverture", closedAt: "Fermeture", openedBy: "Ouvert par", closedBy: "Fermé par", sales: "Ventes",
@@ -391,6 +407,12 @@ export const fr = {
         new: "Ouvrez la fiche d'un produit (type « Produit »).", weighed: "Cochez « Vendu au poids » : le prix devient le prix au kilo. Le code PLU sert à lire les étiquettes de la balance.",
         close: "Fermez.", sell: "À la caisse, touchez le produit : tapez le poids (1,250) ou le montant demandé. Ou scannez l'étiquette de la balance.",
         scale: "Ici, réglez le format des étiquettes comme sur votre balance.",
+      },
+      serials: {
+        title: "N° de série et garantie", summary: "IMEI à la vente, garantie retrouvée en un scan.",
+        new: "Ouvrez la fiche d'un produit (type « Produit »).", field: "Cochez « Vendu avec n° de série / IMEI » et indiquez la garantie en mois.",
+        close: "Fermez.", sell: "À la caisse, l'article demande son n° de série : scannez la boîte. Le ticket imprime le numéro et la fin de garantie.",
+        check: "Un client revient ? Vérifiez ici la garantie avec le numéro : date, ticket, client.",
       },
       variants: {
         title: "Tailles et couleurs", summary: "Un modèle, toutes ses tailles et couleurs, chacune avec son stock.",
