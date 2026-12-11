@@ -17,7 +17,7 @@ export const fr = {
     status: "Statut", actions: "Actions", today: "Aujourd'hui", optional: "facultatif", saved: "Enregistré",
   },
   nav: {
-    suppliers: "Fournisseurs", repairs: "Réparations", guide: "Guide", checkout: "Caisse", sales: "Ventes", shift: "Caisse du jour", customers: "Clients", catalog: "Catalogue", inventory: "Stock", taxes: "Impôts",
+    suppliers: "Fournisseurs", repairs: "Réparations", quotes: "Devis", guide: "Guide", checkout: "Caisse", sales: "Ventes", shift: "Caisse du jour", customers: "Clients", catalog: "Catalogue", inventory: "Stock", taxes: "Impôts",
     queue: "File", appointments: "Rendez-vous", tables: "Tables", staff: "Équipe", reports: "Rapports", settings: "Paramètres", audit: "Journal", lock: "Verrouiller",
   },
   setup: {
@@ -167,6 +167,24 @@ export const fr = {
       footer: "Présentez ce bon pour récupérer votre appareil.",
     },
   },
+  quotes: {
+    title: "Devis et proformas", short: "Devis", new: "Nouveau devis", search: "N°, client, téléphone…",
+    howTo: "Un devis se prépare à la caisse : ajoutez les articles puis « Devis » (Alt+D). Rechargez-le ici pour l'encaisser.",
+    openOnly: "En cours", all: "Tous", empty: "Aucun devis.", number: "N°", client: "Client", validUntil: "Valable jusqu'au",
+    clientDetails: "Coordonnées", clientDetailsHint: "Adresse, NIF, RC… imprimés sous le nom du client.",
+    validity: "Validité", days: "{{n}} jours", noLimit: "Sans limite", notePlaceholder: "Délai de livraison, conditions…",
+    save: "Enregistrer un devis", update: "Mettre à jour le devis #{{n}}", savePrint: "Enregistrer et imprimer",
+    printA4: "Imprimer (A4)", load: "Charger dans la caisse", cancel: "Annuler le devis",
+    missingItems: "Certains articles du devis n'existent plus et n'ont pas été chargés.",
+    kind: { quote: "Devis", proforma: "Facture proforma" },
+    status: { open: "En cours", expired: "Expiré", converted: "Vendu", cancelled: "Annulé" },
+    print: {
+      quote: "DEVIS", proforma: "FACTURE PROFORMA", number: "N°", date: "Date :", validUntil: "Valable jusqu'au", client: "Client",
+      phone: "Tél.", item: "Désignation", qty: "Qté", unitPrice: "Prix unitaire", discount: "Remise", amount: "Montant",
+      subtotal: "Sous-total", cartDiscount: "Remise", rounding: "Arrondi", total: "TOTAL", words: "Arrêté le présent document à la somme de :",
+      note: "Remarque", stamp: "Cachet et signature", nif: "NIF", rc: "RC", validity: "Prix valables jusqu'au {{date}}.",
+    },
+  },
   expiry: {
     date: "Date de péremption", dateHint: "Laissez vide pour un produit sans date.", lot: "N° de lot", short: "exp.",
     left: "Reste", atRisk: "Valeur à risque", empty: "Aucun lot dans cette période.",
@@ -235,7 +253,7 @@ export const fr = {
     autoPrint: "Imprimer automatiquement après chaque vente", testPrint: "Imprimer un test", modules: "Modules",
     backup: "Sauvegarde", backupDir: "Dossier de sauvegarde (clé USB ou 2ᵉ disque)", backupNow: "Sauvegarder maintenant",
     backupDone: "Sauvegarde créée : {{path}}", backupHint: "Sauvegarde automatique toutes les heures et à la fermeture de caisse, 30 jours conservés.",
-    moduleNames: { suppliers: "Fournisseurs (livraisons, dettes fournisseurs)", queue: "File d'attente (tickets numérotés, temps d'attente)", appointments: "Rendez-vous (planning par employé)", barcode: "Codes-barres (scanner pour ajouter, créer et réapprovisionner)", tabs: "Plusieurs paniers ouverts (servir 2 ou 3 clients à la fois)", tables: "Tables (libres, occupées, réservées)", services: "Services et équipe (commissions)", inventory: "Stock (entrées, inventaire, alertes)", repairs: "Réparations (fiches, acomptes, suivi atelier)", expiry: "Dates de péremption et lots (premier périmé, premier vendu)", taxes: "Impôts et cotisations (IFU, CASNOS, échéancier)" },
+    moduleNames: { suppliers: "Fournisseurs (livraisons, dettes fournisseurs)", queue: "File d'attente (tickets numérotés, temps d'attente)", appointments: "Rendez-vous (planning par employé)", barcode: "Codes-barres (scanner pour ajouter, créer et réapprovisionner)", tabs: "Plusieurs paniers ouverts (servir 2 ou 3 clients à la fois)", tables: "Tables (libres, occupées, réservées)", services: "Services et équipe (commissions)", inventory: "Stock (entrées, inventaire, alertes)", repairs: "Réparations (fiches, acomptes, suivi atelier)", expiry: "Dates de péremption et lots (premier périmé, premier vendu)", quotes: "Devis et factures proforma (A4, à encaisser plus tard)", taxes: "Impôts et cotisations (IFU, CASNOS, échéancier)" },
     resetDemo: "Effacer les données de démo",
   },
   taxes: {
@@ -312,6 +330,12 @@ export const fr = {
     note_required: "La note est vide",
     too_many_lines: "Trop de lignes (50 au plus)",
     repair_customer_mismatch: "La vente n'est pas au nom du client de la réparation",
+    invalid_discount: "Remise invalide",
+    invalid_input: "Données invalides",
+    not_found: "Introuvable",
+    quote_closed: "Ce devis est déjà vendu ou annulé",
+    customer_not_found: "Client introuvable",
+    staff_unavailable: "Cet employé n'est pas disponible",
     lot_empty: "Ce lot est déjà vide",
     serial_required: "Indiquez le n° de série / IMEI de chaque article",
     invalid_serial: "N° de série invalide (3 à 40 caractères)",
@@ -385,7 +409,7 @@ export const fr = {
     groups: { queue: "File et rendez-vous", tables: "Tables", checkout: "À la caisse", payment: "Paiement", anywhere: "Partout" },
     items: {
       queueAdd: "Nouveau client dans la file", apptDay: "Jour précédent / suivant", apptToday: "Aujourd'hui", apptNew: "Nouveau rendez-vous",
-      newTab: "Nouveau panier (autre client)", nextTab: "Panier suivant", table: "Choisir la table",
+      quote: "Enregistrer le panier comme devis", newTab: "Nouveau panier (autre client)", nextTab: "Panier suivant", table: "Choisir la table",
       tableFilter: "Libres / occupées / réservées", tableAll: "Toutes les tables",
       search: "Chercher un article", moveTiles: "Se déplacer entre les articles", addItem: "Ajouter l'article choisi",
       pickStaff: "Choisir le coiffeur 1 à 9", qty: "Quantité de la dernière ligne", removeLast: "Retirer la dernière ligne",
@@ -447,6 +471,11 @@ export const fr = {
         title: "Réparations", summary: "Dépôt avec acompte, suivi par étape, récupération à la caisse.",
         add: "Un client dépose un appareil : créez sa fiche (raccourci F2).", form: "Téléphone, appareil, IMEI, panne, ce qui est laissé avec, devis et acompte. Le bon de dépôt s'imprime avec une copie pour l'appareil.",
         close: "Fermez.", board: "Chaque appareil avance de colonne en colonne : reçu, diagnostic, attente pièce, en réparation, prêt. Les dates dépassées sont en rouge.",
+      },
+      quotes: {
+        title: "Devis et proformas", summary: "Préparer un devis à la caisse, l'imprimer en A4, l'encaisser plus tard.",
+        cart: "Ajoutez les articles au panier comme pour une vente, puis touchez « Devis » (Alt+D).",
+        list: "Les devis restent ici avec leur validité. Ouvrez-en un pour le réimprimer, ou chargez-le dans la caisse pour l'encaisser au prix du devis.",
       },
       expiry: {
         title: "Dates de péremption", summary: "Lots datés, premier périmé premier vendu, retrait des périmés.",

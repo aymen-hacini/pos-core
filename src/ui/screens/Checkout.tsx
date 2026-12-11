@@ -10,6 +10,8 @@ import { computeTotals, createSale, weighPrice, type PaymentInput, type PaymentM
 import { serialRules } from "../../core/serials";
 import { EXPIRY_KEY, nextExpiryMap } from "../../modules/expiry";
 import { markRepairDelivered } from "../../modules/repairs";
+import { markQuoteConverted, QUOTES_KEY } from "../../modules/quotes";
+import { SaveQuoteDialog } from "../quotes";
 import { variantIndex } from "../../core/variants";
 import { itemOptionsMap, listOptionGroups, type OptionGroup } from "../../core/options";
 import { findItemByPlu, formatWeight, getScaleConfig, parseScaleBarcode, parseWeightInput, weighedMap } from "../../core/weight";
@@ -47,6 +49,8 @@ export function Checkout() {
   const canCatalog = useCan("catalog.manage");
   const canDiscount = useCan("sale.discount");
   const canOverride = useCan("sale.price_override");
+  const canQuote = useCan("quotes.manage");
+  const [quoting, setQuoting] = useState(false);
 
   const [categories] = useLoad(() => listCategories(ctx()), []);
   const [items, reloadItems] = useLoad(() => listItems(ctx()), []);
@@ -243,6 +247,7 @@ export function Checkout() {
     if (await attempt(() => holdCart(ctx(), label, cart, actor().id))) setCart(cart.table ? { ...EMPTY, table: cart.table } : EMPTY);
   };
   const canPay = cart.lines.length > 0 && !missingStaff;
+  const quotesOn = modules.has(QUOTES_KEY) && canQuote;
 
   /** Arrow keys move between tiles; the grid is RTL-aware. */
   const moveFocus = (e: React.KeyboardEvent) => {
@@ -269,6 +274,7 @@ export function Checkout() {
     { keys: "F7", run: () => goTab(cycleTab(tabState).active), enabled: tabsOn && tabState.tabs.length > 1 },
     { keys: "F10", run: () => setPickTable(true), enabled: tablesOn },
     { keys: "F12|Mod+Enter", run: () => setPaying(true), enabled: canPay },
+    { keys: "Alt+D", run: () => setQuoting(true), enabled: quotesOn && cart.lines.length > 0 },
     { keys: "+", run: () => lastLine && bumpQty(lastLine, 1), enabled: !!lastLine },
     { keys: "-", run: () => lastLine && bumpQty(lastLine, -1), enabled: !!lastLine },
     { keys: "Delete", run: () => lastLine && removeLine(lastLine.key), enabled: !!lastLine },
@@ -487,9 +493,11 @@ export function Checkout() {
             <span className="font-semibold text-muted">{t("checkout.total")}</span>
             <span key={totals.total} className="num animate-pop text-[34px] leading-tight font-bold tracking-tight">{money(totals.total)}</span>
           </div>
-          <div className="grid grid-cols-[auto_auto_1fr] gap-2 whitespace-nowrap">
+          {cart.quote && <div className="mb-1 rounded-lg bg-brand-50 px-2.5 py-1 text-xs font-semibold text-brand-800">{t(`quotes.kind.${cart.quote.kind}`)} #{cart.quote.number}</div>}
+          <div className={cx("grid gap-2 whitespace-nowrap", quotesOn ? "grid-cols-[auto_auto_auto_1fr]" : "grid-cols-[auto_auto_1fr]")}>
             <Button data-tour="hold" size="sm" disabled={!cart.lines.length} onClick={hold} kbd="F8">{t("checkout.hold")}</Button>
             <Button data-tour="cart-discount" size="sm" disabled={!canDiscount || !cart.lines.length} onClick={() => setDiscounting(true)} kbd="F4">{t("checkout.discount")}</Button>
+            {quotesOn && <Button data-tour="save-quote" size="sm" disabled={!cart.lines.length} onClick={() => setQuoting(true)} title="Alt+D">{t("quotes.short")}</Button>}
             <Button size="sm" variant="ghost" className="text-rose-700" disabled={!cart.lines.length} onClick={() => { play("remove"); setCart({ ...EMPTY, table: cart.table ?? null }); }}>{t("checkout.clear")}</Button>
           </div>
           <Button data-tour="pay" variant="success" size="xl" className="mt-2 w-full" disabled={!canPay} onClick={() => setPaying(true)}>
@@ -532,9 +540,11 @@ export function Checkout() {
               // The paid tab stays on screen, empty, to show the change; switching away closes it.
               const paidTable = cart.table;
               const paidRepair = cart.repair;
+              const paidQuote = cart.quote;
               setCart(EMPTY);
               if (paidTable) void attempt(() => freeTable(ctx(), actor(), paidTable.id));
               if (paidRepair) void attempt(() => markRepairDelivered(ctx(), actor(), paidRepair.id, res.id));
+              if (paidQuote) void attempt(() => markQuoteConverted(ctx(), actor(), paidQuote.id, res.id));
               setPaying(false);
               setLastSale({ ...res, change });
               const hasCash = payments.some((p) => p.method === "cash");
@@ -548,6 +558,7 @@ export function Checkout() {
           }}
         />
       )}
+      {quoting && <SaveQuoteDialog cart={cart} onClose={() => setQuoting(false)} onSaved={() => { setQuoting(false); setCart(cart.table ? { ...EMPTY, table: cart.table } : EMPTY); }} />}
       {discounting && (
         <DiscountDialog
           subtotal={totals.subtotal}

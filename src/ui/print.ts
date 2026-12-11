@@ -5,6 +5,11 @@ import { scopeShift } from "../core/reports";
 import { i18n } from "../i18n";
 import { staffEarnings, SERVICES_KEY } from "../modules/services";
 import { getRepair } from "../modules/repairs";
+import { getQuote } from "../modules/quotes";
+import { renderQuoteHtml, type QuoteLabels } from "../printing/quote";
+import { formatDzd } from "../core/money";
+import { formatWeight } from "../core/weight";
+import { printHtml } from "./export";
 import { printBlocks } from "../printing/printer";
 import { repairSlip, type RepairSlipLabels } from "../printing/repair";
 import { customerStatement, saleReceipt, zReportReceipt, testPage, type ReceiptLabels, type ReceiptOptions } from "../printing/receipt";
@@ -93,5 +98,19 @@ export function printRepairSlip(ticketId: string) {
     const dir = o.lang === "ar" ? "rtl" : "ltr";
     await printBlocks(printer, repairSlip(shop, t, o, labels), { dir });
     await printBlocks(printer, repairSlip(shop, t, o, labels, true), { dir });
+  });
+}
+
+/** A4 quote / pro forma in the shop's language; the print dialog also saves it as PDF. */
+export function printQuote(quoteId: string) {
+  return run(async () => {
+    const shop = usePos.getState().shop;
+    const q = await getQuote(ctx(), quoteId);
+    if (!shop || !q) return;
+    const lang = shop.language;
+    const bundle = i18n.getResourceBundle(lang, "translation");
+    const money = (n: number) => formatDzd(n, shop.numerals, bundle.receipt.currency as string);
+    const qty = (l: { qty: number; grams: number | null }) => (l.grams ? formatWeight(l.grams, lang) : String(l.qty));
+    printHtml(renderQuoteHtml(shop, q, bundle.quotes.print as QuoteLabels, money, lang, qty));
   });
 }

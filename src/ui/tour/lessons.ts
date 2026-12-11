@@ -209,6 +209,15 @@ export const LESSONS: Lesson[] = [
     ],
   },
   {
+    id: "quotes",
+    icon: "quotes",
+    needsModule: "quotes",
+    steps: [
+      { key: "cart", screen: "checkout", target: "save-quote" },
+      { key: "list", screen: "quotes", target: "quote-list" },
+    ],
+  },
+  {
     id: "expiry",
     icon: "expiry",
     needsModule: "expiry",

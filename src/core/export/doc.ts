@@ -46,18 +46,20 @@ const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&
 export function renderHtml(doc: ExportDoc, money: (n: number) => string, lang: string): string {
   const fmt = (v: Cell, kind: ColumnKind | undefined) =>
     v === null || v === "" ? "" : typeof v === "number" && kind === "money" ? money(v) : typeof v === "number" ? v.toLocaleString(lang === "ar" ? "ar-DZ" : "fr-DZ") : String(v);
+  // Numbers keep their order inside Arabic pages ("9 500 DA", not "500 9").
+  const cell = (v: Cell, k?: ColumnKind) => (typeof v === "number" ? `<bdi dir="ltr">${esc(fmt(v, k))}</bdi>` : esc(fmt(v, k)));
   const num = (k?: ColumnKind) => (k === "money" || k === "int" ? ' class="n"' : "");
   const tables = doc.tables.map((t) => `
 <section>
   <h2>${esc(t.title)}</h2>
   ${t.rows.length === 0 ? '<p class="empty">—</p>' : `<table>
     <thead><tr>${t.head.map((h, c) => `<th${num(t.kinds?.[c])}>${esc(h)}</th>`).join("")}</tr></thead>
-    <tbody>${t.rows.map((r) => `<tr>${r.map((v, c) => `<td${num(t.kinds?.[c])}>${esc(fmt(v, t.kinds?.[c]))}</td>`).join("")}</tr>`).join("")}</tbody>
-    ${t.total ? `<tfoot><tr>${t.total.map((v, c) => `<td${num(t.kinds?.[c])}>${esc(fmt(v, t.kinds?.[c]))}</td>`).join("")}</tr></tfoot>` : ""}
+    <tbody>${t.rows.map((r) => `<tr>${r.map((v, c) => `<td${num(t.kinds?.[c])}>${cell(v, t.kinds?.[c])}</td>`).join("")}</tr>`).join("")}</tbody>
+    ${t.total ? `<tfoot><tr>${t.total.map((v, c) => `<td${num(t.kinds?.[c])}>${cell(v, t.kinds?.[c])}</td>`).join("")}</tr></tfoot>` : ""}
   </table>`}
 </section>`).join("");
   const summary = doc.summary?.length
-    ? `<div class="sum">${doc.summary.map((s) => `<div><span>${esc(s.label)}</span><b>${esc(fmt(s.value, s.kind))}</b></div>`).join("")}</div>`
+    ? `<div class="sum">${doc.summary.map((s) => `<div><span>${esc(s.label)}</span><b>${cell(s.value, s.kind)}</b></div>`).join("")}</div>`
     : "";
   return `<!DOCTYPE html>
 <html lang="${esc(lang)}" dir="${doc.dir}">

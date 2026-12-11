@@ -33,6 +33,8 @@ export interface Cart {
   table?: { id: string; name: string } | null;
   /** Set when this cart charges a repair ticket at pick-up (repairs module). */
   repair?: { id: string; number: number } | null;
+  /** Set when this cart was loaded from a quote (quotes module): paying it marks the quote as sold. */
+  quote?: { id: string; number: number; kind: "quote" | "proforma"; clientName: string; clientDetails: string; note: string } | null;
 }
 
 export type Tabs = TabState<Cart>;

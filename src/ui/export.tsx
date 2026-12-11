@@ -34,10 +34,15 @@ async function saveXlsx(doc: ExportDoc, base: string) {
 
 /** Prints a clean A4 page through a hidden frame; the system dialog offers "Save as PDF". */
 function printPdf(doc: ExportDoc, money: (n: number) => string) {
+  printHtml(renderHtml(doc, money, i18n.language));
+}
+
+/** Prints a full HTML page (A4 documents: exports, quotes) through a hidden frame. */
+export function printHtml(html: string) {
   const frame = document.createElement("iframe");
   frame.setAttribute("aria-hidden", "true");
   frame.style.cssText = "position:fixed;inset-inline-end:0;bottom:0;width:0;height:0;border:0;visibility:hidden";
-  frame.srcdoc = renderHtml(doc, money, i18n.language);
+  frame.srcdoc = html;
   frame.onload = () => {
     const w = frame.contentWindow!;
     w.addEventListener("afterprint", () => setTimeout(() => frame.remove(), 100));
