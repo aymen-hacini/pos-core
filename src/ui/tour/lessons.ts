@@ -198,6 +198,17 @@ export const LESSONS: Lesson[] = [
     ],
   },
   {
+    id: "weight",
+    icon: "inventory",
+    steps: [
+      { key: "new", screen: "catalog", target: "item-add", click: true },
+      { key: "weighed", target: "weighed-field", optional: true },
+      { key: "close", target: "modal-close", click: true },
+      { key: "sell", screen: "checkout", target: "search" },
+      { key: "scale", screen: "settings", target: "settings-scale", optional: true },
+    ],
+  },
+  {
     id: "photos",
     icon: "photo",
     steps: [

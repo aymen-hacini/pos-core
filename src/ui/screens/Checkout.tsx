@@ -6,7 +6,8 @@ import { photoMap, setItemPhoto } from "../../core/photos";
 import { holdCart, listHeldCarts, recallCart } from "../../core/held";
 import { quickCashOptions } from "../../core/money";
 import { PRESETS } from "../../core/presets";
-import { computeTotals, createSale, type PaymentInput, type PaymentMethod } from "../../core/sales";
+import { computeTotals, createSale, weighPrice, type PaymentInput, type PaymentMethod } from "../../core/sales";
+import { findItemByPlu, formatWeight, getScaleConfig, parseScaleBarcode, parseWeightInput, weighedMap } from "../../core/weight";
 import { listStaff, type Staff } from "../../core/staff";
 import { INVENTORY_KEY, stockMap, stockStatus } from "../../modules/inventory";
 import { BARCODE_KEY } from "../../modules/barcode";
@@ -41,6 +42,9 @@ export function Checkout() {
 
   const [categories] = useLoad(() => listCategories(ctx()), []);
   const [items, reloadItems] = useLoad(() => listItems(ctx()), []);
+  const [weighed] = useLoad(() => weighedMap(ctx()), []);
+  const [scale] = useLoad(() => getScaleConfig(ctx()), []);
+  const [weighing, setWeighing] = useState<Item | null>(null);
   const [photos, reloadPhotos] = useLoad(() => photoMap(ctx().db), []);
   const [staff] = useLoad(() => listStaff(ctx()), []);
   const workers = staff ?? [];
@@ -132,10 +136,23 @@ export function Checkout() {
   const missingStaff = servicesOn && cart.lines.some((l) => l.kind === "service" && !l.staffId);
   const lastLine = cart.lines[cart.lines.length - 1];
 
-  const add = (item: Item) => {
+  const add = (item: Item, weight?: { grams: number } | { price: number }) => {
+    if (weighed?.has(item.id) && !weight) { play("tap"); return setWeighing(item); }
     setLastSale(null);
     play("add");
     let key = "";
+    if (weight) {
+      // Weighed goods: one line per weighing, never merged.
+      key = crypto.randomUUID();
+      const line: CartLine = "price" in weight
+        ? { key, itemId: item.id, name_ar: item.name_ar, name_fr: item.name_fr, kind: item.kind, listPrice: weight.price, unitPrice: weight.price, qty: 1, discount: 0, staffId: null,
+            perKg: item.price, scalePrice: weight.price, grams: item.price > 0 ? Math.round((weight.price * 1000) / item.price) : 0 }
+        : { key, itemId: item.id, name_ar: item.name_ar, name_fr: item.name_fr, kind: item.kind, listPrice: weighPrice(item.price, weight.grams), unitPrice: weighPrice(item.price, weight.grams), qty: 1, discount: 0, staffId: null,
+            perKg: item.price, grams: weight.grams };
+      setCart((c) => ({ ...c, lines: [...c.lines, line] }));
+      setTimeout(() => { setFlashKey(key); cartEnd.current?.scrollIntoView({ block: "nearest" }); }, 0);
+      return;
+    }
     setCart((c) => {
       const staffId = servicesOn ? currentStaff : null;
       const same = c.lines.find((l) => l.itemId === item.id && l.staffId === staffId && l.unitPrice === item.price && !l.discount);
@@ -159,6 +176,14 @@ export function Checkout() {
   };
 
   useScanner(async (code) => {
+    // Label printed by the shop's scale: PLU + weight (or price).
+    const label = scale ? parseScaleBarcode(code, scale) : null;
+    if (label) {
+      const id = await findItemByPlu(ctx(), label.plu);
+      const it = id ? items?.find((i) => i.id === id) : undefined;
+      if (it) return add(it, "grams" in label ? { grams: label.grams } : { price: label.price });
+      return usePos.getState().toast("error", t("weight.unknownPlu", { plu: label.plu }));
+    }
     const item = items?.find((i) => i.barcode === code) ?? (await findItemByBarcode(ctx(), code));
     if (item?.active) add(item);
     else if (barcodeOn && canCatalog && !item) { play("tap"); setNewProduct(code); }
@@ -169,6 +194,7 @@ export function Checkout() {
     setCart((c) => ({ ...c, lines: c.lines.map((l) => (l.key === key ? { ...l, ...patch } : l)) }));
   const removeLine = (key: string) => { play("remove"); setCart((c) => ({ ...c, lines: c.lines.filter((l) => l.key !== key) })); };
   const bumpQty = (l: CartLine, d: number) => {
+    if (l.grams !== undefined) return d < 0 ? removeLine(l.key) : undefined; // weighed: weigh again instead
     if (l.qty + d <= 0) return removeLine(l.key);
     play(d > 0 ? "add" : "remove");
     setLine(l.key, { qty: l.qty + d, discount: Math.min(l.discount, (l.qty + d) * l.unitPrice) });
@@ -293,7 +319,7 @@ export function Checkout() {
               <span className={cx("flex min-w-0 flex-1 flex-col justify-between", photo && "py-1 pe-1")}>
               <span className={cx("font-semibold leading-snug", photo ? "line-clamp-2 text-sm" : "line-clamp-2")}>{itemName(i, lang)}</span>
               <span className="flex items-end justify-between gap-1">
-                <span className="num text-sm text-muted">{money(i.price)}</span>
+                <span className="num text-sm text-muted">{money(i.price)}{weighed?.has(i.id) && <span className="text-xs">/{t("weight.kg")}</span>}</span>
                 {(() => {
                   const st = stock?.get(i.id);
                   if (!st) return null;
@@ -378,7 +404,9 @@ export function Checkout() {
                     <button data-tour={idx === 0 ? "line-edit" : undefined} className="min-w-0 flex-1 text-start" onClick={() => { play("tap"); setEditing(l); }}>
                       <div className="truncate font-semibold">{lang === "ar" ? l.name_ar : l.name_fr}</div>
                       <div className="num text-xs text-muted">
-                        {money(l.unitPrice)}{l.unitPrice !== l.listPrice && " *"}{l.discount > 0 && ` − ${money(l.discount)}`}
+                        {l.grams !== undefined
+                          ? <>{formatWeight(l.grams, lang)} × {money(l.perKg ?? 0)}/{t("weight.kg")}</>
+                          : money(l.unitPrice)}{l.unitPrice !== l.listPrice && " *"}{l.discount > 0 && ` − ${money(l.discount)}`}
                       </div>
                       {servicesOn && (
                         <div className={cx("text-xs", worker ? "text-brand-700" : "font-semibold text-amber-700")}>
@@ -388,11 +416,12 @@ export function Checkout() {
                     </button>
                     <div className="flex flex-col items-end gap-1">
                       <span className="num font-bold">{money(l.qty * l.unitPrice - l.discount)}</span>
-                      <div data-tour={idx === 0 ? "line-qty" : undefined} className="flex items-center rounded-full bg-surface" dir="ltr">
+                      {l.grams === undefined && <div data-tour={idx === 0 ? "line-qty" : undefined} className="flex items-center rounded-full bg-surface" dir="ltr">
                         <button aria-label="−" className="grid size-7 place-items-center rounded-full text-lg leading-none hover:bg-line" onClick={() => bumpQty(l, -1)}>−</button>
                         <span className="num w-6 text-center text-sm font-bold">{l.qty}</span>
                         <button aria-label="+" className="grid size-7 place-items-center rounded-full text-lg leading-none hover:bg-line" onClick={() => bumpQty(l, 1)}>+</button>
-                      </div>
+                      </div>}
+                      {l.grams !== undefined && <button aria-label={t("common.delete")} className="grid size-7 place-items-center rounded-full text-muted hover:bg-line" onClick={() => removeLine(l.key)}>×</button>}
                     </div>
                   </div>
                 </li>
@@ -447,7 +476,10 @@ export function Checkout() {
           onPaid={async (payments) => {
             try {
               const res = await createSale(ctx(), actor(), {
-                lines: cart.lines.map((l) => ({ itemId: l.itemId, qty: l.qty, unitPrice: l.unitPrice !== l.listPrice ? l.unitPrice : undefined, discount: l.discount || undefined, staffId: l.staffId })),
+                lines: cart.lines.map((l) => ({
+                  itemId: l.itemId, qty: l.qty, unitPrice: l.unitPrice !== l.listPrice ? l.unitPrice : undefined, discount: l.discount || undefined, staffId: l.staffId,
+                  ...(l.scalePrice !== undefined ? { scalePrice: l.scalePrice } : l.grams !== undefined ? { grams: l.grams } : {}),
+                })),
                 discount: cart.discount || undefined,
                 customerId: cart.customer?.id ?? null,
                 payments,
@@ -505,6 +537,13 @@ export function Checkout() {
             if (cart.table) await attempt(() => freeTable(ctx(), actor(), cart.table!.id));
             setCart((c) => ({ ...c, table }));
           }}
+        />
+      )}
+      {weighing && (
+        <WeighDialog
+          item={weighing}
+          onClose={() => setWeighing(null)}
+          onWeighed={(w) => { const it = weighing; setWeighing(null); add(it, w); }}
         />
       )}
       {newProduct !== null && (
@@ -841,6 +880,54 @@ function DiscountDialog({ subtotal, value, onClose, onSave }: { subtotal: number
           {[5, 10, 15, 20].map((p) => <Button key={p} onClick={() => pct(p)}>{p}%</Button>)}
         </div>
       </div>
+    </Modal>
+  );
+}
+
+/** Weighed goods: type the weight (kg, or "750g"), or the amount the customer asks for. */
+function WeighDialog({ item, onClose, onWeighed }: { item: Item; onClose: () => void; onWeighed: (w: { grams: number }) => void }) {
+  const { t, i18n } = useTranslation();
+  const lang = i18n.language as "ar" | "fr";
+  const money = useMoney();
+  const [mode, setMode] = useState<"weight" | "amount">("weight");
+  const [raw, setRaw] = useState("");
+  const [amount, setAmount] = useState<number | null>(null);
+  const grams = mode === "weight"
+    ? parseWeightInput(raw)
+    : amount && item.price > 0 ? Math.round((amount * 1000) / item.price) : null;
+  const ok = grams !== null && grams > 0 && grams <= 100_000;
+  const submit = () => { if (ok) onWeighed({ grams: grams! }); };
+  return (
+    <Modal
+      title={itemName(item, lang)}
+      onClose={onClose}
+      footer={<><Button onClick={onClose}>{t("common.cancel")}</Button><Button variant="primary" disabled={!ok} onClick={submit}>{t("weight.add")}</Button></>}
+    >
+      <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); submit(); }}>
+        <div className="text-sm text-muted">{t("weight.perKg", { price: money(item.price) })}</div>
+        <div className="grid grid-cols-2 gap-1 rounded-xl bg-surface p-1">
+          {(["weight", "amount"] as const).map((m) => (
+            <button key={m} type="button" onClick={() => setMode(m)} className={cx("rounded-lg py-1.5 font-semibold", mode === m ? "bg-white shadow-sm" : "text-muted")}>{t(`weight.by.${m}`)}</button>
+          ))}
+        </div>
+        {mode === "weight" ? (
+          <>
+            <div className="relative">
+              <Input autoFocus inputMode="decimal" dir="ltr" placeholder="1,250" className="num h-14 pe-14 text-2xl" value={raw} onChange={(e) => setRaw(e.target.value)} />
+              <span className="absolute inset-y-0 end-4 grid place-items-center text-muted">{t("weight.kg")}</span>
+            </div>
+            <div className="grid grid-cols-4 gap-2">
+              {[250, 500, 1000, 2000].map((g) => <Button key={g} onClick={() => setRaw(g < 1000 ? `${g}g` : String(g / 1000))}>{formatWeight(g, lang)}</Button>)}
+            </div>
+          </>
+        ) : (
+          <MoneyInput autoFocus value={amount} onChange={setAmount} className="h-14 text-2xl" />
+        )}
+        <div className="flex items-baseline justify-between rounded-xl bg-ink px-4 py-3 text-white">
+          <span>{ok ? formatWeight(grams!, lang) : "—"}</span>
+          <span className="num text-2xl font-bold">{ok ? money(weighPrice(item.price, grams!)) : ""}</span>
+        </div>
+      </form>
     </Modal>
   );
 }

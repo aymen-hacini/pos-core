@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { deleteCategory, deleteItem, findItemByBarcode, itemName, listCategories, listItems, saveCategory, saveItem, type Category, type Item } from "../../core/catalog";
 import { getItemPhoto, photoMap, setItemPhoto } from "../../core/photos";
+import { setWeighed, weighedMap } from "../../core/weight";
 import { BARCODE_KEY, isValidGs1, nextInternalBarcode, normalizeBarcode } from "../../modules/barcode";
 import { getServiceDuration, setServiceDuration, SERVICES_KEY } from "../../modules/services";
 import { attempt, Badge, Button, cx, Field, Input, Modal, MoneyInput, Page, Select, Table, Toggle, useLoad, useMoney } from "../components/kit";
@@ -142,6 +143,9 @@ function ItemEditor({ value, categories, onClose, onSaved }: { value: Partial<It
   });
   const [duration] = useLoad(() => (value.id ? getServiceDuration(ctx(), value.id) : Promise.resolve(0)), [value.id]);
   const [dur, setDur] = useState<number | null>(null);
+  const [savedWeight] = useLoad(async () => (value.id ? (await weighedMap(ctx())).get(value.id) : undefined), [value.id]);
+  const [weight, setWeight] = useState<{ on: boolean; plu: string } | null>(null);
+  const w = weight ?? { on: savedWeight !== undefined, plu: savedWeight ?? "" };
   const set = <K extends keyof typeof v>(k: K, val: (typeof v)[K]) => setV({ ...v, [k]: val });
 
   return (
@@ -157,6 +161,10 @@ function ItemEditor({ value, categories, onClose, onSaved }: { value: Partial<It
               const id = await saveItem(ctx(), actor(), { ...v, id: value.id, barcode: normalizeBarcode(v.barcode) || null });
               if (photo !== undefined && photo !== (savedPhoto ?? null)) await setItemPhoto(ctx(), actor(), id, photo);
               if (servicesOn && v.kind === "service" && dur !== null) await setServiceDuration(ctx(), actor(), id, dur);
+              const wantWeighed = v.kind === "product" && w.on;
+              if (wantWeighed !== (savedWeight !== undefined) || (wantWeighed && w.plu !== (savedWeight ?? ""))) {
+                await setWeighed(ctx(), actor(), id, { weighed: wantWeighed, plu: w.plu });
+              }
             }, t("common.saved"));
             if (ok) onSaved();
           }}>{t("common.save")}</Button>
@@ -178,9 +186,15 @@ function ItemEditor({ value, categories, onClose, onSaved }: { value: Partial<It
               <option value="product">{t("catalog.product")}</option>
             </Select>
           </Field>
-          <Field label={t("common.price")}><MoneyInput value={v.price} onChange={(n) => set("price", n ?? 0)} /></Field>
+          <Field label={v.kind === "product" && w.on ? `${t("common.price")} / ${t("weight.kg")}` : t("common.price")}><MoneyInput value={v.price} onChange={(n) => set("price", n ?? 0)} /></Field>
           <Field label={`${t("common.cost")} (${t("common.optional")})`}><MoneyInput value={v.cost} onChange={(n) => set("cost", n)} /></Field>
         </div>
+        {v.kind === "product" && (
+          <div data-tour="weighed-field" className="grid grid-cols-2 items-end gap-3">
+            <Toggle checked={w.on} onChange={(on) => setWeight({ ...w, on })} label={t("weight.soldByWeight")} />
+            {w.on && <Field label={t("weight.plu")} hint={t("weight.pluHint")}><Input dir="ltr" inputMode="numeric" className="num" maxLength={6} value={w.plu} onChange={(e) => setWeight({ ...w, plu: e.target.value.replace(/\D/g, "") })} /></Field>}
+          </div>
+        )}
         <div className="grid grid-cols-2 gap-3">
           <Field label={t("common.category")}>
             <Select value={v.category_id ?? ""} onChange={(e) => set("category_id", e.target.value || null)}>

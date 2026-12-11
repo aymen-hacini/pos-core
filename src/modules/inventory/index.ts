@@ -66,11 +66,12 @@ async function insertMovement(
   );
 }
 
-/** Lines of a sale whose item tracks stock right now. */
+/** Lines of a sale whose item tracks stock right now. Weighed goods move by their grams. */
 function trackedLines(tx: Db, saleId: string) {
   return tx.select<{ id: string; item_id: string; qty: number; cashier_id: string }>(
-    `SELECT l.id, l.item_id, l.qty, s.cashier_id FROM sale_line l
+    `SELECT l.id, l.item_id, COALESCE(w.grams, l.qty) AS qty, s.cashier_id FROM sale_line l
      JOIN sale s ON s.id = l.sale_id JOIN item i ON i.id = l.item_id
+     LEFT JOIN sale_line_weight w ON w.line_id = l.id
      WHERE l.sale_id = ? AND i.track_stock = 1`,
     [saleId],
   );
@@ -88,7 +89,8 @@ async function afterSaleSaved({ tx, saleId, now }: { tx: Db; saleId: string; now
  */
 async function afterRefundSaved({ tx, saleId, now }: { tx: Db; saleId: string; now: string }): Promise<void> {
   const lines = await tx.select<{ id: string; item_id: string; qty: number; cashier_id: string }>(
-    `SELECT l.id, l.item_id, l.qty, s.cashier_id FROM sale_line l JOIN sale s ON s.id = l.sale_id
+    `SELECT l.id, l.item_id, COALESCE(w.grams, l.qty) AS qty, s.cashier_id FROM sale_line l JOIN sale s ON s.id = l.sale_id
+     LEFT JOIN sale_line_weight w ON w.line_id = l.id
      WHERE l.sale_id = ? AND l.item_id IS NOT NULL
        AND EXISTS (SELECT 1 FROM stock_movement m WHERE m.sale_line_id = l.refund_of_line_id AND m.kind = 'sale')`,
     [saleId],
@@ -130,6 +132,8 @@ export interface StockRow {
   qty: number;
   min_qty: number;
   last_movement_at: string | null;
+  /** Sold by weight: qty and min_qty are grams, cost and price are per kilo. */
+  weighed: number;
 }
 
 export type StockStatus = "ok" | "low" | "out";
@@ -154,7 +158,8 @@ export function listStock(ctx: PosContext, opts: { trackedOnly?: boolean; search
     `SELECT i.id AS item_id, i.barcode, i.name_ar, i.name_fr, i.category_id, i.cost, i.price, i.track_stock,
        COALESCE((SELECT SUM(qty_delta) FROM stock_movement m WHERE m.item_id = i.id), 0) AS qty,
        COALESCE(ss.min_qty, 0) AS min_qty,
-       (SELECT MAX(created_at) FROM stock_movement m WHERE m.item_id = i.id) AS last_movement_at
+       (SELECT MAX(created_at) FROM stock_movement m WHERE m.item_id = i.id) AS last_movement_at,
+       EXISTS (SELECT 1 FROM item_weight w WHERE w.item_id = i.id) AS weighed
      FROM item i LEFT JOIN stock_setting ss ON ss.item_id = i.id
      WHERE ${where.join(" AND ")}
      ORDER BY i.track_stock DESC, i.sort_order, i.name_fr`,
@@ -195,11 +200,13 @@ export interface StockValue {
 
 export async function stockValue(ctx: PosContext): Promise<StockValue> {
   const rows = (await listStock(ctx, { trackedOnly: true })).filter((r) => r.qty > 0);
+  // Weighed goods: grams x price per kilo.
+  const amount = (r: StockRow, perUnit: number) => (r.weighed ? Math.round((r.qty * perUnit) / 1000) : r.qty * perUnit);
   return {
     items: rows.length,
-    units: rows.reduce((s, r) => s + r.qty, 0),
-    costValue: rows.reduce((s, r) => s + r.qty * (r.cost ?? 0), 0),
-    retailValue: rows.reduce((s, r) => s + r.qty * r.price, 0),
+    units: rows.filter((r) => !r.weighed).reduce((s, r) => s + r.qty, 0),
+    costValue: rows.reduce((s, r) => s + amount(r, r.cost ?? 0), 0),
+    retailValue: rows.reduce((s, r) => s + amount(r, r.price), 0),
     missingCost: rows.filter((r) => r.cost == null).length,
   };
 }

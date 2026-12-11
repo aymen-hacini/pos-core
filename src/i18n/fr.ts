@@ -9,7 +9,7 @@ export const fr = {
     customers: { client: "Clients", customer: "Clients" },
   },
   common: {
-    save: "Enregistrer", cancel: "Annuler", delete: "Supprimer", edit: "Modifier", add: "Ajouter", close: "Fermer",
+    save: "Enregistrer", reset: "Valeurs par défaut", cancel: "Annuler", delete: "Supprimer", edit: "Modifier", add: "Ajouter", close: "Fermer",
     confirm: "Confirmer", back: "Retour", search: "Rechercher…", yes: "Oui", no: "Non", none: "Aucun", all: "Tous",
     name: "Nom", nameAr: "Nom (arabe)", nameFr: "Nom (français)", phone: "Téléphone", price: "Prix", cost: "Coût",
     amount: "Montant", reason: "Motif", note: "Note", date: "Date", from: "Du", to: "Au", total: "Total", qty: "Qté",
@@ -142,6 +142,13 @@ export const fr = {
     restartHint: "L'application redémarre pendant l'installation (environ une minute). Faites-le en dehors d'une vente. Avec plusieurs caisses, mettez-les toutes à jour.",
     toast: "Mise à jour {{version}} disponible : Paramètres › Mises à jour",
   },
+  weight: {
+    kg: "kg", add: "Ajouter", perKg: "Prix au kilo : {{price}}", by: { weight: "Poids", amount: "Montant" },
+    unknownPlu: "Étiquette de balance : aucun produit avec le code PLU {{plu}}",
+    soldByWeight: "Vendu au poids (prix au kilo)", plu: "Code PLU de la balance", pluHint: "Le numéro de l'article dans la balance, pour lire ses étiquettes.",
+    scale: "Balance à étiquettes", scaleHint: "Les étiquettes de la balance commencent par un de ces préfixes. Réglez comme sur la balance.",
+    prefixes: "Préfixes", pluDigits: "Chiffres du PLU", value: "La balance imprime", values: { weight: "le poids (grammes)", price: "le prix (dinars)" },
+  },
   suppliers: {
     title: "Fournisseurs", new: "Nouveau fournisseur", count: "Fournisseurs", totalOwed: "Total dû aux fournisseurs", owed: "Dû",
     lastDelivery: "Dernière livraison", empty: "Aucun fournisseur. Ajoutez ceux qui vous livrent pour suivre livraisons et dettes.",
@@ -247,6 +254,13 @@ export const fr = {
   },
   audit: { title: "Journal d'audit", who: "Qui", action: "Action", entity: "Élément" },
   errors: {
+    weight_required: "Indiquez le poids de ce produit",
+    invalid_weight: "Poids invalide (jusqu'à 100 kg)",
+    not_weighed: "Ce produit ne se vend pas au poids",
+    plu_taken: "Le code PLU {{plu}} est déjà utilisé par un autre produit",
+    invalid_plu: "Code PLU invalide (1 à 6 chiffres)",
+    invalid_scale_prefix: "Préfixe de balance invalide (21 à 29)",
+    invalid_scale_format: "Format d'étiquette invalide",
     host_unreachable: "Caisse principale injoignable sur le réseau",
     wrong_code: "Code incorrect ou expiré : demandez un nouveau code sur la caisse principale",
     not_paired: "Cette caisse a été retirée par la caisse principale : reconnectez-la avec un nouveau code",
@@ -340,6 +354,12 @@ export const fr = {
         scanAdd: "Scanner pour ajouter : scannez un produit pour ouvrir sa fiche ou en créer une.", scanBox: "Passez le code devant le scanner, ou tapez-le.",
         close: "Fermez quand c'est fini.", sell: "À la caisse, scannez simplement : l'article s'ajoute. Un code inconnu propose de créer le produit.",
         stock: "Au stock, scannez un carton reçu pour faire l'entrée.",
+      },
+      weight: {
+        title: "Ventes au poids", summary: "Fruits, légumes, viande : prix au kilo et balance.",
+        new: "Ouvrez la fiche d'un produit (type « Produit »).", weighed: "Cochez « Vendu au poids » : le prix devient le prix au kilo. Le code PLU sert à lire les étiquettes de la balance.",
+        close: "Fermez.", sell: "À la caisse, touchez le produit : tapez le poids (1,250) ou le montant demandé. Ou scannez l'étiquette de la balance.",
+        scale: "Ici, réglez le format des étiquettes comme sur votre balance.",
       },
       photos: {
         title: "Photos des produits", summary: "Une photo pour reconnaître chaque article d'un coup d'œil.",

@@ -322,3 +322,27 @@ CREATE TABLE item_photo (
   updated_at TEXT NOT NULL
 );
 `;
+
+/**
+ * Goods sold by weight. An item with a row here is priced per kilo (item.price)
+ * and each sale line records the weight. The line itself stays qty 1 at the
+ * price of that weight, so every total and check on sale_line holds unchanged.
+ * Stock of a weighed item is counted in grams.
+ */
+export const CORE_SCHEMA_V3 = /* sql */ `
+CREATE TABLE item_weight (
+  item_id TEXT PRIMARY KEY REFERENCES item(id),
+  plu TEXT UNIQUE CHECK (plu IS NULL OR (length(plu) BETWEEN 1 AND 6 AND plu NOT GLOB '*[^0-9]*')),
+  updated_at TEXT NOT NULL
+);
+
+CREATE TABLE sale_line_weight (
+  line_id TEXT PRIMARY KEY REFERENCES sale_line(id),
+  grams INTEGER NOT NULL CHECK (grams <> 0),
+  price_per_kg INTEGER NOT NULL CHECK (price_per_kg >= 0)
+);
+CREATE TRIGGER sale_line_weight_append_only_u BEFORE UPDATE ON sale_line_weight
+BEGIN SELECT RAISE(ABORT, 'sale_line_weight is append-only'); END;
+CREATE TRIGGER sale_line_weight_append_only_d BEFORE DELETE ON sale_line_weight
+BEGIN SELECT RAISE(ABORT, 'sale_line_weight is append-only'); END;
+`;

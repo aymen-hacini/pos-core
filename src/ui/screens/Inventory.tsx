@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { itemName } from "../../core/catalog";
+import { formatWeight, parseWeightInput } from "../../core/weight";
 import { photoMap } from "../../core/photos";
 import { BARCODE_KEY } from "../../modules/barcode";
 import {
@@ -17,6 +18,30 @@ type Filter = "all" | "tracked" | "alert";
 type Action = "restock" | "count" | "adjust" | "settings" | "history";
 
 const TONE: Record<StockStatus, "green" | "amber" | "red"> = { ok: "green", low: "amber", out: "red" };
+
+/** Quantities of weighed goods are grams: show them as kg / g. */
+function useQty(row: { weighed: number }) {
+  const { i18n } = useTranslation();
+  return (n: number, signed = false) => {
+    const text = row.weighed ? formatWeight(n, i18n.language as "ar" | "fr") : String(n);
+    return signed && n > 0 ? `+${text}` : text;
+  };
+}
+
+/** Number input in units, or in kg (stored as grams) for weighed goods. */
+function QtyInput({ row, value, onChange, onEnter, autoFocus }: { row: { weighed: number }; value: number | null; onChange: (n: number | null) => void; onEnter?: () => void; autoFocus?: boolean }) {
+  const { t } = useTranslation();
+  const [raw, setRaw] = useState(value === null ? "" : String(value / 1000).replace(".", ","));
+  if (!row.weighed) return <MoneyInput autoFocus={autoFocus} value={value} onChange={onChange} onEnter={onEnter} />;
+  return (
+    <div className="relative">
+      <Input autoFocus={autoFocus} dir="ltr" inputMode="decimal" className="num pe-10" value={raw}
+        onChange={(e) => { setRaw(e.target.value); onChange(e.target.value.trim() === "" ? null : (parseWeightInput(e.target.value) ?? (/^0+([.,]0*)?$/.test(e.target.value.trim()) ? 0 : null))); }}
+        onKeyDown={(e) => { if (e.key === "Enter") onEnter?.(); }} />
+      <span className="absolute inset-y-0 end-3 grid place-items-center text-sm text-muted">{t("weight.kg")}</span>
+    </div>
+  );
+}
 
 export function Inventory() {
   const { t, i18n } = useTranslation();
@@ -60,12 +85,13 @@ export function Inventory() {
           tables: [{
             title: t("inventory.title"),
             head: [t("common.name"), ...(barcodeOn ? [t("catalog.barcode")] : []), t("inventory.onHand"), t("inventory.minQty"), t("common.status"), t("common.cost"), t("common.price"), t("inventory.costValue")],
-            kinds: ["text", ...(barcodeOn ? ["text" as const] : []), "int", "int", "text", "money", "money", "money"],
+            kinds: ["text", ...(barcodeOn ? ["text" as const] : []), "text", "text", "text", "money", "money", "money"],
             rows: shown.map((r) => [
               itemName(r, lang), ...(barcodeOn ? [r.barcode ?? ""] : []),
-              r.track_stock ? r.qty : null, r.track_stock ? r.min_qty : null,
+              // Weighed goods export in kg.
+              r.track_stock ? (r.weighed ? r.qty / 1000 : r.qty) : null, r.track_stock ? (r.weighed ? r.min_qty / 1000 : r.min_qty) : null,
               r.track_stock ? t(`inventory.status.${stockStatus(r)}`) : t("inventory.untracked"),
-              r.cost, r.price, r.track_stock && r.cost != null && r.qty > 0 ? r.cost * r.qty : null,
+              r.cost, r.price, r.track_stock && r.cost != null && r.qty > 0 ? (r.weighed ? Math.round((r.cost * r.qty) / 1000) : r.cost * r.qty) : null,
             ]),
           }],
         })} />
@@ -104,8 +130,8 @@ export function Inventory() {
                   </span>
                 </span>
               </td>
-              <td className={cx("num px-3 py-2 text-lg font-bold", r.track_stock === 1 && status === "out" && "text-rose-700")}>{r.track_stock ? r.qty : "—"}</td>
-              <td className="num px-3 py-2">{r.track_stock ? r.min_qty : "—"}</td>
+              <td className={cx("num px-3 py-2 text-lg font-bold", r.track_stock === 1 && status === "out" && "text-rose-700")}>{r.track_stock ? (r.weighed ? formatWeight(r.qty, lang) : r.qty) : "—"}</td>
+              <td className="num px-3 py-2">{r.track_stock ? (r.weighed ? formatWeight(r.min_qty, lang) : r.min_qty) : "—"}</td>
               <td className="px-3 py-2">{r.track_stock ? <Badge tone={TONE[status]}>{t(`inventory.status.${status}`)}</Badge> : <Badge>{t("inventory.untracked")}</Badge>}</td>
               <td className="num px-3 py-2">{r.cost != null ? money(r.cost) : "—"}</td>
               <td className="px-3 py-2 text-muted">{r.last_movement_at ? fmtDateTime(r.last_movement_at) : "—"}</td>
@@ -149,6 +175,7 @@ function Footer({ onClose, onSave, disabled }: { onClose: () => void; onSave: ()
 
 function RestockDialog({ row, onClose, onDone }: { row: StockRow; onClose: () => void; onDone: () => void }) {
   const { t } = useTranslation();
+  const fq = useQty(row);
   const [qty, setQty] = useState<number | null>(null);
   const [cost, setCost] = useState<number | null>(row.cost);
   const [note, setNote] = useState("");
@@ -159,11 +186,11 @@ function RestockDialog({ row, onClose, onDone }: { row: StockRow; onClose: () =>
     <Modal title={useTitle(row, "inventory.restock")} onClose={onClose} footer={<Footer onClose={onClose} onSave={save} disabled={!qty} />}>
       <div className="space-y-3">
         <div className="grid grid-cols-2 gap-3">
-          <Field label={t("inventory.qtyReceived")}><MoneyInput autoFocus value={qty} onChange={setQty} onEnter={save} /></Field>
+          <Field label={t("inventory.qtyReceived")}><QtyInput row={row} autoFocus value={qty} onChange={setQty} onEnter={save} /></Field>
           <Field label={`${t("inventory.unitCost")} (${t("common.optional")})`} hint={t("inventory.unitCostHint")}><MoneyInput value={cost} onChange={setCost} /></Field>
         </div>
         <Field label={`${t("common.note")} (${t("common.optional")})`}><Input value={note} placeholder={t("inventory.notePlaceholder")} onChange={(e) => setNote(e.target.value)} /></Field>
-        {qty ? <p className="text-sm text-muted">{t("inventory.after", { qty: row.qty + qty })}</p> : null}
+        {qty ? <p className="text-sm text-muted">{t("inventory.after", { qty: fq(row.qty + qty) })}</p> : null}
       </div>
     </Modal>
   );
@@ -171,6 +198,7 @@ function RestockDialog({ row, onClose, onDone }: { row: StockRow; onClose: () =>
 
 function CountDialog({ row, onClose, onDone }: { row: StockRow; onClose: () => void; onDone: () => void }) {
   const { t } = useTranslation();
+  const fq = useQty(row);
   const [counted, setCounted] = useState<number | null>(null);
   const diff = counted === null ? 0 : counted - row.qty;
   const save = async () => {
@@ -182,12 +210,12 @@ function CountDialog({ row, onClose, onDone }: { row: StockRow; onClose: () => v
       <div className="space-y-3">
         <p className="text-sm text-muted">{t("inventory.countHint")}</p>
         <div className="grid grid-cols-2 gap-3">
-          <Field label={t("inventory.expected")}><div className="num flex h-10 items-center text-lg font-bold">{row.qty}</div></Field>
-          <Field label={t("inventory.counted")}><MoneyInput autoFocus value={counted} onChange={setCounted} onEnter={save} /></Field>
+          <Field label={t("inventory.expected")}><div className="num flex h-10 items-center text-lg font-bold">{fq(row.qty)}</div></Field>
+          <Field label={t("inventory.counted")}><QtyInput row={row} autoFocus value={counted} onChange={setCounted} onEnter={save} /></Field>
         </div>
         {counted !== null && (
           <p className={cx("num font-semibold", diff < 0 ? "text-rose-700" : diff > 0 ? "text-brand-700" : "text-muted")}>
-            {t("inventory.difference")}: {diff > 0 ? `+${diff}` : diff}
+            {t("inventory.difference")}: {fq(diff, true)}
           </p>
         )}
       </div>
@@ -197,6 +225,7 @@ function CountDialog({ row, onClose, onDone }: { row: StockRow; onClose: () => v
 
 function AdjustDialog({ row, onClose, onDone }: { row: StockRow; onClose: () => void; onDone: () => void }) {
   const { t } = useTranslation();
+  const fq = useQty(row);
   const [dir, setDir] = useState<"out" | "in">("out");
   const [qty, setQty] = useState<number | null>(null);
   const [reason, setReason] = useState("");
@@ -215,7 +244,7 @@ function AdjustDialog({ row, onClose, onDone }: { row: StockRow; onClose: () => 
               <option value="in">{t("inventory.add")}</option>
             </Select>
           </Field>
-          <Field label={t("common.qty")}><MoneyInput autoFocus value={qty} onChange={setQty} /></Field>
+          <Field label={t("common.qty")}><QtyInput row={row} autoFocus value={qty} onChange={setQty} /></Field>
         </div>
         <Field label={t("common.reason")}>
           <Input value={reason} onChange={(e) => setReason(e.target.value)} />
@@ -225,7 +254,7 @@ function AdjustDialog({ row, onClose, onDone }: { row: StockRow; onClose: () => 
             <button key={p} onClick={() => setReason(t(`inventory.reasons.${p}`))} className="rounded-full bg-surface px-3 py-1 text-sm hover:bg-slate-200">{t(`inventory.reasons.${p}`)}</button>
           ))}
         </div>
-        {qty ? <p className="text-sm text-muted">{t("inventory.after", { qty: row.qty + delta })}</p> : null}
+        {qty ? <p className="text-sm text-muted">{t("inventory.after", { qty: fq(row.qty + delta) })}</p> : null}
       </div>
     </Modal>
   );
@@ -242,7 +271,7 @@ function SettingsDialog({ row, onClose, onDone }: { row: StockRow; onClose: () =
     <Modal title={useTitle(row, "inventory.settings")} onClose={onClose} footer={<Footer onClose={onClose} onSave={save} />}>
       <div className="space-y-4">
         <Toggle checked={track} onChange={setTrack} label={t("inventory.track")} />
-        <Field label={t("inventory.minQty")} hint={t("inventory.minQtyHint")}><MoneyInput value={min} onChange={setMin} /></Field>
+        <Field label={t("inventory.minQty")} hint={t("inventory.minQtyHint")}><QtyInput row={row} value={min} onChange={setMin} /></Field>
       </div>
     </Modal>
   );
@@ -250,6 +279,7 @@ function SettingsDialog({ row, onClose, onDone }: { row: StockRow; onClose: () =
 
 function HistoryDialog({ row, onClose }: { row: StockRow; onClose: () => void }) {
   const { t } = useTranslation();
+  const fq = useQty(row);
   const money = useMoney();
   const [moves] = useLoad(() => itemMovements(ctx(), row.item_id), [row.item_id]);
   return (
@@ -259,8 +289,8 @@ function HistoryDialog({ row, onClose }: { row: StockRow; onClose: () => void })
           <tr key={m.id}>
             <td className="px-3 py-1.5 text-muted">{fmtDateTime(m.created_at)}</td>
             <td className="px-3 py-1.5">{t(`inventory.kinds.${m.kind}`)}{m.sale_number && <span className="num ms-1 text-muted">{m.sale_number}</span>}</td>
-            <td className={cx("num px-3 py-1.5 font-semibold", m.qty_delta < 0 ? "text-rose-700" : "text-brand-700")}>{m.qty_delta > 0 ? `+${m.qty_delta}` : m.qty_delta}</td>
-            <td className="num px-3 py-1.5">{m.balance}</td>
+            <td className={cx("num px-3 py-1.5 font-semibold", m.qty_delta < 0 ? "text-rose-700" : "text-brand-700")}>{fq(m.qty_delta, true)}</td>
+            <td className="num px-3 py-1.5">{fq(m.balance)}</td>
             <td className="num px-3 py-1.5">{m.unit_cost != null ? money(m.unit_cost) : ""}</td>
             <td className="px-3 py-1.5 text-muted">{[m.staff_name, m.note].filter(Boolean).join(" · ")}</td>
           </tr>

@@ -14,6 +14,10 @@ export interface CartLine {
   qty: number;
   discount: number;
   staffId: string | null;
+  /** Weighed goods: grams on this line (qty stays 1), the price per kilo, and the price a scale label printed. */
+  grams?: number;
+  perKg?: number;
+  scalePrice?: number;
 }
 
 export interface Cart {
