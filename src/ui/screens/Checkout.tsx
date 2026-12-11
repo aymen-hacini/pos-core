@@ -8,6 +8,7 @@ import { quickCashOptions } from "../../core/money";
 import { PRESETS } from "../../core/presets";
 import { computeTotals, createSale, weighPrice, type PaymentInput, type PaymentMethod } from "../../core/sales";
 import { serialRules } from "../../core/serials";
+import { EXPIRY_KEY, nextExpiryMap } from "../../modules/expiry";
 import { markRepairDelivered } from "../../modules/repairs";
 import { variantIndex } from "../../core/variants";
 import { itemOptionsMap, listOptionGroups, type OptionGroup } from "../../core/options";
@@ -20,12 +21,12 @@ import { freeTable, listTables, seatTable, TABLES_KEY, type DiningTable } from "
 import { activeTab, closeTab, cycleTab, MAX_TABS, openTab, switchTab, TABS_KEY, updateActive } from "../../modules/tabs";
 import { cartCount, EMPTY, usePersistentTabs, type Cart, type CartLine, type Tabs } from "../carts";
 import { useScanner } from "../scanner";
-import { attempt, Button, cx, errorText, Field, Input, Modal, MoneyInput, useLoad, useMoney, fmtTime } from "../components/kit";
+import { attempt, Button, cx, errorText, Field, Input, Modal, MoneyInput, today, useLoad, useMoney, fmtTime } from "../components/kit";
 import { Icon } from "../components/icons";
 import { PhotoPicker } from "../components/PhotoPicker";
 import { OptionsDialog, optionsLine, type PickedOption } from "../options";
 import { VariantPicker } from "../variants";
-import { SerialDialog } from "../serials";
+import { fmtDay, SerialDialog } from "../serials";
 import { useHotkeys } from "../shortcuts";
 import { play } from "../sound";
 import { printSale } from "../print";
@@ -58,6 +59,8 @@ export function Checkout() {
   const [variants] = useLoad(() => variantIndex(ctx()), []);
   const [pickingVariant, setPickingVariant] = useState<Item | null>(null);
   const [serialRule] = useLoad(() => serialRules(ctx()), []);
+  // Items whose first lot is past its date: the cart line warns the cashier.
+  const [expiries] = useLoad(() => (modules.has(EXPIRY_KEY) ? nextExpiryMap(ctx().db) : Promise.resolve(new Map<string, string>())), []);
   const [askSerial, setAskSerial] = useState<Item | null>(null);
   const [photos, reloadPhotos] = useLoad(() => photoMap(ctx().db), []);
   const [staff] = useLoad(() => listStaff(ctx()), []);
@@ -440,6 +443,7 @@ export function Checkout() {
                       <div className="truncate font-semibold">{lang === "ar" ? l.name_ar : l.name_fr}</div>
                       {l.options?.length ? <div className="text-xs leading-snug text-brand-700">{optionsLine(l.options, lang)}</div> : null}
                       {l.serial && <div className="num text-xs text-brand-700" dir="ltr">{t("serials.sn")} {l.serial}</div>}
+                      {l.itemId && expiries?.get(l.itemId) && expiries.get(l.itemId)! < today() && <div data-tour="expired-line" className="text-xs font-semibold text-rose-700">{t("expiry.expiredLine", { date: fmtDay(expiries.get(l.itemId)!, lang) })}</div>}
                       <div className="num text-xs text-muted">
                         {l.grams !== undefined
                           ? <>{formatWeight(l.grams, lang)} × {money(l.perKg ?? 0)}/{t("weight.kg")}</>

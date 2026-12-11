@@ -209,6 +209,15 @@ export const LESSONS: Lesson[] = [
     ],
   },
   {
+    id: "expiry",
+    icon: "expiry",
+    needsModule: "expiry",
+    steps: [
+      { key: "tab", screen: "inventory", target: "expiry-tab", click: true },
+      { key: "list", target: "expiry-list" },
+    ],
+  },
+  {
     id: "repairs",
     icon: "repairs",
     needsModule: "repairs",

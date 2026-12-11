@@ -1,6 +1,7 @@
 import { createRegistry } from "../core/modules";
 import { appointmentsModule } from "./appointments";
 import { barcodeModule } from "./barcode";
+import { expiryModule } from "./expiry";
 import { inventoryModule } from "./inventory";
 import { queueModule } from "./queue";
 import { repairsModule } from "./repairs";
@@ -16,5 +17,5 @@ import { taxesModule } from "./taxes";
  * "tables", "queue", "appointments" and "suppliers".
  */
 export const registry = createRegistry([
-  servicesModule, inventoryModule, taxesModule, barcodeModule, tabsModule, tablesModule, queueModule, appointmentsModule, suppliersModule, repairsModule,
+  servicesModule, inventoryModule, taxesModule, barcodeModule, tabsModule, tablesModule, queueModule, appointmentsModule, suppliersModule, repairsModule, expiryModule,
 ]);

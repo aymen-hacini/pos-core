@@ -87,7 +87,7 @@ export const fr = {
     scanToRestock: "Scannez un produit pour faire une entrée", onHand: "En stock", minQty: "Seuil d'alerte", minQtyHint: "Alerte quand le stock descend à ce niveau ou moins.",
     lastMove: "Dernier mouvement", units: "Unités en stock", costValue: "Valeur au coût", retailValue: "Valeur à la vente", alerts: "Alertes stock",
     missingCost: "{{count}} produit(s) sans coût : la valeur au coût est incomplète.",
-    filter: { tracked: "Suivis", alert: "À commander", all: "Tous les produits" },
+    filter: { tracked: "Suivis", alert: "À commander", all: "Tous les produits", expiry: "Péremption" },
     status: { ok: "OK", low: "Bas", out: "Épuisé" }, untracked: "Non suivi",
     empty: "Aucun produit", emptyTracked: "Aucun produit suivi. Faites une entrée de stock pour commencer.",
     restock: "Entrée", count: "Inventaire", adjust: "Ajuster", settings: "Réglages du stock", history: "Historique",
@@ -167,6 +167,15 @@ export const fr = {
       footer: "Présentez ce bon pour récupérer votre appareil.",
     },
   },
+  expiry: {
+    date: "Date de péremption", dateHint: "Laissez vide pour un produit sans date.", lot: "N° de lot", short: "exp.",
+    left: "Reste", atRisk: "Valeur à risque", empty: "Aucun lot dans cette période.",
+    today: "aujourd'hui", inDays: "dans {{n}} j", since: "périmé depuis {{n}} j",
+    writeOff: "Retirer", writeOffN: "Retirer {{qty}}", reasonExpired: "Périmé",
+    writeOffHint: "Les {{qty}} restants du lot du {{date}} sortent du stock.",
+    expiredLine: "Attention : lot périmé le {{date}}",
+    range: { expired: "Périmés", "7": "7 jours", "30": "30 jours", "90": "90 jours", all: "Tous les lots" },
+  },
   serials: {
     toggle: "Vendu avec n° de série / IMEI", warrantyMonths: "Garantie (mois)", warrantyHint: "0 = sans garantie.",
     add: "Ajouter", serial: "N° de série ou IMEI", sn: "S/N", hint: "Scannez le code-barres de la boîte ou tapez le numéro (*#06# sur le téléphone).",
@@ -226,7 +235,7 @@ export const fr = {
     autoPrint: "Imprimer automatiquement après chaque vente", testPrint: "Imprimer un test", modules: "Modules",
     backup: "Sauvegarde", backupDir: "Dossier de sauvegarde (clé USB ou 2ᵉ disque)", backupNow: "Sauvegarder maintenant",
     backupDone: "Sauvegarde créée : {{path}}", backupHint: "Sauvegarde automatique toutes les heures et à la fermeture de caisse, 30 jours conservés.",
-    moduleNames: { suppliers: "Fournisseurs (livraisons, dettes fournisseurs)", queue: "File d'attente (tickets numérotés, temps d'attente)", appointments: "Rendez-vous (planning par employé)", barcode: "Codes-barres (scanner pour ajouter, créer et réapprovisionner)", tabs: "Plusieurs paniers ouverts (servir 2 ou 3 clients à la fois)", tables: "Tables (libres, occupées, réservées)", services: "Services et équipe (commissions)", inventory: "Stock (entrées, inventaire, alertes)", taxes: "Impôts et cotisations (IFU, CASNOS, échéancier)" },
+    moduleNames: { suppliers: "Fournisseurs (livraisons, dettes fournisseurs)", queue: "File d'attente (tickets numérotés, temps d'attente)", appointments: "Rendez-vous (planning par employé)", barcode: "Codes-barres (scanner pour ajouter, créer et réapprovisionner)", tabs: "Plusieurs paniers ouverts (servir 2 ou 3 clients à la fois)", tables: "Tables (libres, occupées, réservées)", services: "Services et équipe (commissions)", inventory: "Stock (entrées, inventaire, alertes)", repairs: "Réparations (fiches, acomptes, suivi atelier)", expiry: "Dates de péremption et lots (premier périmé, premier vendu)", taxes: "Impôts et cotisations (IFU, CASNOS, échéancier)" },
     resetDemo: "Effacer les données de démo",
   },
   taxes: {
@@ -303,6 +312,7 @@ export const fr = {
     note_required: "La note est vide",
     too_many_lines: "Trop de lignes (50 au plus)",
     repair_customer_mismatch: "La vente n'est pas au nom du client de la réparation",
+    lot_empty: "Ce lot est déjà vide",
     serial_required: "Indiquez le n° de série / IMEI de chaque article",
     invalid_serial: "N° de série invalide (3 à 40 caractères)",
     serial_twice: "Ce n° de série est déjà dans le panier",
@@ -437,6 +447,11 @@ export const fr = {
         title: "Réparations", summary: "Dépôt avec acompte, suivi par étape, récupération à la caisse.",
         add: "Un client dépose un appareil : créez sa fiche (raccourci F2).", form: "Téléphone, appareil, IMEI, panne, ce qui est laissé avec, devis et acompte. Le bon de dépôt s'imprime avec une copie pour l'appareil.",
         close: "Fermez.", board: "Chaque appareil avance de colonne en colonne : reçu, diagnostic, attente pièce, en réparation, prêt. Les dates dépassées sont en rouge.",
+      },
+      expiry: {
+        title: "Dates de péremption", summary: "Lots datés, premier périmé premier vendu, retrait des périmés.",
+        tab: "Ouvrez l'onglet Péremption du stock. Le chiffre rouge compte les lots périmés.",
+        list: "Chaque lot avec sa date et ce qu'il reste. La caisse vend toujours le lot qui expire le premier ; retirez les périmés d'un clic. La date se saisit à l'entrée en stock ou à la livraison.",
       },
       serials: {
         title: "N° de série et garantie", summary: "IMEI à la vente, garantie retrouvée en un scan.",

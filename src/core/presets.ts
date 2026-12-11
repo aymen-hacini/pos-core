@@ -103,13 +103,27 @@ export const PRESETS: Record<BusinessType, Preset> = {
   },
   grocery: {
     type: "grocery",
-    modules: ["inventory", "barcode", "tabs", "suppliers", "taxes"],
+    modules: ["inventory", "barcode", "tabs", "suppliers", "taxes", "expiry"],
     vocabulary: { item: "product", staff: "cashier", customer: "customer" },
     roundingStep: 5,
     categories: [
-      { name_ar: "مواد غذائية", name_fr: "Alimentation", color: "#16a34a", items: [] },
-      { name_ar: "مشروبات", name_fr: "Boissons", color: "#2563eb", items: [] },
-      { name_ar: "تنظيف", name_fr: "Entretien", color: "#9333ea", items: [] },
+      { name_ar: "مواد غذائية", name_fr: "Alimentation", color: "#16a34a", items: [
+        { name_ar: "حليب (كيس)", name_fr: "Lait (sachet)", kind: "product", price: 25 },
+        { name_ar: "ياغورت", name_fr: "Yaourt", kind: "product", price: 30 },
+        { name_ar: "جبن", name_fr: "Fromage portions", kind: "product", price: 180 },
+        { name_ar: "سكر 1 كغ", name_fr: "Sucre 1 kg", kind: "product", price: 95 },
+        { name_ar: "زيت 5 ل", name_fr: "Huile 5 L", kind: "product", price: 650 },
+        { name_ar: "قهوة 250 غ", name_fr: "Café 250 g", kind: "product", price: 300 },
+      ] },
+      { name_ar: "مشروبات", name_fr: "Boissons", color: "#2563eb", items: [
+        { name_ar: "ماء 1.5 ل", name_fr: "Eau 1,5 L", kind: "product", price: 40 },
+        { name_ar: "مشروب غازي 1 ل", name_fr: "Soda 1 L", kind: "product", price: 120 },
+        { name_ar: "عصير 1 ل", name_fr: "Jus 1 L", kind: "product", price: 150 },
+      ] },
+      { name_ar: "تنظيف", name_fr: "Entretien", color: "#9333ea", items: [
+        { name_ar: "سائل غسيل الأواني", name_fr: "Liquide vaisselle", kind: "product", price: 150 },
+        { name_ar: "جافيل", name_fr: "Eau de Javel", kind: "product", price: 80 },
+      ] },
     ],
   },
   boutique: {
@@ -286,7 +300,7 @@ export const PRESETS: Record<BusinessType, Preset> = {
   },
   butcher: {
     type: "butcher",
-    modules: ["inventory", "barcode", "suppliers", "taxes"],
+    modules: ["inventory", "barcode", "suppliers", "taxes", "expiry"],
     vocabulary: { item: "product", staff: "seller", customer: "client" },
     roundingStep: 10,
     categories: [
@@ -346,14 +360,25 @@ export const PRESETS: Record<BusinessType, Preset> = {
   },
   cosmetics: {
     type: "cosmetics",
-    modules: ["inventory", "barcode", "suppliers", "taxes"],
+    modules: ["inventory", "barcode", "suppliers", "taxes", "expiry"],
     vocabulary: { item: "product", staff: "seller", customer: "client" },
     roundingStep: 10,
     categories: [
-      { name_ar: "عناية بالبشرة", name_fr: "Soins de la peau", color: "#db2777", items: [] },
-      { name_ar: "مكياج", name_fr: "Maquillage", color: "#be185d", items: [] },
-      { name_ar: "عطور", name_fr: "Parfums", color: "#7c3aed", items: [] },
-      { name_ar: "نظافة", name_fr: "Hygiène", color: "#2563eb", items: [] },
+      { name_ar: "عناية بالبشرة", name_fr: "Soins de la peau", color: "#db2777", items: [
+        { name_ar: "كريم مرطب", name_fr: "Crème hydratante", kind: "product", price: 900 },
+        { name_ar: "واقي شمس", name_fr: "Écran solaire", kind: "product", price: 1500 },
+      ] },
+      { name_ar: "مكياج", name_fr: "Maquillage", color: "#be185d", items: [
+        { name_ar: "أحمر شفاه", name_fr: "Rouge à lèvres", kind: "product", price: 700 },
+        { name_ar: "ماسكارا", name_fr: "Mascara", kind: "product", price: 850 },
+      ] },
+      { name_ar: "عطور", name_fr: "Parfums", color: "#7c3aed", items: [
+        { name_ar: "عطر 100 مل", name_fr: "Parfum 100 ml", kind: "product", price: 3500 },
+      ] },
+      { name_ar: "نظافة", name_fr: "Hygiène", color: "#2563eb", items: [
+        { name_ar: "شامبو", name_fr: "Shampooing", kind: "product", price: 450 },
+        { name_ar: "مزيل العرق", name_fr: "Déodorant", kind: "product", price: 400 },
+      ] },
     ],
   },
   other: {

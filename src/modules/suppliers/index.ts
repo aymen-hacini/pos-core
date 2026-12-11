@@ -7,6 +7,7 @@
  * cash payment during an open shift also takes the money out of the drawer, so
  * the till stays right. Balance = SUM(amount): positive = the shop owes.
  */
+import { receiveLot } from "../expiry";
 import { audit } from "../../core/audit";
 import type { PosContext } from "../../core/context";
 import type { Db } from "../../core/db/types";
@@ -139,7 +140,8 @@ export async function deleteSupplier(ctx: PosContext, actor: Actor, id: string):
 
 export interface PurchaseInput {
   supplierId: string;
-  lines: { itemId: string; qty: number; unitCost: number }[];
+  /** expiresOn (YYYY-MM-DD) and lotCode, with the expiry module: the line becomes a dated lot. */
+  lines: { itemId: string; qty: number; unitCost: number; expiresOn?: string; lotCode?: string }[];
   reference?: string;
   note?: string;
   /** Paid on delivery (optional). */
@@ -174,7 +176,9 @@ export async function receivePurchase(ctx: PosContext, actor: Actor, input: Purc
     const txCtx = { ...ctx, db: tx };
     for (const l of input.lines) {
       await tx.execute("INSERT INTO purchase_line (id, purchase_id, item_id, qty, unit_cost, line_total) VALUES (?, ?, ?, ?, ?, ?)", [newId(), id, l.itemId, l.qty, l.unitCost, l.qty * l.unitCost]);
-      await restock(txCtx, actor, { itemId: l.itemId, qty: l.qty, unitCost: l.unitCost, note: `${sup.name} · BR ${number}${input.reference ? ` · ${input.reference}` : ""}` });
+      const note = `${sup.name} · BR ${number}${input.reference ? ` · ${input.reference}` : ""}`;
+      if (l.expiresOn) await receiveLot(txCtx, actor, { itemId: l.itemId, qty: l.qty, unitCost: l.unitCost, expiresOn: l.expiresOn, code: l.lotCode, note });
+      else await restock(txCtx, actor, { itemId: l.itemId, qty: l.qty, unitCost: l.unitCost, note });
     }
     if (total > 0) {
       await tx.execute(

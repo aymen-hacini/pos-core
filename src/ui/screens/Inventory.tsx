@@ -4,6 +4,8 @@ import { itemName } from "../../core/catalog";
 import { formatWeight, parseWeightInput } from "../../core/weight";
 import { photoMap } from "../../core/photos";
 import { BARCODE_KEY } from "../../modules/barcode";
+import { EXPIRY_KEY, expirySummary, nextExpiryMap, receiveLot } from "../../modules/expiry";
+import { ExpiryChip, ExpiryFields, LotsView, SOON_DAYS } from "../expiry";
 import {
   adjustStock, countStock, itemMovements, listStock, restock, setStockSettings, stockStatus, stockValue, type StockRow, type StockStatus,
 } from "../../modules/inventory";
@@ -14,7 +16,7 @@ import { ExportButtons, exportSubtitle } from "../export";
 import { play } from "../sound";
 import { actor, ctx, useCan, usePos } from "../store";
 
-type Filter = "all" | "tracked" | "alert";
+type Filter = "all" | "tracked" | "alert" | "expiry";
 type Action = "restock" | "count" | "adjust" | "settings" | "history";
 
 const TONE: Record<StockStatus, "green" | "amber" | "red"> = { ok: "green", low: "amber", out: "red" };
@@ -55,6 +57,9 @@ export function Inventory() {
   const [open, setOpen] = useState<{ row: StockRow; action: Action } | null>(null);
   const [photos] = useLoad(() => photoMap(ctx().db), []);
   const barcodeOn = usePos((s) => s.modules.has(BARCODE_KEY));
+  const expiryOn = usePos((s) => s.modules.has(EXPIRY_KEY));
+  const [expiries, reloadExpiries] = useLoad(() => (expiryOn ? nextExpiryMap(ctx().db) : Promise.resolve(new Map<string, string>())), [expiryOn]);
+  const [summary, reloadSummary] = useLoad(() => (expiryOn ? expirySummary(ctx(), SOON_DAYS) : Promise.resolve(null)), [expiryOn]);
   // Delivery day: scan each carton to receive it.
   useScanner((code) => {
     const row = rows?.find((r) => r.barcode === code);
@@ -62,7 +67,7 @@ export function Inventory() {
     play("tap");
     setOpen({ row, action: canManage ? "restock" : "history" });
   }, barcodeOn && !open);
-  const done = () => { setOpen(null); reload(); reloadValue(); };
+  const done = () => { setOpen(null); reload(); reloadValue(); reloadExpiries(); reloadSummary(); };
 
   const all = rows ?? [];
   const alerts = all.filter((r) => r.track_stock && stockStatus(r) !== "ok");
@@ -106,14 +111,17 @@ export function Inventory() {
       {value && value.missingCost > 0 && <p className="mb-3 text-sm text-amber-800">{t("inventory.missingCost", { count: value.missingCost })}</p>}
 
       <div className="mb-3 flex gap-1">
-        {(["tracked", "alert", "all"] as Filter[]).map((f) => (
-          <button key={f} onClick={() => setFilter(f)} className={cx("rounded-full px-4 py-1.5 text-sm font-semibold", filter === f ? "bg-ink text-white" : "bg-white ring-1 ring-line hover:bg-slate-50")}>
-            {t(`inventory.filter.${f}`)}{f === "alert" && alerts.length > 0 && <span className="num ms-1.5">{alerts.length}</span>}
-          </button>
-        ))}
+        {(["tracked", "alert", "all", ...(expiryOn ? ["expiry"] : [])] as Filter[]).map((f) => {
+          const n = f === "alert" ? alerts.length : f === "expiry" && summary ? summary.expired + summary.soon : 0;
+          return (
+            <button key={f} data-tour={f === "expiry" ? "expiry-tab" : undefined} onClick={() => setFilter(f)} className={cx("rounded-full px-4 py-1.5 text-sm font-semibold", filter === f ? "bg-ink text-white" : "bg-white ring-1 ring-line hover:bg-slate-50")}>
+              {t(`inventory.filter.${f}`)}{n > 0 && <span className={cx("num ms-1.5", f === "expiry" && summary?.expired ? "rounded-full bg-rose-600 px-1.5 text-white" : "")}>{n}</span>}
+            </button>
+          );
+        })}
       </div>
 
-      <Table
+      {filter === "expiry" ? <LotsView search={q} onChanged={done} /> : <Table
         head={[t("common.name"), t("inventory.onHand"), t("inventory.minQty"), t("common.status"), t("common.cost"), t("inventory.lastMove"), ""]}
         empty={filter === "tracked" ? t("inventory.emptyTracked") : t("inventory.empty")}
       >
@@ -127,6 +135,7 @@ export function Inventory() {
                   <span className="min-w-0">
                     <span className="block truncate">{itemName(r, lang)}</span>
                     {barcodeOn && r.barcode && <span className="num block text-xs font-normal text-muted">{r.barcode}</span>}
+                    {expiries?.get(r.item_id) && <ExpiryChip date={expiries.get(r.item_id)!} />}
                   </span>
                 </span>
               </td>
@@ -147,7 +156,7 @@ export function Inventory() {
             </tr>
           );
         })}
-      </Table>
+      </Table>}
 
       {open?.action === "restock" && <RestockDialog row={open.row} onClose={() => setOpen(null)} onDone={done} />}
       {open?.action === "count" && <CountDialog row={open.row} onClose={() => setOpen(null)} onDone={done} />}
@@ -179,8 +188,14 @@ function RestockDialog({ row, onClose, onDone }: { row: StockRow; onClose: () =>
   const [qty, setQty] = useState<number | null>(null);
   const [cost, setCost] = useState<number | null>(row.cost);
   const [note, setNote] = useState("");
+  const expiryOn = usePos((s) => s.modules.has(EXPIRY_KEY));
+  const [expiresOn, setExpiresOn] = useState("");
+  const [lot, setLot] = useState("");
   const save = async () => {
-    if (await attempt(() => restock(ctx(), actor(), { itemId: row.item_id, qty: qty ?? 0, unitCost: cost, note }), t("common.saved"))) onDone();
+    const run = expiresOn
+      ? () => receiveLot(ctx(), actor(), { itemId: row.item_id, qty: qty ?? 0, unitCost: cost, note, expiresOn, code: lot })
+      : () => restock(ctx(), actor(), { itemId: row.item_id, qty: qty ?? 0, unitCost: cost, note });
+    if (await attempt(run, t("common.saved"))) onDone();
   };
   return (
     <Modal title={useTitle(row, "inventory.restock")} onClose={onClose} footer={<Footer onClose={onClose} onSave={save} disabled={!qty} />}>
@@ -189,6 +204,7 @@ function RestockDialog({ row, onClose, onDone }: { row: StockRow; onClose: () =>
           <Field label={t("inventory.qtyReceived")}><QtyInput row={row} autoFocus value={qty} onChange={setQty} onEnter={save} /></Field>
           <Field label={`${t("inventory.unitCost")} (${t("common.optional")})`} hint={t("inventory.unitCostHint")}><MoneyInput value={cost} onChange={setCost} /></Field>
         </div>
+        {expiryOn && <ExpiryFields date={expiresOn} code={lot} onDate={setExpiresOn} onCode={setLot} />}
         <Field label={`${t("common.note")} (${t("common.optional")})`}><Input value={note} placeholder={t("inventory.notePlaceholder")} onChange={(e) => setNote(e.target.value)} /></Field>
         {qty ? <p className="text-sm text-muted">{t("inventory.after", { qty: fq(row.qty + qty) })}</p> : null}
       </div>
