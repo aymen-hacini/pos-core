@@ -12,6 +12,7 @@ import { Icon } from "../components/icons";
 import { printTest } from "../print";
 import { actor, ctx, usePos } from "../store";
 import { NetworkSettings, UpdateSettings } from "./Network";
+import { CloudSettings } from "../cloud";
 import { shipsModule } from "../../edition";
 import { DEFAULT_SCALE, getScaleConfig, setScaleConfig, type ScaleConfig } from "../../core/weight";
 
@@ -26,6 +27,7 @@ export function Settings() {
         <BackupSettings />
         <ScaleSettings />
         <NetworkSettings />
+        <CloudSettings />
         <UpdateSettings />
       </div>
     </Page>

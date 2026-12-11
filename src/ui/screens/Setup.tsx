@@ -6,6 +6,7 @@ import { applyLanguage } from "../../i18n";
 import { attempt, Button, cx, Field, Input, Toggle } from "../components/kit";
 import { ctx, usePos } from "../store";
 import { EDITION } from "../../edition";
+import { JoinFromCloud } from "../cloud";
 
 const TYPES: BusinessType[] = [
   "barbershop", "grocery", "restaurant", "cafe", "icecream", "bakery", "butcher",
@@ -23,6 +24,7 @@ export function Setup() {
   const [pin2, setPin2] = useState("");
   const [seed, setSeed] = useState(true);
   const [busy, setBusy] = useState(false);
+  const [joining, setJoining] = useState(false);
 
   const pinOk = /^\d{4,6}$/.test(pin);
   const valid = shopName.trim() && ownerName.trim() && pinOk && pin === pin2;
@@ -44,7 +46,7 @@ export function Setup() {
             ))}
           </div>
         </div>
-        <div className="space-y-4">
+        {joining ? <JoinFromCloud onCancel={() => setJoining(false)} /> : <div className="space-y-4">
           <Field label={t("setup.shopName")}>
             <Input autoFocus value={shopName} onChange={(e) => setShopName(e.target.value)} />
           </Field>
@@ -83,7 +85,10 @@ export function Setup() {
           >
             {t("setup.start")}
           </Button>
-        </div>
+          <button data-tour="setup-join-cloud" className="w-full text-center text-sm font-semibold text-brand-700 hover:underline" onClick={() => setJoining(true)}>
+            {t("cloud.joinLink")}
+          </button>
+        </div>}
       </div>
     </div>
   );

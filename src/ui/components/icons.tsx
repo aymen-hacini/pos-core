@@ -28,6 +28,8 @@ const paths: Record<string, string> = {
   appointments: "M4 6h16v14H4zM4 10h16M8 3v4M16 3v4M8 14h3M8 17h6",
   repairs: "M14.5 6.5a4 4 0 0 0 5 5l-8.5 8.5a2.1 2.1 0 0 1-3-3zM14.5 6.5l2.5-2.5M19 9l2-2M6 3l3 3-2 2-3-3",
   clock: "M12 21a9 9 0 1 0 0-18a9 9 0 0 0 0 18M12 7v5l3 2",
+  cloud: "M7 18a4.5 4.5 0 0 1-.6-8.96A6 6 0 0 1 18 9.5a4.25 4.25 0 0 1-.5 8.5z",
+  refresh: "M20 11a8 8 0 0 0-14.6-4.5M4 4v3.5h3.5M4 13a8 8 0 0 0 14.6 4.5M20 20v-3.5h-3.5",
   expiry: "M6 3h12M6 21h12M7 3v3a5 5 0 0 0 10 0V3M7 21v-3a5 5 0 0 1 10 0v3",
   quotes: "M7 3h7l5 5v13H7zM14 3v5h5M10 12h6M10 16h6",
   preorders: "M4 7h16v13H4zM8 3v4M16 3v4M4 11h16M9 15h2M13 15h2",

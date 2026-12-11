@@ -40,6 +40,8 @@ import { Kitchen } from "./screens/Kitchen";
 import { Preorders } from "./screens/Preorders";
 import { Taxes } from "./screens/Taxes";
 import { usePos, useCan, type Screen } from "./store";
+import { installSyncTriggers } from "../core/sync/local";
+import { useCloudSync } from "./cloud";
 
 /** Started once per page load: React's dev double effects must not open, migrate or register twice. */
 let booting: Promise<{ ctx: PosContext; demo: boolean }> | null = null;
@@ -50,6 +52,8 @@ async function startUp(): Promise<{ ctx: PosContext; demo: boolean }> {
   const net = demo ? null : await netStatus();
   const db = demo ? await openBrowserDb() : (await openTauriDb()).db;
   await migrate(db, registry);
+  // Cloud sync notes changes through triggers; recreate them so tables added by an update are covered.
+  await installSyncTriggers(db);
   // Modules added in an update bring new permissions; give them their default roles
   // (INSERT OR IGNORE, so choices the owner already made are kept).
   await seedPermissions(db, registry.all());
@@ -76,6 +80,7 @@ export function App() {
   const shop = usePos((s) => s.shop);
   const user = usePos((s) => s.user);
   const [preview, setPreview] = useState<string | null>(null);
+  useCloudSync(ready && !!shop);
 
   useEffect(() => {
     boot()
