@@ -128,7 +128,7 @@ function PromoEditor({ value, items, cats, onClose, onSaved }: { value: PromoInp
     </>}>
       <div className="space-y-4">
         <div className="grid grid-cols-2 gap-3">
-          <Field label={t("common.nameFr")}><Input value={p.name_fr} onChange={(e) => setP({ ...p, name_fr: e.target.value })} /></Field>
+          <Field label={t("common.nameFr")}><Input dir="ltr" value={p.name_fr} onChange={(e) => setP({ ...p, name_fr: e.target.value })} /></Field>
           <Field label={t("common.nameAr")}><Input dir="rtl" value={p.name_ar} onChange={(e) => setP({ ...p, name_ar: e.target.value })} /></Field>
         </div>
         <div className="flex flex-wrap gap-1.5">
@@ -405,7 +405,7 @@ function SlideEditor({ value, onClose, onSaved }: { value: Partial<Slide>; onClo
           <input type="file" accept="image/*" className="hidden" onChange={async (e) => { const f = e.target.files?.[0]; if (f) await attempt(async () => setV({ ...v, image: await fileToSlide(f) })); }} />
         </label>
         {v.image && <Button size="sm" variant="ghost" onClick={() => setV({ ...v, image: null })}>{t("display.removeImage")}</Button>}
-        <Field label={t("display.textFr")}><textarea rows={2} className="w-full rounded-xl bg-white p-2 ring-1 ring-line" value={v.text_fr} onChange={(e) => setV({ ...v, text_fr: e.target.value })} /></Field>
+        <Field label={t("display.textFr")}><textarea dir="ltr" rows={2} className="w-full rounded-xl bg-white p-2 ring-1 ring-line" value={v.text_fr} onChange={(e) => setV({ ...v, text_fr: e.target.value })} /></Field>
         <Field label={t("display.textAr")}><textarea dir="rtl" rows={2} className="w-full rounded-xl bg-white p-2 ring-1 ring-line" value={v.text_ar} onChange={(e) => setV({ ...v, text_ar: e.target.value })} /></Field>
         <Toggle checked={v.active} onChange={(b) => setV({ ...v, active: b })} label={t("common.active")} />
       </div>
