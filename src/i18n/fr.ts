@@ -461,6 +461,17 @@ export const fr = {
     remind: "Rappel WhatsApp",
     kridi: "Bonjour {{name}}, petit rappel de {{shop}} : il reste {{amount}} à régler sur votre compte. Merci et à bientôt !",
   },
+  starter: {
+    button: "Catalogue de démarrage", title: "Catalogue de démarrage : produits algériens",
+    hint: "Des milliers de produits vendus en Algérie, avec leur code-barres et leur nom en français et en arabe, rangés par rayon. Les prix restent vides : chaque produit demande son prix la première fois qu'il passe en caisse. Les codes-barres déjà dans votre catalogue ne sont pas touchés.",
+    load: "Charger {{n}} produits", loading: "Chargement…", done: "{{added}} produits ajoutés ({{skipped}} déjà présents)",
+    credit: "Données : Open Food Facts, base ouverte et collaborative (licence ODbL). Noms vérifiés et rangés automatiquement : corrigez-les librement.",
+    setupToggle: "Charger le catalogue de démarrage (≈ 5 000 produits algériens, sans prix)",
+    known: "Produit reconnu", noPrice: "Sans prix",
+    unpricedBanner: "Produits sans prix : {{count}}. Chacun demandera son prix à la caisse la première fois.",
+    unpricedOnly: "Voir seulement ceux-là", more: "Afficher plus ({{shown}} sur {{total}})",
+    priceTitle: "Prix de vente", priceHint: "Premier passage en caisse de ce produit", keepPrice: "Garder ce prix pour la suite",
+  },
   errors: {
     coupon_unknown: "Code promo {{code}} inconnu ou expiré", coupon_min_total: "Le code {{code}} demande un ticket d'au moins {{min}} DA", coupon_used_up: "Le code {{code}} a déjà été utilisé le nombre de fois prévu", not_enough_points: "Points insuffisants", invalid_points: "Nombre de points invalide", customer_required_for_points: "Choisissez d'abord le client", invalid_percent: "Le pourcentage doit être entre 1 et 100", bundle_incomplete: "Un menu demande au moins deux groupes et un prix", invalid_code: "Code de 3 à 20 lettres ou chiffres, sans espace", code_taken: "Ce code existe déjà", slide_empty: "Ajoutez une image ou un texte",
     cloud_offline: "Impossible de joindre le cloud. Vérifiez la connexion internet ; la caisse continue sans.",

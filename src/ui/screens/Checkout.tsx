@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { findItemByBarcode, itemName, listCategories, listItems, saveItem, type Item } from "../../core/catalog";
+import { findItemByBarcode, itemName, listCategories, listItems, saveCategory, saveItem, type Item } from "../../core/catalog";
+import { isUnpriced, starterProduct } from "../../core/starter";
+import { PriceFirst, starterData } from "../starter";
 import { listCustomers, saveCustomer } from "../../core/customers";
 import { photoMap, setItemPhoto } from "../../core/photos";
 import { holdCart, listHeldCarts, recallCart } from "../../core/held";
@@ -67,6 +69,7 @@ export function Checkout() {
   const [weighed] = useLoad(() => weighedMap(ctx()), []);
   const [scale] = useLoad(() => getScaleConfig(ctx()), []);
   const [weighing, setWeighing] = useState<Item | null>(null);
+  const [pricing, setPricing] = useState<Item | null>(null);
   const [optionMap] = useLoad(() => itemOptionsMap(ctx()), []);
   const [optionGroups] = useLoad(() => listOptionGroups(ctx()), []);
   const [choosing, setChoosing] = useState<{ item: Item; groups: OptionGroup[] } | null>(null);
@@ -163,8 +166,9 @@ export function Checkout() {
   const visible = useMemo(() => {
     const q = search.trim().toLowerCase();
     // Sizes and colours sit behind their model's tile; a search finds them directly ("jean 42").
+    // Starter products still without a price stay off the tiles until priced: they are found by scan or search.
     return (items ?? []).filter((i) =>
-      q ? i.name_ar.includes(q) || i.name_fr.toLowerCase().includes(q) || i.barcode === q : !variants?.children.has(i.id) && (!cat || i.category_id === cat),
+      q ? i.name_ar.includes(q) || i.name_fr.toLowerCase().includes(q) || i.barcode === q : !variants?.children.has(i.id) && !isUnpriced(i) && (!cat || i.category_id === cat),
     );
   }, [items, cat, search, variants]);
 
@@ -201,6 +205,7 @@ export function Checkout() {
 
   const add = (item: Item, weight?: { grams: number } | { price: number }, options?: PickedOption[], serial?: string) => {
     if (weighed?.has(item.id) && !weight) { play("tap"); return setWeighing(item); }
+    if (isUnpriced(item) && !weight) { play("tap"); return setPricing(item); }
     if (variants?.models.get(item.id)) { play("tap"); return setPickingVariant(item); }
     if (serialRule?.has(item.id)) {
       if (!serial) { play("tap"); return setAskSerial(item); }
@@ -699,6 +704,9 @@ export function Checkout() {
             setCart((c) => ({ ...c, table }));
           }}
         />
+      )}
+      {pricing && (
+        <PriceFirst item={pricing} onClose={() => setPricing(null)} onPriced={(price) => { const it = pricing; setPricing(null); reloadItems(); add({ ...it, price }); }} />
       )}
       {weighing && (
         <WeighDialog
@@ -1269,16 +1277,39 @@ function QuickProduct({ barcode, onClose, onCreated }: { barcode: string; onClos
   const [price, setPrice] = useState<number | null>(null);
   const [categoryId, setCategoryId] = useState<string>("");
   const [photo, setPhoto] = useState<string | null>(null);
+  // A barcode from the starter list comes with its name and shelf.
+  const [known, setKnown] = useState<ReturnType<typeof starterProduct>>(null);
+  useEffect(() => {
+    let alive = true;
+    void starterData().then((d) => {
+      const p = starterProduct(d, barcode);
+      if (!alive || !p) return;
+      setKnown(p);
+      setName((n) => n || (i18n.language === "ar" ? p.name_ar : p.name_fr));
+    });
+    return () => { alive = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [barcode]);
+  useEffect(() => {
+    if (!known || categoryId || !categories) return;
+    const c = categories.find((x) => x.name_fr === known.category.fr || x.name_ar === known.category.ar);
+    if (c) setCategoryId(c.id);
+  }, [known, categories, categoryId]);
   const save = async () => {
     if (!name.trim() || price === null) return;
     let item: Item | undefined;
     const ok = await attempt(async () => {
       const lang = i18n.language as "ar" | "fr";
-      const color = categories?.find((c) => c.id === categoryId)?.color;
+      // The starter list's shelf is created the first time it is needed.
+      let catId = categoryId;
+      if (!catId && known && !categories?.some((c) => c.name_fr === known.category.fr || c.name_ar === known.category.ar)) catId = await saveCategory(ctx(), actor(), { name_fr: known.category.fr, name_ar: known.category.ar, color: known.category.color });
+      const color = categories?.find((c) => c.id === catId)?.color ?? known?.category.color;
+      // The other language comes from the list when the name was kept as suggested.
+      const suggested = known && name.trim() === (lang === "ar" ? known.name_ar : known.name_fr);
       const id = await saveItem(ctx(), actor(), {
-        category_id: categoryId || null,
-        name_ar: lang === "ar" ? name : "",
-        name_fr: lang === "fr" ? name : "",
+        category_id: catId || null,
+        name_ar: lang === "ar" ? name : suggested ? known.name_ar : "",
+        name_fr: lang === "fr" ? name : suggested ? known.name_fr : "",
         kind: "product",
         price,
         barcode,
@@ -1299,7 +1330,7 @@ function QuickProduct({ barcode, onClose, onCreated }: { barcode: string; onClos
         <div className="flex items-center gap-2 rounded-xl bg-surface px-3 py-2 text-sm">
           <Icon name="barcode" className="size-5 text-muted" />
           <span className="num font-semibold" dir="ltr">{barcode}</span>
-          <span className="ms-auto text-muted">{t("checkout.unknownBarcode")}</span>
+          <span className="ms-auto text-muted">{known ? t("starter.known") : t("checkout.unknownBarcode")}</span>
         </div>
         <div className="flex gap-3">
           <PhotoPicker value={photo} onChange={setPhoto} size="sm" />

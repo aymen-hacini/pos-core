@@ -8,6 +8,8 @@ import { variantIndex } from "../../core/variants";
 import { setWeighed, weighedMap } from "../../core/weight";
 import { BARCODE_KEY, isValidGs1, nextInternalBarcode, normalizeBarcode } from "../../modules/barcode";
 import { getServiceDuration, setServiceDuration, SERVICES_KEY } from "../../modules/services";
+import { isUnpriced } from "../../core/starter";
+import { STARTER_TYPES, StarterDialog } from "../starter";
 import { attempt, Badge, Button, cx, Field, Input, Modal, MoneyInput, Page, Select, Table, Toggle, useLoad, useMoney } from "../components/kit";
 import { Icon } from "../components/icons";
 import { PhotoPicker } from "../components/PhotoPicker";
@@ -37,6 +39,10 @@ export function Catalog() {
   const [showOptions, setShowOptions] = useState(false);
   const [variants, reloadVariants] = useLoad(() => variantIndex(ctx()), []);
   const [variantsFor, setVariantsFor] = useState<Item | null>(null);
+  const businessType = usePos((s) => s.shop?.business_type ?? "");
+  const [starter, setStarter] = useState(false);
+  const [unpricedOnly, setUnpricedOnly] = useState(false);
+  const [limit, setLimit] = useState(300);
   /** A scanned code opens that product, or a new product with the code filled in. */
   const onCode = async (raw: string) => {
     const code = normalizeBarcode(raw);
@@ -48,7 +54,8 @@ export function Catalog() {
   };
   useScanner(onCode, barcodeOn && !editItem && !editCat && !scanning);
   // Sizes and colours are edited from their model, so the list shows the model only.
-  const shown = (items ?? []).filter((i) => !variants?.children.has(i.id) && (cat === "all" || (cat === "none" ? !i.category_id : i.category_id === cat)));
+  const shown = (items ?? []).filter((i) => !variants?.children.has(i.id) && (!unpricedOnly || isUnpriced(i)) && (cat === "all" || (cat === "none" ? !i.category_id : i.category_id === cat)));
+  const unpriced = (items ?? []).filter(isUnpriced).length;
 
   return (
     <Page
@@ -68,6 +75,7 @@ export function Catalog() {
               }],
             };
           }} />
+          {STARTER_TYPES.has(businessType) && <Button data-tour="starter-open" onClick={() => setStarter(true)}><Icon name="download" className="size-4" /> {t("starter.button")}</Button>}
           {barcodeOn && <Button data-tour="scan-add" onClick={() => setScanning(true)}><Icon name="scan" className="size-4" /> {t("catalog.scanAdd")}</Button>}
           <Button data-tour="options-open" onClick={() => setShowOptions(true)}><Icon name="options" className="size-4" /> {t("options.title")}</Button>
           <Button onClick={() => setEditCat({})}><Icon name="plus" className="size-4" /> {t("catalog.newCategory")}</Button>
@@ -87,8 +95,14 @@ export function Catalog() {
           <CatButton active={cat === "none"} onClick={() => setCat("none")} label={t("catalog.noCategory")} />
         </aside>
         <div className="min-w-0 flex-1">
+          {(unpriced > 0 || unpricedOnly) && (
+            <div className="mb-3 flex items-center gap-3 rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-900 ring-1 ring-amber-200">
+              <span className="flex-1">{t("starter.unpricedBanner", { count: unpriced })}</span>
+              <Toggle checked={unpricedOnly} onChange={setUnpricedOnly} label={t("starter.unpricedOnly")} />
+            </div>
+          )}
           <Table tour="items-table" head={[t("common.name"), t("catalog.kind"), t("common.category"), ...(barcodeOn ? [t("catalog.barcode")] : []), t("common.price"), t("common.status")]}>
-            {shown.map((i) => (
+            {shown.slice(0, limit).map((i) => (
               <tr key={i.id} className="cursor-pointer hover:bg-surface" onClick={() => setEditItem(i)}>
                 <td className="px-3 py-2 font-semibold">
                   <span className="flex items-center gap-2.5">
@@ -102,13 +116,19 @@ export function Catalog() {
                 <td className="px-3 py-2">{t(`catalog.${i.kind}`)}</td>
                 <td className="px-3 py-2">{(() => { const c = cats?.find((x) => x.id === i.category_id); return c ? (lang === "ar" ? c.name_ar : c.name_fr) : "—"; })()}</td>
                 {barcodeOn && <td className="num px-3 py-2 text-sm text-muted" dir="ltr">{i.barcode ?? "—"}</td>}
-                <td className="num px-3 py-2">{money(i.price)}</td>
+                <td className="num px-3 py-2">{isUnpriced(i) ? <Badge tone="amber">{t("starter.noPrice")}</Badge> : money(i.price)}</td>
                 <td className="px-3 py-2">{i.active ? <Badge tone="green">{t("common.active")}</Badge> : <Badge>{t("common.inactive")}</Badge>}</td>
               </tr>
             ))}
           </Table>
+          {shown.length > limit && (
+            <div className="mt-3 text-center">
+              <Button size="sm" onClick={() => setLimit(limit + 500)}>{t("starter.more", { shown: limit, total: shown.length })}</Button>
+            </div>
+          )}
         </div>
       </div>
+      {starter && <StarterDialog onClose={() => setStarter(false)} onLoaded={() => { setStarter(false); reloadCats(); reloadItems(); }} />}
       {editItem && <ItemEditor value={editItem} categories={cats ?? []} groups={groups ?? []} variantCount={editItem.id ? variants?.models.get(editItem.id) ?? 0 : 0}
         onVariants={(it) => { setEditItem(null); reloadItems(); setVariantsFor(it); }}
         onClose={() => setEditItem(null)} onSaved={() => { setEditItem(null); reloadItems(); reloadPhotos(); }} />}
