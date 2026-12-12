@@ -15,6 +15,7 @@ import { useScanner } from "../scanner";
 import { ExportButtons, exportSubtitle } from "../export";
 import { play } from "../sound";
 import { actor, ctx, useCan, usePos } from "../store";
+import { ReorderDialog } from "../reorder";
 
 type Filter = "all" | "tracked" | "alert" | "expiry";
 type Action = "restock" | "count" | "adjust" | "settings" | "history";
@@ -55,6 +56,7 @@ export function Inventory() {
   const [rows, reload] = useLoad(() => listStock(ctx(), { search: q }), [q]);
   const [value, reloadValue] = useLoad(() => stockValue(ctx()), []);
   const [open, setOpen] = useState<{ row: StockRow; action: Action } | null>(null);
+  const [reorder, setReorder] = useState(false);
   const [photos] = useLoad(() => photoMap(ctx().db), []);
   const barcodeOn = usePos((s) => s.modules.has(BARCODE_KEY));
   const expiryOn = usePos((s) => s.modules.has(EXPIRY_KEY));
@@ -79,6 +81,7 @@ export function Inventory() {
       actions={<>
         {barcodeOn && canManage && <span data-tour="inventory-scan" className="hidden items-center gap-1.5 text-sm text-muted lg:flex"><Icon name="barcode" className="size-4" />{t("inventory.scanToRestock")}</span>}
         <Input className="w-56" placeholder={t("common.search")} value={q} onChange={(e) => setQ(e.target.value)} />
+        {canManage && <Button data-tour="reorder" variant="primary" onClick={() => setReorder(true)}><Icon name="truck" className="size-4" /> {t("reorder.button")}</Button>}
         <ExportButtons disabled={!rows} base={t("inventory.title")} build={() => ({
           title: t("inventory.title"), dir: lang === "ar" ? "rtl" : "ltr", subtitle: exportSubtitle(t(`inventory.filter.${filter}`)),
           summary: value ? [
@@ -158,6 +161,7 @@ export function Inventory() {
         })}
       </Table>}
 
+      {reorder && <ReorderDialog onClose={() => setReorder(false)} />}
       {open?.action === "restock" && <RestockDialog row={open.row} onClose={() => setOpen(null)} onDone={done} />}
       {open?.action === "count" && <CountDialog row={open.row} onClose={() => setOpen(null)} onDone={done} />}
       {open?.action === "adjust" && <AdjustDialog row={open.row} onClose={() => setOpen(null)} onDone={done} />}

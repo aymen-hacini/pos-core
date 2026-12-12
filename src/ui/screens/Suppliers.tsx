@@ -9,6 +9,7 @@ import {
 import { attempt, Badge, Button, Card, cx, Field, fmtDateTime, Input, Modal, MoneyInput, Page, Select, Stat, Table, today, useLoad, useMoney } from "../components/kit";
 import { openWhatsApp } from "../external";
 import { fmtDay } from "../serials";
+import { closeSupplierOrder, listSupplierOrders } from "../../modules/inventory/reorder";
 import { Icon } from "../components/icons";
 import { ScanListener } from "../scanner";
 import { play } from "../sound";
@@ -225,6 +226,8 @@ function ReceiveDialog({ supplier, onClose, onDone }: { supplier: Supplier; onCl
   const [paid, setPaid] = useState<number | null>(null);
   const [method, setMethod] = useState<Method>("cash");
   const [dueOn, setDueOn] = useState(supplier.terms_days ? addDays(today(), supplier.terms_days) : "");
+  const [orders] = useLoad(() => listSupplierOrders(ctx(), { supplierId: supplier.id, open: true }), [supplier.id]);
+  const [fromOrder, setFromOrder] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const expiryOn = usePos((s) => s.modules.has(EXPIRY_KEY));
   const products = (items ?? []).filter((i) => i.kind === "product");
@@ -244,15 +247,28 @@ function ReceiveDialog({ supplier, onClose, onDone }: { supplier: Supplier; onCl
     if (item && item.kind === "product") add(item);
     else usePos.getState().toast("error", `${t("checkout.unknownBarcode")}: ${code}`);
   };
+  const loadOrder = (id: string) => {
+    const o = orders?.find((x) => x.id === id);
+    if (!o) return;
+    play("add");
+    setFromOrder(id);
+    setLines(o.lines.flatMap((l) => {
+      const item = products.find((i) => i.id === l.itemId);
+      return item ? [{ item, qty: l.qty, cost: item.cost ?? l.unitCost ?? 0 }] : [];
+    }));
+  };
   const save = async () => {
     setBusy(true);
-    const ok = await attempt(() => receivePurchase(ctx(), actor(), {
+    const ok = await attempt(async () => {
+      const p = await receivePurchase(ctx(), actor(), {
       supplierId: supplier.id,
       reference,
       lines: lines.map((l) => ({ itemId: l.item.id, qty: l.qty, unitCost: l.cost, expiresOn: l.expiresOn || undefined })),
       payment: paid ? { amount: paid, method } : undefined,
       dueOn: paid && paid >= total ? null : dueOn || null,
-    }), t("common.saved"));
+      });
+      if (fromOrder) await closeSupplierOrder(ctx(), actor(), fromOrder, "received", p.id);
+    }, t("common.saved"));
     setBusy(false);
     if (ok) { play("success"); onDone(); }
   };
@@ -269,6 +285,16 @@ function ReceiveDialog({ supplier, onClose, onDone }: { supplier: Supplier; onCl
     >
       <ScanListener onScan={onScan} />
       <div className="space-y-4">
+        {orders && orders.length > 0 && (
+          <div className="flex flex-wrap items-center gap-2 rounded-xl bg-brand-50 p-3 text-sm">
+            <Icon name="truck" className="size-4 text-brand-700" /><span className="font-semibold text-brand-900">{t("reorder.openOrders")}</span>
+            {orders.map((o) => (
+              <Button key={o.id} size="sm" variant={fromOrder === o.id ? "primary" : "secondary"} onClick={() => loadOrder(o.id)}>
+                {t("reorder.loadOrder", { n: o.number })} · {fmtDay(o.created_at.slice(0, 10), lang)}
+              </Button>
+            ))}
+          </div>
+        )}
         <div className="grid grid-cols-[1fr_200px] gap-3">
           <div className="relative">
             <Field label={t("suppliers.addProduct")} hint={t("suppliers.scanHint")}>
