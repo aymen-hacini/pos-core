@@ -19,6 +19,42 @@ export interface SaleHookContext {
   tx: Db;
   saleId: string;
   now: string;
+  /** What the till asked for (new sales only): customer, points to redeem, coupon codes. */
+  input?: import("./sales").SaleInput;
+}
+
+/** A cart line as the sale will store it, for modules that compute automatic discounts. */
+export interface PricedLine {
+  index: number;
+  itemId: string;
+  categoryId: string | null;
+  qty: number;
+  unitPrice: number;
+  /** Manual line discount typed by the cashier. */
+  discount: number;
+  /** Sold by weight (qty is 1, the price is for the weight). */
+  weighed: boolean;
+  /** The cashier changed the price or gave a discount: promotions leave the line alone. */
+  manual: boolean;
+}
+
+/** A discount the till applies by itself; summed into sale.discount and listed on the receipt. */
+export interface SaleAdjustment {
+  source: string;
+  ref: string | null;
+  label: string;
+  amount: number;
+  /** Index of the line it is for; omitted for the whole ticket. */
+  lineIndex?: number | null;
+}
+
+export interface AdjustContext {
+  tx: Db;
+  now: Date;
+  input: import("./sales").SaleInput;
+  lines: PricedLine[];
+  /** Ticket total after the cashier's discount and the adjustments of modules that ran before. */
+  remaining: number;
 }
 
 export interface ModuleManifest {
@@ -29,6 +65,12 @@ export interface ModuleManifest {
   checkout?: {
     /** When true, every service line must name the staff member who did it. */
     requireStaffOnServiceLines?: boolean;
+    /**
+     * Automatic discounts (promotions, coupons, loyalty points), computed from
+     * the shop's own data inside the sale's transaction, so the till cannot be
+     * told a wrong amount. Modules run in registry order.
+     */
+    adjustments?(ctx: AdjustContext): Promise<SaleAdjustment[]>;
     /** Runs inside the sale's transaction, after lines and payments are written. */
     afterSaleSaved?(ctx: SaleHookContext): Promise<void>;
     /** Runs inside the refund's transaction; saleId is the new refund sale. */

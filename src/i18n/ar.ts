@@ -289,6 +289,7 @@ export const ar: Dict = {
     discounts: "التخفيضات", byDay: "حسب اليوم", byItem: "حسب الصنف", byCategory: "حسب الفئة", byStaff: "حسب الموظف",
     byCashier: "حسب أمين الصندوق", byPayment: "حسب طريقة الدفع", creditOutstanding: "ديون الزبائن الحالية", earnings: "المداخيل والعمولات",
     services: "الخدمات", revenue: "رقم الأعمال", commission: "العمولة", thisWeek: "7 أيام", thisMonth: "هذا الشهر",
+    view: { sales: "المبيعات", profit: "الأرباح" },
   },
   settings: {
     title: "الإعدادات", shop: "المحل", address: "العنوان", nif: "رقم التعريف الجبائي", rc: "السجل التجاري", language: "لغة الواجهة",
@@ -369,6 +370,14 @@ export const ar: Dict = {
     },
   },
   audit: { title: "سجل التدقيق", who: "من", action: "الإجراء", entity: "العنصر" },
+  profit: {
+    revenue: "المبيعات", cost: "سعر الشراء", foodCost: "تكلفة المواد", margin: "الهامش", marginPct: "نسبة الهامش", foodCostPct: "نسبة تكلفة المواد",
+    left: "الباقي", leftHint: "الباقي = الهامش ناقص", losses: "الخسائر (كسر، منتهي الصلاحية، فوارق الجرد)",
+    missingCost: "{{n}} منتج بيع دون سعر شراء (مبيعات بقيمة {{amount}})، فلا يدخل في حساب الهامش. أدخل سعر شرائه في الكتالوج أو عند استلام البضاعة.",
+    estimated: "المبيعات السابقة للتحديث تُحسب بسعر الشراء الحالي (تقدير).",
+    byDay: "الهامش حسب اليوم", byItem: "الهامش حسب المنتج", none: "لا مبيعات في هذه الفترة.", noCost: "دون سعر شراء",
+    sort: { margin: "الهامش", pct: "%", revenue: "المبيعات" },
+  },
   errors: {
     cloud_offline: "تعذّر الوصول إلى السحابة. تحقّق من الإنترنت؛ الصندوق يواصل العمل دونها.",
     cloud_error: "ردّت السحابة بخطأ. أعد المحاولة لاحقًا.",
@@ -467,7 +476,7 @@ export const ar: Dict = {
     refunds: "الاسترجاعات", voids: "الإلغاءات", net: "الصافي", payments: "الدفعات", creditGiven: "الكريدي الممنوح",
     repayments: "تسديدات الكريدي", openingFloat: "رصيد البداية", cashSales: "مبيعات نقدية", cashRefunds: "استرجاع نقدي",
     cashIn: "مداخيل", cashOut: "مخارج", expectedCash: "النقد المتوقع", countedCash: "النقد المعدود", difference: "الفرق",
-    byStaff: "حسب الموظف", commission: "العمولة", byCategory: "حسب الفئة", testPage: "طباعة تجريبية",
+    byStaff: "حسب الموظف", commission: "العمولة", byCategory: "حسب الفئة", testPage: "طباعة تجريبية", points: "نقاط الولاء", pointsEarned: "النقاط المكتسبة",
   },
   sound: { on: "الصوت", off: "صامت" },
   shortcuts: {

@@ -287,6 +287,7 @@ export const fr = {
     discounts: "Remises", byDay: "Par jour", byItem: "Par article", byCategory: "Par catégorie", byStaff: "Par employé",
     byCashier: "Par caissier", byPayment: "Par paiement", creditOutstanding: "Crédit client en cours", earnings: "Gains et commissions",
     services: "Services", revenue: "Chiffre", commission: "Commission", thisWeek: "7 jours", thisMonth: "Ce mois",
+    view: { sales: "Ventes", profit: "Bénéfices" },
   },
   settings: {
     title: "Paramètres", shop: "Commerce", address: "Adresse", nif: "NIF", rc: "RC", language: "Langue de l'interface",
@@ -367,6 +368,14 @@ export const fr = {
     },
   },
   audit: { title: "Journal d'audit", who: "Qui", action: "Action", entity: "Élément" },
+  profit: {
+    revenue: "Vendu", cost: "Coût d'achat", foodCost: "Coût matière", margin: "Marge", marginPct: "Taux de marge", foodCostPct: "Coût matière %",
+    left: "Reste", leftHint: "Reste = marge moins", losses: "Pertes (casse, périmés, écarts)",
+    missingCost: "{{n}} produit(s) vendus sans coût d'achat ({{amount}} de ventes) : la marge ne les compte pas. Saisissez leur coût dans le catalogue ou à la livraison.",
+    estimated: "Les ventes faites avant la mise à jour utilisent le coût d'achat actuel (estimation).",
+    byDay: "Marge par jour", byItem: "Marge par produit", none: "Aucune vente sur la période.", noCost: "sans coût",
+    sort: { margin: "Marge", pct: "%", revenue: "Vendu" },
+  },
   errors: {
     cloud_offline: "Impossible de joindre le cloud. Vérifiez la connexion internet ; la caisse continue sans.",
     cloud_error: "Le cloud a répondu par une erreur. Réessayez plus tard.",
@@ -465,7 +474,7 @@ export const fr = {
     refunds: "Remboursements", voids: "Annulations", net: "NET", payments: "Paiements", creditGiven: "Crédits accordés",
     repayments: "Remboursements kridi", openingFloat: "Fond de caisse", cashSales: "Ventes espèces", cashRefunds: "Remb. espèces",
     cashIn: "Entrées", cashOut: "Sorties", expectedCash: "Espèces attendues", countedCash: "Espèces comptées", difference: "Écart",
-    byStaff: "Par employé", commission: "Commission", byCategory: "Par catégorie", testPage: "Test d'impression",
+    byStaff: "Par employé", commission: "Commission", byCategory: "Par catégorie", testPage: "Test d'impression", points: "Points fidélité", pointsEarned: "Points gagnés",
   },
   sound: { on: "Son", off: "Muet" },
   shortcuts: {
