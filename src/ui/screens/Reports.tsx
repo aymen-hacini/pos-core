@@ -7,6 +7,8 @@ import { Button, Card, daysAgo, Input, Page, Stat, Table, today, useLoad, useMon
 import { ctx, usePos } from "../store";
 import { ExportButtons, exportSubtitle } from "../export";
 import type { ExportDoc } from "../../core/export/doc";
+import { ProfitView, profitTables, useProfit } from "../profit";
+import { cx } from "../components/kit";
 
 export function Reports() {
   const { t, i18n } = useTranslation();
@@ -16,6 +18,8 @@ export function Reports() {
   const [from, setFrom] = useState(today());
   const [to, setTo] = useState(today());
   const [r] = useLoad(() => periodReport(ctx(), from, to), [from, to]);
+  const [view, setView] = useState<"sales" | "profit">("sales");
+  const profit = useProfit(from, to);
   const [earnings] = useLoad(() => (servicesOn ? staffEarnings(ctx().db, scopeDates(from, to)) : Promise.resolve([])), [from, to, servicesOn]);
   const label = (l: string | null) => (l ? (lang === "ar" ? lineNames(l).ar : lineNames(l).fr) : "—");
 
@@ -36,6 +40,7 @@ export function Reports() {
       { ...group(t("reports.byStaff"), r.byStaff.map((s) => ({ ...s, label: s.label ?? "—" }))), kinds: ["text", "int", "money"] },
       { ...group(t("reports.byCashier"), r.byCashier, t("reports.sales")), kinds: ["text", "int", "money"] },
     ];
+    if (view === "profit") tables.unshift(...profitTables(profit, t, lang));
     if (earnings?.length) tables.push({
       title: t("reports.earnings"), head: [t("common.name"), t("reports.services"), t("reports.revenue"), t("reports.commission")], kinds: ["text", "int", "money", "money"],
       rows: earnings.map((e) => [e.staff_name, e.services, e.revenue, e.commission]),
@@ -74,6 +79,11 @@ export function Reports() {
       title={t("reports.title")}
       actions={
         <>
+          <div data-tour="report-view" className="flex rounded-full bg-white p-0.5 ring-1 ring-line">
+            {(["sales", "profit"] as const).map((v) => (
+              <button key={v} onClick={() => setView(v)} className={cx("rounded-full px-3.5 py-1.5 text-sm font-semibold", view === v ? "bg-ink text-white" : "text-muted")}>{t(`reports.view.${v}`)}</button>
+            ))}
+          </div>
           <div data-tour="report-range" className="flex flex-wrap items-center gap-2">
           <Button size="sm" onClick={() => { setFrom(today()); setTo(today()); }}>{t("common.today")}</Button>
           <Button size="sm" onClick={() => { setFrom(daysAgo(6)); setTo(today()); }}>{t("reports.thisWeek")}</Button>
@@ -85,7 +95,8 @@ export function Reports() {
         </>
       }
     >
-      {r && (
+      {view === "profit" && <ProfitView data={profit} />}
+      {view === "sales" && r && (
         <div className="space-y-5">
           <div data-tour="report-stats" className="grid gap-3 md:grid-cols-5">
             <Stat tone="money" label={t("reports.net")} value={money(r.summary.net)} />

@@ -69,6 +69,8 @@ export interface ReceiptLabels {
   commission: string;
   byCategory: string;
   testPage: string;
+  points: string;
+  pointsEarned: string;
 }
 
 export interface ReceiptOptions {
@@ -110,7 +112,7 @@ export function saleReceipt(
   shop: Shop,
   sale: SaleDetail,
   o: ReceiptOptions,
-  extra: { customerBalance?: number; reprint?: boolean } = {},
+  extra: { customerBalance?: number; reprint?: boolean; points?: { earned: number; balance: number } } = {},
 ): Block[] {
   const b: Block[] = header(shop);
   const title = sale.kind === "refund" ? label(o, "refund") : label(o, "receipt");
@@ -149,7 +151,10 @@ export function saleReceipt(
   }
   b.push({ type: "divider", style: "dashed" });
   if (sale.discount || sale.rounding) b.push({ type: "row", left: label(o, "subtotal"), right: money(sale.subtotal, o) });
-  if (sale.discount) b.push({ type: "row", left: label(o, "discount"), right: money(-sale.discount, o) });
+  // Promotions, coupon and points by name; whatever is left is the cashier's own discount.
+  const auto = (sale.discounts ?? []).reduce((n, d) => n + d.amount, 0);
+  for (const d of sale.discounts ?? []) b.push({ type: "row", left: discountLabel(d.label, o), right: money(-d.amount, o) });
+  if (sale.discount - auto) b.push({ type: "row", left: label(o, "discount"), right: money(-(sale.discount - auto), o) });
   if (sale.rounding) b.push({ type: "row", left: label(o, "rounding"), right: money(sale.rounding, o) });
   b.push({ type: "row", left: label(o, "total"), right: money(sale.total, o), bold: true, size: "l" });
   b.push({ type: "divider", style: "dashed" });
@@ -163,10 +168,21 @@ export function saleReceipt(
   if (extra.customerBalance !== undefined && sale.customer_name) {
     b.push({ type: "row", left: label(o, "balance"), right: money(extra.customerBalance, o), bold: true });
   }
+  if (extra.points && sale.customer_name) {
+    if (extra.points.earned) b.push({ type: "row", left: label(o, "pointsEarned"), right: `+${extra.points.earned}`, size: "s" });
+    b.push({ type: "row", left: label(o, "points"), right: String(extra.points.balance), bold: true });
+  }
   b.push({ type: "space", px: 8 });
   if (shop.receipt_footer) b.push({ type: "text", text: shop.receipt_footer, align: "center", size: "s" });
   b.push({ type: "text", text: label(o, "thanks"), align: "center", size: "m" });
   return b;
+}
+
+/** A promotion's label is stored "Français | عربي"; the receipt prints the till's language (both when bilingual). */
+function discountLabel(stored: string, o: ReceiptOptions): string {
+  const n = lineNames(stored);
+  if (o.bilingual && n.ar !== n.fr) return `${o.lang === "ar" ? n.ar : n.fr} / ${o.lang === "ar" ? n.fr : n.ar}`;
+  return o.lang === "ar" ? n.ar : n.fr;
 }
 
 export function zReportReceipt(shop: Shop, z: ZReport, o: ReceiptOptions, earnings?: StaffEarnings[]): Block[] {

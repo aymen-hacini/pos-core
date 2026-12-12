@@ -42,6 +42,11 @@ import { Taxes } from "./screens/Taxes";
 import { usePos, useCan, type Screen } from "./store";
 import { installSyncTriggers } from "../core/sync/local";
 import { useCloudSync } from "./cloud";
+import { connectDisplay, publishExtras } from "./display";
+import { isLive, promoLabel } from "../modules/promotions/engine";
+import { listPromotions, listSlides, PROMOTIONS_KEY } from "../modules/promotions";
+import { lineNames } from "../core/sales";
+import { Marketing } from "./screens/Marketing";
 
 /** Started once per page load: React's dev double effects must not open, migrate or register twice. */
 let booting: Promise<{ ctx: PosContext; demo: boolean }> | null = null;
@@ -81,6 +86,7 @@ export function App() {
   const user = usePos((s) => s.user);
   const [preview, setPreview] = useState<string | null>(null);
   useCloudSync(ready && !!shop);
+  useDisplayFeed(ready && !!shop);
 
   useEffect(() => {
     boot()
@@ -128,6 +134,33 @@ export function App() {
   );
 }
 
+/** Keeps the customer screen's pictures, messages and running offers up to date. */
+export function refreshDisplayFeed(): Promise<void> {
+  const { ctx, modules, shop, user } = usePos.getState();
+  if (!ctx || !shop) return Promise.resolve();
+  const lang = (user?.language ?? shop.language) as "ar" | "fr";
+  return Promise.all([listSlides(ctx.db), modules.has(PROMOTIONS_KEY) ? listPromotions(ctx.db) : Promise.resolve([])]).then(([slides, promos]) => {
+    const now = new Date();
+    const pick = (fr: string, ar: string) => (lang === "ar" ? ar || fr : fr || ar);
+    publishExtras({
+      slides: slides.map((s) => ({ image: s.image, text: pick(s.text_fr, s.text_ar) })),
+      offers: promos.filter((p) => p.kind !== "coupon" && p.kind !== "birthday" && isLive(p, now)).map((p) => (lang === "ar" ? lineNames(promoLabel(p)).ar : lineNames(promoLabel(p)).fr)),
+      seconds: 8,
+    });
+  }).catch(() => {});
+}
+
+function useDisplayFeed(on: boolean) {
+  const lang = usePos((s) => s.user?.language ?? s.shop?.language);
+  useEffect(() => {
+    if (!on) return;
+    connectDisplay(usePos);
+    void refreshDisplayFeed();
+    const id = setInterval(() => void refreshDisplayFeed(), 60_000);
+    return () => clearInterval(id);
+  }, [on, lang]);
+}
+
 /** Start-up failed. On a paired till the usual cause is the main till being off or unreachable. */
 function BootError({ error }: { error: string }) {
   const { t } = useTranslation();
@@ -161,6 +194,7 @@ const NAV: { screen: Screen; action?: Parameters<typeof useCan>[0]; module?: str
   { screen: "sales" },
   { screen: "shift" },
   { screen: "customers" },
+  { screen: "marketing", action: "promotions.manage", module: "promotions" },
   { screen: "catalog", action: "catalog.manage" },
   { screen: "inventory", module: "inventory" },
   { screen: "suppliers", action: "suppliers.manage", module: "suppliers" },
@@ -238,6 +272,7 @@ function Shell() {
           {screen === "sales" && <Sales />}
           {screen === "shift" && <ShiftScreen />}
           {screen === "customers" && <Customers />}
+          {screen === "marketing" && <Marketing />}
           {screen === "catalog" && <Catalog />}
           {screen === "inventory" && <Inventory />}
           {screen === "suppliers" && <Suppliers />}

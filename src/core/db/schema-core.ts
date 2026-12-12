@@ -493,3 +493,44 @@ CREATE TABLE sync_conflict (
 );
 CREATE INDEX sync_outbox_key ON sync_outbox(entity, entity_id);
 `;
+
+/**
+ * Discounts the till applies by itself (promotions, coupons, loyalty points)
+ * and the cost of each line at the moment of the sale.
+ *
+ * sale_discount: one row per automatic discount, already included in
+ * sale.discount (so every total and check on sale stays as it is). line_id
+ * says which line a promotion was for (2 + 1 free on the milk), NULL for a
+ * discount on the whole ticket (coupon, points). The receipt lists them by name.
+ *
+ * sale_line_cost: what the goods on a line cost the shop (purchase cost at the
+ * time, times quantity or weight). Negative on refund lines, like the quantity.
+ * No row when the item had no cost entered; the profit view says so.
+ */
+export const CORE_SCHEMA_V8 = /* sql */ `
+CREATE TABLE sale_discount (
+  id TEXT PRIMARY KEY,
+  sale_id TEXT NOT NULL REFERENCES sale(id),
+  line_id TEXT REFERENCES sale_line(id),
+  source TEXT NOT NULL,
+  ref TEXT,
+  label TEXT NOT NULL,
+  amount INTEGER NOT NULL CHECK (amount > 0),
+  created_at TEXT NOT NULL
+);
+CREATE INDEX sale_discount_sale ON sale_discount(sale_id);
+CREATE INDEX sale_discount_ref ON sale_discount(source, ref);
+CREATE TRIGGER sale_discount_append_only_u BEFORE UPDATE ON sale_discount
+BEGIN SELECT RAISE(ABORT, 'sale_discount is append-only'); END;
+CREATE TRIGGER sale_discount_append_only_d BEFORE DELETE ON sale_discount
+BEGIN SELECT RAISE(ABORT, 'sale_discount is append-only'); END;
+
+CREATE TABLE sale_line_cost (
+  line_id TEXT PRIMARY KEY REFERENCES sale_line(id),
+  cost INTEGER NOT NULL
+);
+CREATE TRIGGER sale_line_cost_append_only_u BEFORE UPDATE ON sale_line_cost
+BEGIN SELECT RAISE(ABORT, 'sale_line_cost is append-only'); END;
+CREATE TRIGGER sale_line_cost_append_only_d BEFORE DELETE ON sale_line_cost
+BEGIN SELECT RAISE(ABORT, 'sale_line_cost is append-only'); END;
+`;

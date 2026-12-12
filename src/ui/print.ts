@@ -16,6 +16,7 @@ import { formatWeight } from "../core/weight";
 import { printHtml } from "./export";
 import { printBlocks } from "../printing/printer";
 import { repairSlip, type RepairSlipLabels } from "../printing/repair";
+import { LOYALTY_KEY, pointsBalance, salePoints } from "../modules/loyalty";
 import { customerStatement, saleReceipt, zReportReceipt, testPage, type ReceiptLabels, type ReceiptOptions } from "../printing/receipt";
 import { getCustomer, ledger } from "../core/customers";
 import { errorText } from "./components/kit";
@@ -51,8 +52,11 @@ export function printSale(saleId: string, opts: { reprint?: boolean; openDrawer?
     const sale = await getSale(ctx(), saleId);
     if (!sale || !shop) return;
     const balance = sale.customer_id ? await customerBalance(ctx().db, sale.customer_id) : undefined;
+    const points = sale.customer_id && usePos.getState().modules.has(LOYALTY_KEY)
+      ? { earned: await salePoints(ctx().db, sale.id), balance: await pointsBalance(ctx().db, sale.customer_id) }
+      : undefined;
     const o = receiptOptions();
-    await printBlocks(printer, saleReceipt(shop, sale, o, { reprint: opts.reprint, customerBalance: balance }), {
+    await printBlocks(printer, saleReceipt(shop, sale, o, { reprint: opts.reprint, customerBalance: balance, points }), {
       dir: o.lang === "ar" ? "rtl" : "ltr",
       openDrawer: opts.openDrawer,
     });

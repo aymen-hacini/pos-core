@@ -2,6 +2,8 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { BusinessType } from "../../core/presets";
 import { setupShop } from "../../core/shop";
+import { loadStarterCatalog } from "../../core/starter";
+import { starterData } from "../starter";
 import { applyLanguage } from "../../i18n";
 import { attempt, Button, cx, Field, Input, Toggle } from "../components/kit";
 import { ctx, usePos } from "../store";
@@ -23,6 +25,7 @@ export function Setup() {
   const [pin, setPin] = useState("");
   const [pin2, setPin2] = useState("");
   const [seed, setSeed] = useState(true);
+  const [starter, setStarter] = useState(true);
   const [busy, setBusy] = useState(false);
   const [joining, setJoining] = useState(false);
 
@@ -71,6 +74,7 @@ export function Setup() {
             </Field>
           </div>
           <Toggle checked={seed} onChange={setSeed} label={t("setup.seedCatalog")} />
+          {type === "grocery" && <Toggle checked={starter} onChange={setStarter} label={t("starter.setupToggle")} />}
           <Button
             variant="primary"
             size="lg"
@@ -78,7 +82,10 @@ export function Setup() {
             disabled={!valid || busy}
             onClick={async () => {
               setBusy(true);
-              const ok = await attempt(() => setupShop(ctx(), { shopName, businessType: type, language: lang, ownerName, ownerPin: pin, seedCatalog: seed }));
+              let ownerId = "";
+              const ok = await attempt(async () => { ownerId = (await setupShop(ctx(), { shopName, businessType: type, language: lang, ownerName, ownerPin: pin, seedCatalog: seed })).ownerId; });
+              // Algerian products with their barcodes, prices left to the shop. A failure here leaves a working shop.
+              if (ok && type === "grocery" && starter) await attempt(async () => { await loadStarterCatalog(ctx(), { id: ownerId, role: "owner" }, await starterData()); });
               if (ok) await usePos.getState().refresh();
               setBusy(false);
             }}

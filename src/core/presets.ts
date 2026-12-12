@@ -60,7 +60,7 @@ const SAUCES: PresetOptionGroup["choices"] = [
 export const PRESETS: Record<BusinessType, Preset> = {
   barbershop: {
     type: "barbershop",
-    modules: ["services", "queue", "appointments", "tabs", "inventory", "taxes"],
+    modules: ["services", "queue", "appointments", "tabs", "inventory", "taxes", "promotions", "loyalty"],
     vocabulary: { item: "service", staff: "barber", customer: "client" },
     roundingStep: 1,
     categories: [
@@ -105,7 +105,7 @@ export const PRESETS: Record<BusinessType, Preset> = {
   },
   grocery: {
     type: "grocery",
-    modules: ["inventory", "barcode", "tabs", "suppliers", "taxes", "expiry"],
+    modules: ["inventory", "barcode", "tabs", "suppliers", "taxes", "expiry", "promotions", "loyalty"],
     vocabulary: { item: "product", staff: "cashier", customer: "customer" },
     roundingStep: 5,
     categories: [
@@ -130,14 +130,14 @@ export const PRESETS: Record<BusinessType, Preset> = {
   },
   boutique: {
     type: "boutique",
-    modules: ["inventory", "barcode", "suppliers", "taxes"],
+    modules: ["inventory", "barcode", "suppliers", "taxes", "promotions", "loyalty"],
     vocabulary: { item: "article", staff: "seller", customer: "customer" },
     roundingStep: 10,
     categories: [{ name_ar: "عام", name_fr: "Général", color: "#2563eb", items: [] }],
   },
   cafe: {
     type: "cafe",
-    modules: ["tables", "tabs", "inventory", "taxes"],
+    modules: ["tables", "tabs", "inventory", "taxes", "promotions", "loyalty"],
     vocabulary: { item: "item", staff: "waiter", customer: "customer" },
     roundingStep: 10,
     categories: [
@@ -169,7 +169,7 @@ export const PRESETS: Record<BusinessType, Preset> = {
   },
   restaurant: {
     type: "restaurant",
-    modules: ["tables", "tabs", "inventory", "suppliers", "taxes", "kitchen"],
+    modules: ["tables", "tabs", "inventory", "suppliers", "taxes", "kitchen", "promotions", "loyalty"],
     vocabulary: { item: "item", staff: "waiter", customer: "customer" },
     roundingStep: 10,
     kitchen: ["Sandwichs", "Plats"],
@@ -208,7 +208,7 @@ export const PRESETS: Record<BusinessType, Preset> = {
   },
   icecream: {
     type: "icecream",
-    modules: ["tabs", "inventory", "taxes"],
+    modules: ["tabs", "inventory", "taxes", "promotions", "loyalty"],
     vocabulary: { item: "item", staff: "seller", customer: "customer" },
     roundingStep: 10,
     categories: [
@@ -246,7 +246,7 @@ export const PRESETS: Record<BusinessType, Preset> = {
   },
   repair: {
     type: "repair",
-    modules: ["services", "repairs", "inventory", "suppliers", "taxes"],
+    modules: ["services", "repairs", "inventory", "suppliers", "taxes", "promotions", "loyalty"],
     vocabulary: { item: "service", staff: "technician", customer: "client" },
     roundingStep: 50,
     categories: [
@@ -259,7 +259,7 @@ export const PRESETS: Record<BusinessType, Preset> = {
   },
   hardware: {
     type: "hardware",
-    modules: ["inventory", "barcode", "suppliers", "taxes", "quotes"],
+    modules: ["inventory", "barcode", "suppliers", "taxes", "quotes", "promotions", "loyalty"],
     vocabulary: { item: "article", staff: "seller", customer: "client" },
     roundingStep: 10,
     categories: [
@@ -289,7 +289,7 @@ export const PRESETS: Record<BusinessType, Preset> = {
   },
   autoparts: {
     type: "autoparts",
-    modules: ["inventory", "barcode", "suppliers", "taxes", "quotes"],
+    modules: ["inventory", "barcode", "suppliers", "taxes", "quotes", "promotions", "loyalty"],
     vocabulary: { item: "article", staff: "seller", customer: "client" },
     roundingStep: 10,
     categories: [
@@ -316,7 +316,7 @@ export const PRESETS: Record<BusinessType, Preset> = {
   },
   bakery: {
     type: "bakery",
-    modules: ["inventory", "suppliers", "taxes", "preorders"],
+    modules: ["inventory", "suppliers", "taxes", "preorders", "promotions", "loyalty"],
     vocabulary: { item: "product", staff: "seller", customer: "client" },
     roundingStep: 5,
     categories: [
@@ -336,7 +336,7 @@ export const PRESETS: Record<BusinessType, Preset> = {
   },
   butcher: {
     type: "butcher",
-    modules: ["inventory", "barcode", "suppliers", "taxes", "expiry"],
+    modules: ["inventory", "barcode", "suppliers", "taxes", "expiry", "promotions", "loyalty"],
     vocabulary: { item: "product", staff: "seller", customer: "client" },
     roundingStep: 10,
     categories: [
@@ -348,7 +348,7 @@ export const PRESETS: Record<BusinessType, Preset> = {
   },
   phone: {
     type: "phone",
-    modules: ["services", "repairs", "inventory", "barcode", "suppliers", "taxes"],
+    modules: ["services", "repairs", "inventory", "barcode", "suppliers", "taxes", "promotions", "loyalty"],
     vocabulary: { item: "article", staff: "seller", customer: "client" },
     roundingStep: 50,
     categories: [
@@ -371,7 +371,7 @@ export const PRESETS: Record<BusinessType, Preset> = {
   },
   clothing: {
     type: "clothing",
-    modules: ["inventory", "barcode", "suppliers", "taxes"],
+    modules: ["inventory", "barcode", "suppliers", "taxes", "promotions", "loyalty"],
     vocabulary: { item: "article", staff: "seller", customer: "client" },
     roundingStep: 50,
     categories: [
@@ -396,7 +396,7 @@ export const PRESETS: Record<BusinessType, Preset> = {
   },
   cosmetics: {
     type: "cosmetics",
-    modules: ["inventory", "barcode", "suppliers", "taxes", "expiry"],
+    modules: ["inventory", "barcode", "suppliers", "taxes", "expiry", "promotions", "loyalty"],
     vocabulary: { item: "product", staff: "seller", customer: "client" },
     roundingStep: 10,
     categories: [
@@ -419,7 +419,7 @@ export const PRESETS: Record<BusinessType, Preset> = {
   },
   other: {
     type: "other",
-    modules: ["taxes"],
+    modules: ["taxes", "promotions", "loyalty"],
     vocabulary: { item: "item", staff: "staff", customer: "customer" },
     roundingStep: 1,
     categories: [{ name_ar: "عام", name_fr: "Général", color: "#2563eb", items: [] }],

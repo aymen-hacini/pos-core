@@ -30,7 +30,7 @@ export interface CartLine {
 export interface Cart {
   lines: CartLine[];
   discount: number;
-  customer: Pick<Customer, "id" | "name" | "balance" | "credit_limit"> | null;
+  customer: (Pick<Customer, "id" | "name" | "balance" | "credit_limit"> & { phone?: string; points?: number }) | null;
   /** Set when this cart is a table's order (tables module). */
   table?: { id: string; name: string } | null;
   /** Set when this cart charges a repair ticket at pick-up (repairs module). */
@@ -41,6 +41,10 @@ export interface Cart {
   /** Kitchen module: today's order number, once something was sent. */
   kitchen?: { number: number } | null;
   quote?: { id: string; number: number; kind: "quote" | "proforma"; clientName: string; clientDetails: string; note: string } | null;
+  /** Loyalty points the customer spends on this ticket. */
+  redeemPoints?: number;
+  /** Coupon codes typed at the till. */
+  coupons?: string[];
 }
 
 export type Tabs = TabState<Cart>;

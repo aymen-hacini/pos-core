@@ -4,7 +4,7 @@ import type { Db } from "./db/types";
 import { one, scalar } from "./db/types";
 import { customerBalance } from "./customers";
 import { roundingAdjustment } from "./money";
-import { enabledModules } from "./modules";
+import { enabledModules, type ModuleManifest, type PricedLine, type SaleAdjustment } from "./modules";
 import { ACTIONS, can, requirePermission, type Actor } from "./permissions";
 import { lineOptions, resolveOptions, type LineOption } from "./options";
 import { lineSerials, normalizeSerial, serialOut, warrantyUntil, type LineSerial } from "./serials";
@@ -57,6 +57,10 @@ export interface SaleInput {
   customerId?: string | null;
   payments: PaymentInput[];
   note?: string;
+  /** Loyalty points the customer spends on this ticket (loyalty module). */
+  redeemPoints?: number;
+  /** Coupon codes typed at the till (promotions module). */
+  coupons?: string[];
 }
 
 export interface SaleRow {
@@ -118,6 +122,8 @@ export interface SaleDetail extends SaleRow {
   lines: SaleLineRow[];
   payments: PaymentRow[];
   refunds: SaleRow[];
+  /** Promotions, coupons and points applied by the till (already in `discount`). */
+  discounts: SaleDiscountRow[];
 }
 
 interface ItemRow {
@@ -127,6 +133,7 @@ interface ItemRow {
   kind: "product" | "service";
   category_id: string | null;
   price: number;
+  cost: number | null;
   active: number;
   deleted_at: string | null;
 }
@@ -207,7 +214,7 @@ export async function createSale(ctx: PosContext, actor: Actor, input: SaleInput
     for (const l of input.lines) {
       assertInt(l.qty, "invalid_qty");
       assert(l.qty > 0, "invalid_qty");
-      const item = await one<ItemRow>(tx, "SELECT id, name_ar, name_fr, kind, category_id, price, active, deleted_at FROM item WHERE id = ?", [l.itemId]);
+      const item = await one<ItemRow>(tx, "SELECT id, name_ar, name_fr, kind, category_id, price, cost, active, deleted_at FROM item WHERE id = ?", [l.itemId]);
       assert(item && item.active === 1 && !item.deleted_at, "item_unavailable", undefined, { itemId: l.itemId });
       const model = await one(tx, "SELECT v.item_id FROM item_variant v JOIN item i ON i.id = v.item_id WHERE v.parent_id = ? AND i.active = 1 AND i.deleted_at IS NULL LIMIT 1", [item.id]);
       assert(!model, "pick_variant", undefined, { itemId: item.id });
@@ -273,7 +280,16 @@ export async function createSale(ctx: PosContext, actor: Actor, input: SaleInput
     assert(cartDiscount >= 0 && cartDiscount <= gross, "invalid_discount");
     if (cartDiscount > 0) assert(canDiscount, "forbidden", "discount not allowed", { action: ACTIONS.saleDiscount });
 
-    const totals = computeTotals(prepared, cartDiscount, shop?.rounding_step ?? 1);
+    // Promotions, coupons and points: worked out here from the shop's own data.
+    const priced: PricedLine[] = prepared.map((l, index) => ({
+      index, itemId: l.item.id, categoryId: l.item.category_id, qty: l.qty, unitPrice: l.unitPrice, discount: l.discount,
+      weighed: l.grams !== null, manual: l.discount > 0 || l.unitPrice !== l.item.price,
+    }));
+    const adjustments = await computeAdjustments(tx, modules, now, input, priced, gross - cartDiscount);
+    const auto = adjustments.reduce((s, a) => s + a.amount, 0);
+    assert(cartDiscount + auto <= gross, "invalid_discount");
+
+    const totals = computeTotals(prepared, cartDiscount + auto, shop?.rounding_step ?? 1);
 
     // Payments must add up to the total exactly.
     let paid = 0;
@@ -315,13 +331,20 @@ export async function createSale(ctx: PosContext, actor: Actor, input: SaleInput
       [saleId, number, device.id, shift.id, actor.id, input.customerId ?? null, totals.subtotal, totals.discount, totals.rounding, totals.total, businessDate, input.note ?? "", nowIso],
     );
     let pos = 0;
+    const lineIds: string[] = [];
     for (const l of prepared) {
       const lineId = newId();
+      lineIds.push(lineId);
       await tx.execute(
         `INSERT INTO sale_line (id, sale_id, item_id, name_snapshot, kind_snapshot, category_id_snapshot, qty, unit_price, list_price, discount, line_total, staff_id, position)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [lineId, saleId, l.item.id, snapshotName(l.item), l.item.kind, l.item.category_id, l.qty, l.unitPrice, l.item.price, l.discount, l.qty * l.unitPrice - l.discount, l.staffId, pos++],
       );
+      // What the goods cost the shop today (cost per kilo for weighed goods), for the profit view.
+      if (l.item.cost !== null) {
+        const cost = l.grams !== null ? Math.round((l.item.cost * l.grams) / 1000) : l.item.cost * l.qty;
+        await tx.execute("INSERT INTO sale_line_cost (line_id, cost) VALUES (?, ?)", [lineId, cost]);
+      }
       if (l.grams !== null) {
         await tx.execute("INSERT INTO sale_line_weight (line_id, grams, price_per_kg) VALUES (?, ?, ?)", [lineId, l.grams, l.perKg]);
       }
@@ -339,6 +362,12 @@ export async function createSale(ctx: PosContext, actor: Actor, input: SaleInput
         await audit(tx, { staffId: actor.id, action: "sale.price_override", entity: "sale", entityId: saleId, before: { itemId: l.item.id, price: l.item.price }, after: { price: l.unitPrice }, now: nowIso });
       }
     }
+    for (const a of adjustments) {
+      await tx.execute(
+        "INSERT INTO sale_discount (id, sale_id, line_id, source, ref, label, amount, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+        [newId(), saleId, a.lineIndex != null ? lineIds[a.lineIndex] ?? null : null, a.source, a.ref, a.label, a.amount, nowIso],
+      );
+    }
     for (const p of input.payments) {
       const tendered = p.method === "cash" ? (p.tendered ?? p.amount) : null;
       await tx.execute(
@@ -353,7 +382,7 @@ export async function createSale(ctx: PosContext, actor: Actor, input: SaleInput
         [newId(), input.customerId!, saleId, shift.id, creditAmount, actor.id, nowIso],
       );
     }
-    for (const m of modules) await m.checkout?.afterSaleSaved?.({ tx, saleId, now: nowIso });
+    for (const m of modules) await m.checkout?.afterSaleSaved?.({ tx, saleId, now: nowIso, input });
     return { id: saleId, number };
   });
 }
@@ -479,6 +508,9 @@ export async function refundSale(ctx: PosContext, actor: Actor, input: RefundInp
       if (r.line.grams !== null) {
         await tx.execute("INSERT INTO sale_line_weight (line_id, grams, price_per_kg) VALUES (?, ?, ?)", [lineId, -r.line.grams * r.qty, r.line.price_per_kg]);
       }
+      // The goods come back at what they cost when sold.
+      const cost = (await one<{ cost: number }>(tx, "SELECT cost FROM sale_line_cost WHERE line_id = ?", [r.line.id]))?.cost;
+      if (cost != null) await tx.execute("INSERT INTO sale_line_cost (line_id, cost) VALUES (?, ?)", [lineId, -Math.round((cost * r.qty) / r.line.qty)]);
     }
     if (total !== 0) {
       await tx.execute(
@@ -519,7 +551,7 @@ export async function getSale(ctx: PosContext, id: string): Promise<SaleDetail |
   const lines: SaleLineRow[] = rows.map((l) => ({ ...l, options: opts.get(l.refund_of_line_id ?? l.id) ?? [], serials: sns.get(l.refund_of_line_id ?? l.id) ?? [] }));
   const payments = await ctx.db.select<PaymentRow>("SELECT id, method, amount, tendered, change, reference FROM payment WHERE sale_id = ? ORDER BY created_at, rowid", [id]);
   const refunds = await ctx.db.select<SaleRow>(`${SALE_SELECT} WHERE s.refund_of_id = ? ORDER BY s.created_at`, [id]);
-  return { ...sale, lines, payments, refunds };
+  return { ...sale, lines, payments, refunds, discounts: await saleDiscounts(ctx.db, id) };
 }
 
 export function listSales(ctx: PosContext, filter: { shiftId?: string; from?: string; to?: string; search?: string; limit?: number }): Promise<SaleRow[]> {
@@ -533,3 +565,46 @@ export function listSales(ctx: PosContext, filter: { shiftId?: string; from?: st
   return ctx.db.select<SaleRow>(`${SALE_SELECT} ${where.length ? "WHERE " + where.join(" AND ") : ""} ORDER BY s.created_at DESC LIMIT ?`, params);
 }
 
+
+/**
+ * Runs the modules' automatic discounts in order. Each module sees what is left
+ * to pay after the ones before it (points are spent after promotions).
+ */
+async function computeAdjustments(db: Db, modules: ModuleManifest[], now: Date, input: SaleInput, lines: PricedLine[], remaining: number): Promise<SaleAdjustment[]> {
+  const out: SaleAdjustment[] = [];
+  for (const m of modules) {
+    if (!m.checkout?.adjustments) continue;
+    const got = await m.checkout.adjustments({ tx: db, now, input, lines, remaining });
+    for (const a of got) {
+      assertInt(a.amount);
+      if (a.amount <= 0) continue;
+      const amount = Math.min(a.amount, remaining);
+      if (amount <= 0) break;
+      out.push({ ...a, amount });
+      remaining -= amount;
+    }
+  }
+  return out;
+}
+
+/**
+ * The same automatic discounts, for the till to show while the cart is being
+ * filled. Reads only; the sale works them out again when it is saved.
+ */
+export async function previewAdjustments(ctx: PosContext, input: SaleInput, lines: (Omit<PricedLine, "index" | "categoryId"> & { categoryId?: string | null })[], cartDiscount: number): Promise<SaleAdjustment[]> {
+  if (!lines.length) return [];
+  const modules = await enabledModules(ctx.db, ctx.registry);
+  const cats = new Map((await ctx.db.select<{ id: string; category_id: string | null }>(
+    `SELECT id, category_id FROM item WHERE id IN (${lines.map(() => "?").join(",")})`, lines.map((l) => l.itemId),
+  )).map((r) => [r.id, r.category_id]));
+  const priced = lines.map((l, index) => ({ ...l, index, categoryId: l.categoryId ?? cats.get(l.itemId) ?? null }));
+  const gross = priced.reduce((s, l) => s + l.qty * l.unitPrice - l.discount, 0);
+  return computeAdjustments(ctx.db, modules, ctx.clock.now(), input, priced, Math.max(0, gross - cartDiscount));
+}
+
+export interface SaleDiscountRow { id: string; line_id: string | null; source: string; ref: string | null; label: string; amount: number }
+
+/** Automatic discounts on a sale (promotions, coupon, points), for the receipt. */
+export function saleDiscounts(db: Db, saleId: string): Promise<SaleDiscountRow[]> {
+  return db.select<SaleDiscountRow>("SELECT id, line_id, source, ref, label, amount FROM sale_discount WHERE sale_id = ? ORDER BY rowid", [saleId]);
+}

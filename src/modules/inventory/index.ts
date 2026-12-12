@@ -16,6 +16,7 @@ import { one, scalar } from "../../core/db/types";
 import type { ModuleManifest } from "../../core/modules";
 import { requirePermission, type Actor } from "../../core/permissions";
 import { assert, assertInt, isoNow, newId } from "../../core/util";
+import { REORDER_SCHEMA } from "./reorder";
 
 export const INVENTORY_KEY = "inventory";
 export const INVENTORY_MANAGE = "inventory.manage";
@@ -113,7 +114,7 @@ async function afterSaleVoided({ tx, saleId, staffId, now }: { tx: Db; saleId: s
 
 export const inventoryModule: ModuleManifest = {
   key: INVENTORY_KEY,
-  migrations: [{ id: "inventory/0001", sql: SCHEMA }],
+  migrations: [{ id: "inventory/0001", sql: SCHEMA }, { id: "inventory/0002", sql: REORDER_SCHEMA }],
   permissions: [{ action: INVENTORY_MANAGE, roles: ["manager"] }],
   checkout: { afterSaleSaved, afterRefundSaved, afterSaleVoided },
 };

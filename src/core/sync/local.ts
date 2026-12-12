@@ -40,6 +40,7 @@ export const NUMBERED: Record<string, { column: string; scope?: string }> = {
   quote: { column: "number" },
   preorder: { column: "number" },
   purchase: { column: "number" },
+  supplier_order: { column: "number" },
   kitchen_order: { column: "number", scope: "business_date" },
   queue_ticket: { column: "number", scope: "business_date" },
 };

@@ -1,12 +1,19 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { findItemByBarcode, itemName, listCategories, listItems, saveItem, type Item } from "../../core/catalog";
+import { findItemByBarcode, itemName, listCategories, listItems, saveCategory, saveItem, type Item } from "../../core/catalog";
+import { isUnpriced, starterProduct } from "../../core/starter";
+import { PriceFirst, starterData } from "../starter";
 import { listCustomers, saveCustomer } from "../../core/customers";
 import { photoMap, setItemPhoto } from "../../core/photos";
 import { holdCart, listHeldCarts, recallCart } from "../../core/held";
 import { quickCashOptions } from "../../core/money";
 import { PRESETS } from "../../core/presets";
-import { computeTotals, createSale, weighPrice, type PaymentInput, type PaymentMethod } from "../../core/sales";
+import { computeTotals, createSale, lineNames, previewAdjustments, weighPrice, type PaymentInput, type PaymentMethod } from "../../core/sales";
+import type { SaleAdjustment } from "../../core/modules";
+import { LOYALTY_KEY, loyaltyConfig, pointsBalance, redeemable, salePoints } from "../../modules/loyalty";
+import { PROMOTIONS_KEY } from "../../modules/promotions";
+import { WhatsAppReceipt } from "../whatsapp";
+import { publishDisplay } from "../display";
 import { serialRules } from "../../core/serials";
 import { EXPIRY_KEY, nextExpiryMap } from "../../modules/expiry";
 import { markRepairDelivered } from "../../modules/repairs";
@@ -62,6 +69,7 @@ export function Checkout() {
   const [weighed] = useLoad(() => weighedMap(ctx()), []);
   const [scale] = useLoad(() => getScaleConfig(ctx()), []);
   const [weighing, setWeighing] = useState<Item | null>(null);
+  const [pricing, setPricing] = useState<Item | null>(null);
   const [optionMap] = useLoad(() => itemOptionsMap(ctx()), []);
   const [optionGroups] = useLoad(() => listOptionGroups(ctx()), []);
   const [choosing, setChoosing] = useState<{ item: Item; groups: OptionGroup[] } | null>(null);
@@ -89,7 +97,11 @@ export function Checkout() {
   const [discounting, setDiscounting] = useState(false);
   const [pickCustomer, setPickCustomer] = useState(false);
   const [showHeld, setShowHeld] = useState(false);
-  const [lastSale, setLastSale] = useState<{ id: string; number: string; change: number } | null>(null);
+  const [lastSale, setLastSale] = useState<{ id: string; number: string; change: number; total: number; customer: Cart["customer"]; points: number } | null>(null);
+  const loyaltyOn = modules.has(LOYALTY_KEY);
+  const promosOn = modules.has(PROMOTIONS_KEY);
+  const [loyalty] = useLoad(() => (loyaltyOn ? loyaltyConfig(ctx().db) : Promise.resolve(null)), [loyaltyOn]);
+  const [couponOpen, setCouponOpen] = useState(false);
   const [stock] = useLoad(() => (inventoryOn ? stockMap(ctx().db) : Promise.resolve(new Map<string, { qty: number; min_qty: number }>())), [inventoryOn, lastSale?.id]);
   const [flashKey, setFlashKey] = useState<string | null>(null);
   const searchRef = useRef<HTMLInputElement>(null);
@@ -154,17 +166,46 @@ export function Checkout() {
   const visible = useMemo(() => {
     const q = search.trim().toLowerCase();
     // Sizes and colours sit behind their model's tile; a search finds them directly ("jean 42").
+    // Starter products still without a price stay off the tiles until priced: they are found by scan or search.
     return (items ?? []).filter((i) =>
-      q ? i.name_ar.includes(q) || i.name_fr.toLowerCase().includes(q) || i.barcode === q : !variants?.children.has(i.id) && (!cat || i.category_id === cat),
+      q ? i.name_ar.includes(q) || i.name_fr.toLowerCase().includes(q) || i.barcode === q : !variants?.children.has(i.id) && !isUnpriced(i) && (!cat || i.category_id === cat),
     );
   }, [items, cat, search, variants]);
 
-  const totals = computeTotals(cart.lines, cart.discount, shop.rounding_step);
+  // Promotions, coupon and points, worked out the same way the sale will (refreshed every minute for happy hours).
+  const [adj, setAdj] = useState<SaleAdjustment[]>([]);
+  const [minute, setMinute] = useState(0);
+  useEffect(() => { const id = setInterval(() => setMinute((m) => m + 1), 60_000); return () => clearInterval(id); }, []);
+  const adjKey = JSON.stringify([cart.lines.map((l) => [l.itemId, l.qty, l.unitPrice, l.discount, l.listPrice]), cart.discount, cart.customer?.id, cart.redeemPoints, cart.coupons, minute]);
+  useEffect(() => {
+    if (!promosOn && !loyaltyOn) return setAdj([]);
+    let alive = true;
+    previewAdjustments(ctx(), { lines: [], payments: [], customerId: cart.customer?.id ?? null, redeemPoints: cart.redeemPoints, coupons: cart.coupons }, cart.lines.map((l) => ({
+      itemId: l.itemId, qty: l.qty, unitPrice: l.unitPrice, discount: l.discount, weighed: l.grams !== undefined, manual: l.discount > 0 || l.unitPrice !== l.listPrice,
+    })), cart.discount).then((a) => alive && setAdj(a)).catch((e) => {
+      if (!alive) return;
+      usePos.getState().toast("error", errorText(e));
+      // A coupon or points that no longer apply come off the cart.
+      setCart((c) => ({ ...c, coupons: undefined, redeemPoints: undefined }));
+    });
+    return () => { alive = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [adjKey, promosOn, loyaltyOn]);
+  const autoDiscount = adj.reduce((n, a) => n + a.amount, 0);
+  const totals = computeTotals(cart.lines, cart.discount + autoDiscount, shop.rounding_step);
+  const [points, setPoints] = useState<number | null>(null);
+  useEffect(() => {
+    setPoints(null);
+    if (loyaltyOn && cart.customer) void pointsBalance(ctx().db, cart.customer.id).then(setPoints);
+  }, [loyaltyOn, cart.customer?.id, lastSale?.id]);
+  const canRedeem = loyalty && points !== null && !cart.redeemPoints ? redeemable(loyalty, points, totals.subtotal - cart.discount - autoDiscount) : null;
+  useEffect(() => { publishDisplay({ cart, totals, adjustments: adj, lang, points, lastSale: lastSale && !cart.lines.length ? { total: lastSale.total, change: lastSale.change, points: lastSale.points } : null }); }, [cart, totals.total, adj, lang, points, lastSale]);
   const missingStaff = servicesOn && cart.lines.some((l) => l.kind === "service" && !l.staffId);
   const lastLine = cart.lines[cart.lines.length - 1];
 
   const add = (item: Item, weight?: { grams: number } | { price: number }, options?: PickedOption[], serial?: string) => {
     if (weighed?.has(item.id) && !weight) { play("tap"); return setWeighing(item); }
+    if (isUnpriced(item) && !weight) { play("tap"); return setPricing(item); }
     if (variants?.models.get(item.id)) { play("tap"); return setPickingVariant(item); }
     if (serialRule?.has(item.id)) {
       if (!serial) { play("tap"); return setAskSerial(item); }
@@ -516,14 +557,33 @@ export function Checkout() {
         {/* Perforated edge, then totals */}
         <div className="h-2 bg-[radial-gradient(circle_at_6px_0,transparent_4px,var(--color-surface)_4.5px)] bg-[length:12px_8px] bg-repeat-x opacity-70" />
         <div className="space-y-1 bg-surface/50 px-4 pt-2 pb-4">
-          {(cart.discount > 0 || totals.rounding !== 0) && (
+          {(cart.discount > 0 || adj.length > 0 || totals.rounding !== 0) && (
             <div className="flex justify-between text-sm text-muted"><span>{t("checkout.subtotal")}</span><span className="num">{money(totals.subtotal)}</span></div>
           )}
+          {adj.map((a, i) => (
+            <div key={i} data-tour={i === 0 ? "promo-line" : undefined} className="flex justify-between text-sm font-semibold text-emerald-700"><span className="truncate">{a.source === "loyalty" ? "★ " : "🏷 "}{lang === "ar" ? lineNames(a.label).ar : lineNames(a.label).fr}</span><span className="num">−{money(a.amount)}</span></div>
+          ))}
           {cart.discount > 0 && (
             <div className="flex justify-between text-sm text-muted"><span>{t("checkout.discount")}</span><span className="num">−{money(cart.discount)}</span></div>
           )}
           {totals.rounding !== 0 && (
             <div className="flex justify-between text-sm text-muted"><span>{t("checkout.rounding")}</span><span className="num">{money(totals.rounding)}</span></div>
+          )}
+          {((loyaltyOn && cart.customer && points !== null) || (promosOn && cart.lines.length > 0)) && (
+            <div data-tour="rewards" className="flex flex-wrap items-center gap-1.5 py-1">
+              {loyaltyOn && cart.customer && points !== null && (
+                cart.redeemPoints
+                  ? <button onClick={() => setCart((c) => ({ ...c, redeemPoints: undefined }))} className="rounded-full bg-amber-100 px-2.5 py-1 text-xs font-bold text-amber-900">★ {t("loyalty.using", { n: cart.redeemPoints })} ×</button>
+                  : <span className="flex items-center gap-1 rounded-full bg-white px-2.5 py-1 text-xs font-semibold ring-1 ring-line">★ <span className="num">{points}</span> {t("loyalty.pts")}
+                      {canRedeem && canRedeem.points > 0 && <button onClick={() => { play("add"); setCart((c) => ({ ...c, redeemPoints: canRedeem.points })); }} className="ms-1 rounded-full bg-amber-500 px-2 py-0.5 text-white">{t("loyalty.use", { n: canRedeem.points, amount: money(canRedeem.value) })}</button>}
+                    </span>
+              )}
+              {promosOn && cart.lines.length > 0 && (
+                cart.coupons?.length
+                  ? <button onClick={() => setCart((c) => ({ ...c, coupons: undefined }))} className="rounded-full bg-emerald-100 px-2.5 py-1 text-xs font-bold text-emerald-900">🏷 {cart.coupons.join(", ")} ×</button>
+                  : <button data-tour="coupon" onClick={() => setCouponOpen(true)} className="rounded-full px-2.5 py-1 text-xs font-semibold text-muted ring-1 ring-line hover:bg-white">🏷 {t("promos.coupon")}</button>
+              )}
+            </div>
           )}
           <div className="flex items-baseline justify-between pb-1">
             <span className="font-semibold text-muted">{t("checkout.total")}</span>
@@ -575,7 +635,10 @@ export function Checkout() {
                 discount: cart.discount || undefined,
                 customerId: cart.customer?.id ?? null,
                 payments,
+                redeemPoints: cart.redeemPoints,
+                coupons: cart.coupons,
               });
+              const earned = loyaltyOn && cart.customer ? await salePoints(ctx().db, res.id) : 0;
               const change = payments.reduce((s, p) => s + (p.tendered !== undefined ? p.tendered - p.amount : 0), 0);
               play("success");
               // The paid tab stays on screen, empty, to show the change; switching away closes it.
@@ -592,7 +655,7 @@ export function Checkout() {
               // Fast food: what was paid but never sent goes to the kitchen now.
               if (kitchenOn) void sendKitchen(paidCart);
               setPaying(false);
-              setLastSale({ ...res, change });
+              setLastSale({ ...res, change, total: totals.total, customer: paidCart.customer, points: earned });
               const hasCash = payments.some((p) => p.method === "cash");
               if (usePos.getState().printer.autoPrint) void printSale(res.id, { openDrawer: hasCash });
               setTimeout(() => searchRef.current?.focus(), 50);
@@ -604,6 +667,7 @@ export function Checkout() {
           }}
         />
       )}
+      {couponOpen && <CouponDialog onClose={() => setCouponOpen(false)} onCode={(code) => { setCouponOpen(false); setCart((c) => ({ ...c, coupons: [code] })); }} />}
       {quoting && <SaveQuoteDialog cart={cart} onClose={() => setQuoting(false)} onSaved={() => { setQuoting(false); setCart(cart.table ? { ...EMPTY, table: cart.table } : EMPTY); }} />}
       {discounting && (
         <DiscountDialog
@@ -640,6 +704,9 @@ export function Checkout() {
             setCart((c) => ({ ...c, table }));
           }}
         />
+      )}
+      {pricing && (
+        <PriceFirst item={pricing} onClose={() => setPricing(null)} onPriced={(price) => { const it = pricing; setPricing(null); reloadItems(); add({ ...it, price }); }} />
       )}
       {weighing && (
         <WeighDialog
@@ -714,8 +781,9 @@ function CatTab({ active, onClick, label, color }: { active: boolean; onClick: (
 }
 
 /** The money moment: change due counts up in brass, big enough to read across the counter. */
-function SaleDone({ sale }: { sale: { id: string; number: string; change: number } }) {
+function SaleDone({ sale }: { sale: { id: string; number: string; change: number; customer: Cart["customer"]; points: number } }) {
   const { t } = useTranslation();
+  const [wa, setWa] = useState(false);
   const money = useMoney();
   const shown = useCountUp(sale.change);
   return (
@@ -728,7 +796,12 @@ function SaleDone({ sale }: { sale: { id: string; number: string; change: number
           <div className="num text-5xl font-bold tracking-tight text-brass">{money(shown)}</div>
         </div>
       )}
-      <Button size="sm" variant="ghost" className="mt-3" onClick={() => printSale(sale.id, { reprint: true })}>{t("common.reprint")}</Button>
+      {sale.points > 0 && <div className="mt-2 text-sm font-semibold text-amber-800">★ +{sale.points} {t("loyalty.pts")}</div>}
+      <div className="mt-3 flex justify-center gap-1">
+        <Button size="sm" variant="ghost" onClick={() => printSale(sale.id, { reprint: true })}>{t("common.reprint")}</Button>
+        <Button data-tour="wa-receipt" size="sm" variant="ghost" onClick={() => setWa(true)}><Icon name="whatsapp" className="size-4" /> WhatsApp</Button>
+      </div>
+      {wa && <WhatsAppReceipt saleId={sale.id} phone={sale.customer?.phone ?? ""} onClose={() => setWa(false)} />}
     </div>
   );
 }
@@ -946,6 +1019,17 @@ function Keys({ bindings }: { bindings: Parameters<typeof useHotkeys>[0] }) {
   return null;
 }
 
+function CouponDialog({ onClose, onCode }: { onClose: () => void; onCode: (code: string) => void }) {
+  const { t } = useTranslation();
+  const [code, setCode] = useState("");
+  const ok = /^[A-Za-z0-9-]{3,20}$/.test(code.trim());
+  return (
+    <Modal title={t("promos.coupon")} onClose={onClose} footer={<><Button onClick={onClose}>{t("common.cancel")}</Button><Button variant="primary" disabled={!ok} onClick={() => onCode(code.trim().toUpperCase())}>{t("common.confirm")}</Button></>}>
+      <Field label={t("promos.couponCode")}><Input autoFocus dir="ltr" className="h-12 text-xl uppercase" value={code} onChange={(e) => setCode(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && ok) onCode(code.trim().toUpperCase()); }} /></Field>
+    </Modal>
+  );
+}
+
 function CustomerPicker({ onClose, onPick }: { onClose: () => void; onPick: (c: Cart["customer"]) => void }) {
   const { t } = useTranslation();
   const money = useMoney();
@@ -964,7 +1048,7 @@ function CustomerPicker({ onClose, onPick }: { onClose: () => void; onPick: (c: 
             <Button onClick={() => setCreating(false)}>{t("common.back")}</Button>
             <Button variant="primary" disabled={!name.trim()} onClick={async () => {
               let id = "";
-              if (await attempt(async () => { id = await saveCustomer(ctx(), actor(), { name, phone }); })) onPick({ id, name, balance: 0, credit_limit: null });
+              if (await attempt(async () => { id = await saveCustomer(ctx(), actor(), { name, phone }); })) onPick({ id, name, phone, balance: 0, credit_limit: null });
             }}>{t("common.save")}</Button>
           </div>
         </div>
@@ -1193,16 +1277,39 @@ function QuickProduct({ barcode, onClose, onCreated }: { barcode: string; onClos
   const [price, setPrice] = useState<number | null>(null);
   const [categoryId, setCategoryId] = useState<string>("");
   const [photo, setPhoto] = useState<string | null>(null);
+  // A barcode from the starter list comes with its name and shelf.
+  const [known, setKnown] = useState<ReturnType<typeof starterProduct>>(null);
+  useEffect(() => {
+    let alive = true;
+    void starterData().then((d) => {
+      const p = starterProduct(d, barcode);
+      if (!alive || !p) return;
+      setKnown(p);
+      setName((n) => n || (i18n.language === "ar" ? p.name_ar : p.name_fr));
+    });
+    return () => { alive = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [barcode]);
+  useEffect(() => {
+    if (!known || categoryId || !categories) return;
+    const c = categories.find((x) => x.name_fr === known.category.fr || x.name_ar === known.category.ar);
+    if (c) setCategoryId(c.id);
+  }, [known, categories, categoryId]);
   const save = async () => {
     if (!name.trim() || price === null) return;
     let item: Item | undefined;
     const ok = await attempt(async () => {
       const lang = i18n.language as "ar" | "fr";
-      const color = categories?.find((c) => c.id === categoryId)?.color;
+      // The starter list's shelf is created the first time it is needed.
+      let catId = categoryId;
+      if (!catId && known && !categories?.some((c) => c.name_fr === known.category.fr || c.name_ar === known.category.ar)) catId = await saveCategory(ctx(), actor(), { name_fr: known.category.fr, name_ar: known.category.ar, color: known.category.color });
+      const color = categories?.find((c) => c.id === catId)?.color ?? known?.category.color;
+      // The other language comes from the list when the name was kept as suggested.
+      const suggested = known && name.trim() === (lang === "ar" ? known.name_ar : known.name_fr);
       const id = await saveItem(ctx(), actor(), {
-        category_id: categoryId || null,
-        name_ar: lang === "ar" ? name : "",
-        name_fr: lang === "fr" ? name : "",
+        category_id: catId || null,
+        name_ar: lang === "ar" ? name : suggested ? known.name_ar : "",
+        name_fr: lang === "fr" ? name : suggested ? known.name_fr : "",
         kind: "product",
         price,
         barcode,
@@ -1223,7 +1330,7 @@ function QuickProduct({ barcode, onClose, onCreated }: { barcode: string; onClos
         <div className="flex items-center gap-2 rounded-xl bg-surface px-3 py-2 text-sm">
           <Icon name="barcode" className="size-5 text-muted" />
           <span className="num font-semibold" dir="ltr">{barcode}</span>
-          <span className="ms-auto text-muted">{t("checkout.unknownBarcode")}</span>
+          <span className="ms-auto text-muted">{known ? t("starter.known") : t("checkout.unknownBarcode")}</span>
         </div>
         <div className="flex gap-3">
           <PhotoPicker value={photo} onChange={setPhoto} size="sm" />
