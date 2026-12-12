@@ -95,10 +95,23 @@ The database is `pos.db` in the app data folder (`%APPDATA%\dz.poscore.app` on W
 
 ## Roadmap
 
-- **Phase 1 (this):** core, checkout, shifts and Z-report, kridi, services module.
-- **Phase 2:** inventory, queue and appointments, second device on the shop network, Excel/PDF export, auto-updater (all done).
-- **Phase 3:**
-  - Done: product photos, barcode module, several open carts, table status.
-  - Done: the general functions (suppliers, Excel/PDF export, several tills, auto-updater).
-  - Cloud sync on Supabase (paid add-on; the offline till stays free): see `supabase/README.md` for setup and licences.
-- **Phase 4:** full table service and kitchen tickets, SMS reminders, multi-branch.
+### Done
+- **Phase 1:** core, checkout, shifts and Z report, kridi (customer credit), services module.
+- **Phase 2:** inventory, queue and appointments, second till on the shop network, Excel/PDF export, auto-updater.
+- **Phase 3:** product photos, barcodes, several open carts, tables, suppliers; one installer per business with its own features (weight, options, sizes, serial numbers, repairs, expiry dates, quotes, kitchen tickets, bakery pre-orders); cloud sync on Supabase, a paid add-on while the offline till stays free (see `supabase/README.md`).
+
+### Now: testing in real shops
+Nothing new gets built until the current releases have run in real shops. Check:
+- Two PCs on the cloud: connect the shop, join from a second PC, sell on both while offline, then confirm sales, stock and cash agree after sync.
+- A second till on the shop network next to a cloud-synced main till.
+- Auto-update end to end: publish a release, see installed tills offer and install it.
+- Each business installer on the hardware it will meet (next section).
+
+### Next ideas (after testing)
+1. **Licence dashboard:** a small web page for the vendor to list shops, activate or extend licences, free a till's seat and see each shop's last sync, instead of SQL in Supabase.
+2. **Hardware:** test the 58 and 80 mm thermal printers, cash drawers, barcode scanners and label scales common in Algeria, and add a first-run wizard that finds the printer and prints a test.
+3. **Customer credit (الكريدي):** the ledger, partial payments and balances already exist; add reminders (printed list or SMS), a credit limit per customer and a statement to hand over.
+4. **Owner phone view:** an installable read-only web app (PWA, French and Arabic, hosted on Vercel) that signs in with the owner's sync account and needs a licence. It shows today's sales, tickets, and cash against card or transfer with comparisons to yesterday and last week; which tills are online and their last sync; the latest sales; alerts (low stock, lots about to expire, repairs and pre-orders due); and reports by day and month, top products and per cashier. Editing from the phone comes later.
+5. **Backups:** backups to a USB key already run hourly; add a cloud copy for synced shops and a one-click restore from Settings.
+6. **Payment types:** today a payment is cash, transfer/BaridiMob or credit. Split cards (CIB, Edahabia), BaridiMob and bank transfer into their own types, each with its own total in the Z report.
+7. **Later:** full table service, SMS reminders for appointments, multi-branch reports.
