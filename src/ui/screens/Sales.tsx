@@ -8,6 +8,8 @@ import { getSale, lineNames, listSales, refundSale, voidSale, type PaymentMethod
 import { attempt, Badge, Button, ConfirmReason, cx, Field, fmtDateTime, Input, Modal, Page, Table, today, useLoad, useMoney } from "../components/kit";
 import { Icon } from "../components/icons";
 import { printSale } from "../print";
+import { getCustomer } from "../../core/customers";
+import { WhatsAppReceipt } from "../whatsapp";
 import { actor, ctx, useCan, usePos } from "../store";
 
 export function Sales() {
@@ -82,7 +84,9 @@ function SaleModal({ id, onClose, onChanged, onOpen }: { id: string; onClose: ()
   const [sale, reload] = useLoad(() => getSale(ctx(), id), [id]);
   const [voiding, setVoiding] = useState(false);
   const [refunding, setRefunding] = useState(false);
+  const [sharing, setSharing] = useState<string | null>(null);
   if (!sale) return null;
+  const share = async () => setSharing(sale.customer_id ? ((await getCustomer(ctx(), sale.customer_id))?.phone ?? "") : "");
   const isSale = sale.kind === "sale" && sale.status === "completed";
   const voidable = isSale && canVoid && shift?.id === sale.shift_id && sale.refunds.length === 0;
 
@@ -95,6 +99,7 @@ function SaleModal({ id, onClose, onChanged, onOpen }: { id: string; onClose: ()
         <>
           {sale.refund_of_id && <Button variant="ghost" onClick={() => onOpen(sale.refund_of_id!)}><Icon name="undo" className="size-4" /> {t("sales.detail")}</Button>}
           <Button onClick={() => printSale(sale.id, { reprint: true })}><Icon name="print" className="size-4" /> {t("common.reprint")}</Button>
+          {sale.kind === "sale" && <Button onClick={() => void share()}><Icon name="whatsapp" className="size-4" /> {t("whatsapp.send")}</Button>}
           {isSale && canRefund && shift && <Button variant="secondary" onClick={() => setRefunding(true)}><Icon name="undo" className="size-4" /> {t("sales.refundSale")}</Button>}
           {voidable && <Button variant="danger" onClick={() => setVoiding(true)}>{t("sales.void")}</Button>}
         </>
@@ -171,6 +176,7 @@ function SaleModal({ id, onClose, onChanged, onOpen }: { id: string; onClose: ()
           }}
         />
       )}
+      {sharing !== null && <WhatsAppReceipt saleId={sale.id} phone={sharing} onClose={() => setSharing(null)} />}
       {refunding && <RefundDialog sale={sale} onClose={() => setRefunding(false)} onDone={(newId) => { setRefunding(false); onChanged(); onOpen(newId); }} />}
     </Modal>
   );
