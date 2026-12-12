@@ -376,6 +376,15 @@ export const fr = {
     byDay: "Marge par jour", byItem: "Marge par produit", none: "Aucune vente sur la période.", noCost: "sans coût",
     sort: { margin: "Marge", pct: "%", revenue: "Vendu" },
   },
+  debts: {
+    title: "À payer aux fournisseurs", overdue: "En retard", dueSoon: "À payer sous 7 jours", dueOn: "Échéance", unpaid: "Reste à payer",
+    late: "En retard", more: "Et {{n}} autre(s) livraison(s) à payer : ouvrez le fournisseur pour tout voir.",
+    terms: "Délai de paiement (jours)", termsHint: "0 = payé à la livraison. Fixe l'échéance de chaque livraison.", termsDays: "Délai du fournisseur : {{n}} jours",
+    notifyPaid: "Prévenir par WhatsApp",
+    waPaid: "Bonjour {{name}},\nNous vous avons réglé {{amount}} ({{method}}) aujourd'hui.\nReste dû : {{balance}}.\nMerci,\n{{shop}}",
+    waBalance: "Bonjour {{name}},\nSelon nos comptes, nous vous devons {{balance}}.\nMerci de nous confirmer.\n{{shop}}",
+    waAsk: "Bonjour {{name}},\nPour le bon {{number}}, il nous reste {{amount}} à vous régler. Nous vous payons très bientôt.\n{{shop}}",
+  },
   errors: {
     cloud_offline: "Impossible de joindre le cloud. Vérifiez la connexion internet ; la caisse continue sans.",
     cloud_error: "Le cloud a répondu par une erreur. Réessayez plus tard.",

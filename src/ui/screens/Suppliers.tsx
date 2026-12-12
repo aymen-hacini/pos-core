@@ -4,9 +4,11 @@ import { useTranslation } from "react-i18next";
 import { ExportButtons, exportSubtitle } from "../export";
 import { findItemByBarcode, itemName, listItems, type Item } from "../../core/catalog";
 import {
-  deleteSupplier, listSuppliers, paySupplier, receivePurchase, saveSupplier, supplierLedger, type Supplier,
+  addDays, deleteSupplier, listSuppliers, paySupplier, receivePurchase, saveSupplier, supplierDebts, supplierLedger, type Supplier, type UnpaidDelivery,
 } from "../../modules/suppliers";
-import { attempt, Badge, Button, cx, Field, fmtDateTime, Input, Modal, MoneyInput, Page, Select, Stat, Table, useLoad, useMoney } from "../components/kit";
+import { attempt, Badge, Button, Card, cx, Field, fmtDateTime, Input, Modal, MoneyInput, Page, Select, Stat, Table, today, useLoad, useMoney } from "../components/kit";
+import { openWhatsApp } from "../external";
+import { fmtDay } from "../serials";
 import { Icon } from "../components/icons";
 import { ScanListener } from "../scanner";
 import { play } from "../sound";
@@ -25,6 +27,8 @@ export function Suppliers() {
   const [open, setOpen] = useState<Supplier | null>(null);
   const [receiving, setReceiving] = useState<Supplier | null>(null);
   const owed = (list ?? []).reduce((s, x) => s + Math.max(0, x.balance), 0);
+  const [debts, reloadDebts] = useLoad(() => supplierDebts(ctx(), today()), [list]);
+  const reloadAll = () => { reload(); reloadDebts(); };
 
   return (
     <Page
@@ -45,7 +49,28 @@ export function Suppliers() {
       <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Stat label={t("suppliers.count")} value={list?.length ?? "…"} />
         <Stat label={t("suppliers.totalOwed")} value={money(owed)} tone={owed > 0 ? "bad" : "good"} />
+        <Stat label={t("debts.overdue")} value={money(debts?.overdue ?? 0)} tone={debts?.overdue ? "bad" : undefined} />
+        <Stat label={t("debts.dueSoon")} value={money(debts?.dueSoon ?? 0)} />
       </div>
+      {debts && debts.deliveries.length > 0 && (
+        <Card tour="debts" title={t("debts.title")} className="mb-4">
+          <Table head={[t("suppliers.title"), t("suppliers.delivery"), t("common.date"), t("debts.dueOn"), t("debts.unpaid"), ""]}>
+            {debts.deliveries.slice(0, 8).map((d) => (
+              <tr key={`${d.supplier_id}-${d.purchase_id ?? d.date}`} className="cursor-pointer hover:bg-surface" onClick={() => { const sup = list?.find((x) => x.id === d.supplier_id); if (sup) setOpen(sup); }}>
+                <td className="px-3 py-2 font-semibold">{d.supplier_name}</td>
+                <td className="num px-3 py-2">{d.number ? `BR ${d.number}` : "—"}{d.reference ? ` · ${d.reference}` : ""}</td>
+                <td className="px-3 py-2 text-muted">{fmtDay(d.date, i18n.language as "ar" | "fr")}</td>
+                <td className="px-3 py-2"><DueBadge d={d} /></td>
+                <td className="num px-3 py-2 font-bold text-rose-700">{money(d.unpaid)}</td>
+                <td className="px-3 py-2 text-end">
+                  {d.supplier_phone && <Button size="sm" variant="ghost" title="WhatsApp" onClick={(e) => { e.stopPropagation(); void openWhatsApp(d.supplier_phone, t("debts.waAsk", { name: d.supplier_name, number: d.number ?? "", amount: money(d.unpaid), shop: usePos.getState().shop?.name ?? "" })); }}><Icon name="whatsapp" className="size-4" /></Button>}
+                </td>
+              </tr>
+            ))}
+          </Table>
+          {debts.deliveries.length > 8 && <p className="mt-2 text-xs text-muted">{t("debts.more", { n: debts.deliveries.length - 8 })}</p>}
+        </Card>
+      )}
       <Table tour="suppliers-table" head={[t("common.name"), t("common.phone"), t("suppliers.lastDelivery"), t("suppliers.owed"), ""]} empty={t("suppliers.empty")}>
         {(list ?? []).map((s) => (
           <tr key={s.id} className="cursor-pointer hover:bg-surface" onClick={() => setOpen(s)}>
@@ -60,7 +85,7 @@ export function Suppliers() {
         ))}
       </Table>
 
-      {edit && <SupplierEditor value={edit} onClose={() => setEdit(null)} onSaved={() => { setEdit(null); reload(); }} />}
+      {edit && <SupplierEditor value={edit} onClose={() => setEdit(null)} onSaved={() => { setEdit(null); reloadAll(); }} />}
       {open && (
         <SupplierAccount
           supplier={open}
@@ -68,17 +93,25 @@ export function Suppliers() {
           onClose={() => setOpen(null)}
           onEdit={() => { setEdit(open); setOpen(null); }}
           onReceive={() => { setReceiving(open); setOpen(null); }}
-          onChanged={() => { reload(); }}
+          onChanged={() => { reloadAll(); }}
         />
       )}
-      {receiving && <ReceiveDialog supplier={receiving} onClose={() => setReceiving(null)} onDone={() => { setReceiving(null); reload(); }} />}
+      {receiving && <ReceiveDialog supplier={receiving} onClose={() => setReceiving(null)} onDone={() => { setReceiving(null); reloadAll(); }} />}
     </Page>
   );
+}
+
+function DueBadge({ d }: { d: UnpaidDelivery }) {
+  const { t, i18n } = useTranslation();
+  if (!d.due_on) return <span className="text-muted">—</span>;
+  const tone = d.status === "overdue" ? "red" : d.status === "soon" ? "amber" : "slate";
+  return <Badge tone={tone}>{d.status === "overdue" ? `${t("debts.late")} · ` : ""}{fmtDay(d.due_on, i18n.language as "ar" | "fr")}</Badge>;
 }
 
 function SupplierEditor({ value, onClose, onSaved }: { value: Partial<Supplier>; onClose: () => void; onSaved: () => void }) {
   const { t } = useTranslation();
   const [v, setV] = useState({ name: value.name ?? "", phone: value.phone ?? "", address: value.address ?? "", nif: value.nif ?? "", notes: value.notes ?? "" });
+  const [terms, setTerms] = useState<number | null>(value.terms_days ?? 0);
   const set = (k: keyof typeof v, s: string) => setV({ ...v, [k]: s });
   return (
     <Modal
@@ -87,7 +120,7 @@ function SupplierEditor({ value, onClose, onSaved }: { value: Partial<Supplier>;
       footer={<>
         {value.id && <Button variant="ghost" className="me-auto text-rose-600" onClick={async () => { if (await attempt(() => deleteSupplier(ctx(), actor(), value.id!))) onSaved(); }}>{t("common.delete")}</Button>}
         <Button onClick={onClose}>{t("common.cancel")}</Button>
-        <Button variant="primary" disabled={!v.name.trim()} onClick={async () => { if (await attempt(() => saveSupplier(ctx(), actor(), { id: value.id, ...v }), t("common.saved"))) onSaved(); }}>{t("common.save")}</Button>
+        <Button variant="primary" disabled={!v.name.trim()} onClick={async () => { if (await attempt(() => saveSupplier(ctx(), actor(), { id: value.id, ...v, termsDays: terms ?? 0 }), t("common.saved"))) onSaved(); }}>{t("common.save")}</Button>
       </>}
     >
       <div className="space-y-3">
@@ -97,7 +130,10 @@ function SupplierEditor({ value, onClose, onSaved }: { value: Partial<Supplier>;
           <Field label={t("settings.address")}><Input value={v.address} onChange={(e) => set("address", e.target.value)} /></Field>
           <Field label={`${t("settings.nif")} (${t("common.optional")})`}><Input dir="ltr" value={v.nif} onChange={(e) => set("nif", e.target.value)} /></Field>
         </div>
-        <Field label={`${t("common.note")} (${t("common.optional")})`}><Input value={v.notes} onChange={(e) => set("notes", e.target.value)} /></Field>
+        <div className="grid grid-cols-[1fr_2fr] gap-3">
+          <Field label={t("debts.terms")} hint={t("debts.termsHint")}><MoneyInput value={terms} onChange={setTerms} /></Field>
+          <Field label={`${t("common.note")} (${t("common.optional")})`}><Input value={v.notes} onChange={(e) => set("notes", e.target.value)} /></Field>
+        </div>
       </div>
     </Modal>
   );
@@ -118,11 +154,20 @@ function SupplierAccount({ supplier, canManage, onClose, onEdit, onReceive, onCh
   const [paying, setPaying] = useState(false);
   const [amount, setAmount] = useState<number | null>(null);
   const [method, setMethod] = useState<Method>("cash");
+  const [justPaid, setJustPaid] = useState<{ amount: number; method: Method } | null>(null);
   const shift = usePos((s) => s.shift);
+  const shopName = usePos((s) => s.shop?.name ?? "");
   const pay = async () => {
-    if (await attempt(() => paySupplier(ctx(), actor(), { supplierId: supplier.id, amount: amount ?? 0, method }), t("common.saved"))) {
-      play("success"); setPaying(false); setAmount(null); reload(); onChanged();
+    const paid = { amount: amount ?? 0, method };
+    if (await attempt(() => paySupplier(ctx(), actor(), { supplierId: supplier.id, ...paid }), t("common.saved"))) {
+      play("success"); setPaying(false); setAmount(null); reload(); onChanged(); setJustPaid(paid);
     }
+  };
+  const notify = () => {
+    const text = justPaid
+      ? t("debts.waPaid", { name: supplier.name, amount: money(justPaid.amount), method: t(`suppliers.methods.${justPaid.method}`), balance: money(balance), shop: shopName })
+      : t("debts.waBalance", { name: supplier.name, balance: money(balance), shop: shopName });
+    void openWhatsApp(supplier.phone, text);
   };
   return (
     <Modal
@@ -131,6 +176,7 @@ function SupplierAccount({ supplier, canManage, onClose, onEdit, onReceive, onCh
       onClose={onClose}
       footer={canManage ? <>
         <Button variant="ghost" className="me-auto" onClick={onEdit}><Icon name="edit" className="size-4" /> {t("common.edit")}</Button>
+        <Button data-tour="supplier-whatsapp" onClick={notify}><Icon name="whatsapp" className="size-4" /> {justPaid ? t("debts.notifyPaid") : "WhatsApp"}</Button>
         <Button onClick={() => setPaying(true)} disabled={balance <= 0}>{t("suppliers.pay")}</Button>
         <Button variant="primary" onClick={onReceive}>{t("suppliers.receive")}</Button>
       </> : undefined}
@@ -178,6 +224,7 @@ function ReceiveDialog({ supplier, onClose, onDone }: { supplier: Supplier; onCl
   const [reference, setReference] = useState("");
   const [paid, setPaid] = useState<number | null>(null);
   const [method, setMethod] = useState<Method>("cash");
+  const [dueOn, setDueOn] = useState(supplier.terms_days ? addDays(today(), supplier.terms_days) : "");
   const [busy, setBusy] = useState(false);
   const expiryOn = usePos((s) => s.modules.has(EXPIRY_KEY));
   const products = (items ?? []).filter((i) => i.kind === "product");
@@ -204,6 +251,7 @@ function ReceiveDialog({ supplier, onClose, onDone }: { supplier: Supplier; onCl
       reference,
       lines: lines.map((l) => ({ itemId: l.item.id, qty: l.qty, unitCost: l.cost, expiresOn: l.expiresOn || undefined })),
       payment: paid ? { amount: paid, method } : undefined,
+      dueOn: paid && paid >= total ? null : dueOn || null,
     }), t("common.saved"));
     setBusy(false);
     if (ok) { play("success"); onDone(); }
@@ -248,12 +296,15 @@ function ReceiveDialog({ supplier, onClose, onDone }: { supplier: Supplier; onCl
             </tr>
           ))}
         </Table>
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-3 gap-3">
           <Field label={`${t("suppliers.paidNow")} (${t("common.optional")})`} hint={t("suppliers.paidNowHint")}><MoneyInput value={paid} onChange={setPaid} /></Field>
           <Field label={t("suppliers.method")}>
             <Select value={method} onChange={(e) => setMethod(e.target.value as Method)}>
               {(["cash", "transfer", "cheque"] as Method[]).map((m) => <option key={m} value={m}>{t(`suppliers.methods.${m}`)}</option>)}
             </Select>
+          </Field>
+          <Field label={`${t("debts.dueOn")} (${t("common.optional")})`} hint={supplier.terms_days ? t("debts.termsDays", { n: supplier.terms_days }) : undefined}>
+            <Input type="date" value={dueOn} onChange={(e) => setDueOn(e.target.value)} />
           </Field>
         </div>
       </div>

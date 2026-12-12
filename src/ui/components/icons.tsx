@@ -1,6 +1,13 @@
 /** Line icons drawn for this app (24px grid, 1.75 stroke), so the sidebar looks the same on every Windows PC. */
 const paths: Record<string, string> = {
   check: "M5 12.5l4.5 4.5L19 7",
+  whatsapp: "M4 20l1.3-3.9A8 8 0 1 1 8 18.8zM9 8.5c0 3.5 3 6.5 6.5 6.5l1-1.6-2-1-1 .9a4.5 4.5 0 0 1-2.3-2.3l.9-1-1-2z",
+  star: "M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8L3.5 9.7l5.9-.9z",
+  tag: "M3 12V4h8l9.5 9.5-8 8zM7.5 8.5h.01",
+  megaphone: "M3 10v4h3l7 4V6L6 10zM16 9a3 3 0 0 1 0 6M6 14l1.5 5h2.5l-1-5",
+  display: "M3 4h18v12H3zM8 20h8M12 16v4",
+  truck: "M2 6h12v10H2zM14 9h4l3 3v4h-7M6 18.5a1.5 1.5 0 1 0 0 .01M17 18.5a1.5 1.5 0 1 0 0 .01",
+  profit: "M3 17l6-6 4 4 8-8M15 7h6v6",
   options: "M4 6h9M17 6h3M15 4v4M4 12h3M11 12h9M9 10v4M4 18h11M19 18h1M17 16v4",
   checkout: "M4 5h2l2 10h10l2-7H7.2M10 19.5a1 1 0 1 0 0 .01M17 19.5a1 1 0 1 0 0 .01",
   sales: "M7 3h10v18l-2.5-1.5L12 21l-2.5-1.5L7 21zM10 8h4M10 12h4M10 16h2",

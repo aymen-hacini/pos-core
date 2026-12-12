@@ -111,6 +111,73 @@ fn export_reveal(app: tauri::AppHandle, path: String) -> Result<(), String> {
     exports::reveal(&path).map_err(|e| e.to_string())
 }
 
+/// Opens a WhatsApp link (receipt, kridi reminder, order to a supplier) in the
+/// default browser or the WhatsApp app. Nothing else can be opened this way.
+#[tauri::command(async)]
+fn open_url(url: String) -> Result<(), String> {
+    let ok = ["https://wa.me/", "https://api.whatsapp.com/"].iter().any(|p| url.starts_with(p))
+        && !url.chars().any(|c| c.is_whitespace() || c == '"');
+    if !ok {
+        return Err("only WhatsApp links can be opened".into());
+    }
+    #[cfg(windows)]
+    {
+        // No shell in between: url.dll hands the link to the default handler as is.
+        std::process::Command::new("rundll32.exe").arg("url.dll,FileProtocolHandler").arg(&url).spawn().map_err(|e| e.to_string())?;
+    }
+    #[cfg(target_os = "macos")]
+    {
+        std::process::Command::new("open").arg(&url).spawn().map_err(|e| e.to_string())?;
+    }
+    #[cfg(all(unix, not(target_os = "macos")))]
+    {
+        std::process::Command::new("xdg-open").arg(&url).spawn().map_err(|e| e.to_string())?;
+    }
+    Ok(())
+}
+
+const DISPLAY: &str = "customer";
+
+/// Opens the customer-facing screen: on the second monitor, full screen, when
+/// there is one; otherwise as a window the owner can drag there. The page
+/// knows it is the customer screen from a flag set before it loads.
+#[tauri::command]
+async fn display_open(app: tauri::AppHandle) -> Result<bool, String> {
+    if let Some(w) = app.get_webview_window(DISPLAY) {
+        let _ = w.show();
+        return Ok(true);
+    }
+    let main_pos = app
+        .get_webview_window("main")
+        .and_then(|w| w.current_monitor().ok().flatten())
+        .map(|m| *m.position());
+    let second = app
+        .available_monitors()
+        .map_err(|e| e.to_string())?
+        .into_iter()
+        .find(|m| Some(*m.position()) != main_pos);
+    let w = tauri::WebviewWindowBuilder::new(&app, DISPLAY, tauri::WebviewUrl::App("index.html".into()))
+        .title("POS")
+        .initialization_script("window.__POS_DISPLAY__ = true;")
+        .inner_size(1024.0, 600.0)
+        .build()
+        .map_err(|e| e.to_string())?;
+    if let Some(m) = &second {
+        let p = m.position();
+        let _ = w.set_position(tauri::PhysicalPosition::new(p.x + 40, p.y + 40));
+        let _ = w.set_fullscreen(true);
+    }
+    Ok(second.is_some())
+}
+
+#[tauri::command]
+async fn display_close(app: tauri::AppHandle) -> Result<(), String> {
+    if let Some(w) = app.get_webview_window(DISPLAY) {
+        w.close().map_err(|e| e.to_string())?;
+    }
+    Ok(())
+}
+
 #[derive(serde::Serialize)]
 struct NetStatus {
     role: Role,
@@ -244,6 +311,9 @@ pub fn run() {
             printer_list,
             export_save,
             export_reveal,
+            open_url,
+            display_open,
+            display_close,
             net_status,
             net_share,
             net_code,

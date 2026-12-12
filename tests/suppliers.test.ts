@@ -3,7 +3,7 @@ import { scalar } from "../src/core/db/types";
 import { expectedCash, openShift } from "../src/core/shifts";
 import { stockOnHand } from "../src/modules/inventory";
 import {
-  deleteSupplier, listSuppliers, paySupplier, purchaseLines, receivePurchase, saveSupplier, supplierBalance, supplierLedger, totalOwed,
+  deleteSupplier, listSuppliers, paySupplier, purchaseLines, receivePurchase, saveSupplier, supplierBalance, supplierDebts, supplierLedger, totalOwed,
 } from "../src/modules/suppliers";
 import { barbershop } from "./support/fixture";
 
@@ -50,5 +50,26 @@ describe("suppliers", () => {
     await paySupplier(ctx, owner, { supplierId: sup, amount: 100, method: "cheque" });
     await deleteSupplier(ctx, owner, sup);
     expect(await listSuppliers(ctx)).toEqual([]);
+  });
+});
+
+describe("supplier debts", () => {
+  it("dates each delivery from the supplier's terms and pays off the oldest first", async () => {
+    const { ctx, owner, byFr, clock } = await barbershop();
+    const gel = byFr("Gel coiffant").id;
+    const sup = await saveSupplier(ctx, owner, { name: "Grossiste", phone: "0550 12 34 56", termsDays: 30 });
+    expect((await listSuppliers(ctx))[0]!.terms_days).toBe(30);
+    await receivePurchase(ctx, owner, { supplierId: sup, lines: [{ itemId: gel, qty: 10, unitCost: 100 }] }); // 1000, due 2027-01-08
+    clock.advance(20 * 86400_000);
+    await receivePurchase(ctx, owner, { supplierId: sup, lines: [{ itemId: gel, qty: 5, unitCost: 100 }], dueOn: "2027-01-02" }); // 500
+    await paySupplier(ctx, owner, { supplierId: sup, amount: 400, method: "transfer" });
+    let d = await supplierDebts(ctx, "2026-12-29");
+    expect(d.owed).toBe(1100);
+    expect(d.deliveries.map((x) => [x.number, x.unpaid, x.due_on, x.status])).toEqual([[2, 500, "2027-01-02", "soon"], [1, 600, "2027-01-08", "later"]]);
+    d = await supplierDebts(ctx, "2027-01-05");
+    expect(d).toMatchObject({ overdue: 500, dueSoon: 600 });
+    await paySupplier(ctx, owner, { supplierId: sup, amount: 600, method: "cash" });
+    d = await supplierDebts(ctx, "2027-01-05");
+    expect(d.deliveries).toEqual([expect.objectContaining({ number: 2, unpaid: 500, status: "overdue" })]);
   });
 });
