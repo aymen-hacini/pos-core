@@ -154,10 +154,10 @@ export function gridAxes(variants: Pick<Variant, "size" | "color">[]): { sizes: 
   return { sizes, colors };
 }
 
-/** Splits "S, M, L" or "S M L" into a clean list. */
+/** Splits "S, M, L" into a clean list. Arabic keyboards type ، and ؛ instead of , and ;. */
 export function parseList(raw: string): string[] {
   const out: string[] = [];
-  for (const p of raw.split(/[,;\n]+/)) {
+  for (const p of raw.split(/[,،;؛\n]+/)) {
     const v = clean(p);
     if (v && !out.includes(v)) out.push(v);
   }
