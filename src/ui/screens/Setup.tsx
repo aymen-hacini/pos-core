@@ -33,8 +33,8 @@ export function Setup() {
   const valid = shopName.trim() && ownerName.trim() && pinOk && pin === pin2;
 
   return (
-    <div className="flex h-full items-center justify-center overflow-y-auto bg-gradient-to-br from-brand-700 to-slate-900 p-6">
-      <div className="w-full max-w-2xl rounded-2xl bg-white p-8 shadow-2xl">
+    <div className="flex h-full overflow-y-auto bg-gradient-to-br from-brand-700 to-slate-900 p-6">
+      <div className="m-auto w-full max-w-2xl rounded-2xl bg-white p-8 shadow-2xl">
         <div className="mb-6 flex items-start justify-between gap-4">
           <div>
             {EDITION.business && <div className="mb-1 inline-flex items-center gap-2 rounded-full px-3 py-0.5 text-sm font-bold text-white" style={{ background: EDITION.color }}>{lang === "ar" ? EDITION.name.ar : EDITION.name.fr}</div>}

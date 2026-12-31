@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState, type ButtonHTMLAttributes, ty
 import { LayerContext, useLayer } from "../shortcuts";
 import { play } from "../sound";
 import { useTranslation } from "react-i18next";
+import { isolateLtr } from "../../core/bidi";
 import { formatDzd } from "../../core/money";
 import { PosError } from "../../core/util";
 import { i18n } from "../../i18n";
@@ -77,7 +78,7 @@ export function fmtTime(iso: string): string {
 
 export function fmtDateTime(iso: string): string {
   const d = new Date(iso);
-  return `${String(d.getDate()).padStart(2, "0")}/${String(d.getMonth() + 1).padStart(2, "0")} ${fmtTime(iso)}`;
+  return isolateLtr(`${String(d.getDate()).padStart(2, "0")}/${String(d.getMonth() + 1).padStart(2, "0")} ${fmtTime(iso)}`);
 }
 
 // ---- components ------------------------------------------------------------

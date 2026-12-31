@@ -141,16 +141,16 @@ function Body({ data, profile, edit, money, onPay, reload }: {
                   <tr key={l.rate} className="border-t border-line/70">
                     <td className="num py-1.5">{money(l.base)}</td>
                     <td className="num text-center">{l.rate}%</td>
-                    <td className="num text-end">{money(l.tax)}</td>
+                    <td className="num text-end rtl:text-left">{money(l.tax)}</td>
                   </tr>
                 ))}
                 <tr className="border-t border-line/70 text-muted">
                   <td className="py-1.5" colSpan={2}>{t("taxes.minimum")}</td>
-                  <td className="num text-end">{money(plan.ifuForecast.minimum)}</td>
+                  <td className="num text-end rtl:text-left">{money(plan.ifuForecast.minimum)}</td>
                 </tr>
                 <tr className="border-t-2 border-line font-bold">
                   <td className="py-1.5" colSpan={2}>{profile.newTaxpayer ? t("taxes.ifuDueG12bis") : t("taxes.ifuDueG12")}</td>
-                  <td className="num text-end">{money(profile.newTaxpayer ? plan.ifuProjected.due : plan.ifuForecast.due)}</td>
+                  <td className="num text-end rtl:text-left">{money(profile.newTaxpayer ? plan.ifuProjected.due : plan.ifuForecast.due)}</td>
                 </tr>
               </tbody>
             </table>
@@ -213,7 +213,7 @@ function Body({ data, profile, edit, money, onPay, reload }: {
       </Card>
 
       <Card title={t("taxes.rules", { year: rules.year })}>
-        <ul className="num grid gap-x-6 gap-y-1 text-sm md:grid-cols-2">
+        <ul className="grid gap-x-6 gap-y-1 text-sm md:grid-cols-2">
           <li>{t("taxes.ruleLines.ifuRates", { goods: rules.ifu.rateGoods, services: rules.ifu.rateServices, auto: rules.ifu.rateAuto })}</li>
           <li>{t("taxes.ruleLines.ifuCeiling", { ceiling: money(rules.ifu.ceiling), auto: money(rules.ifu.autoCeiling) })}</li>
           <li>{t("taxes.ruleLines.ifuMinimum", { min: money(rules.ifu.minimum), auto: money(rules.ifu.autoMinimum) })}</li>
