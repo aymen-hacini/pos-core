@@ -30,11 +30,11 @@ const meats = extra(async ({ ctx, me, load }) => {
   }
 });
 
-const suppliers = (o = {}) => extra(async ({ ctx, me, load }, { late, soon, first, big }) => {
+const suppliers = (o = {}) => extra(async ({ ctx, me, load }, { late, soon, first, big, only }) => {
   const s = await load("modules/suppliers/index.ts");
   const { listItems } = await load("core/catalog.ts");
   const { models } = await (await load("core/variants.ts")).variantIndex(ctx);
-  const items = (await listItems(ctx)).filter((i) => i.kind === "product" && !models.has(i.id));
+  const items = (await listItems(ctx)).filter((i) => i.kind === "product" && !models.has(i.id) && (!only || only.includes(i.name_fr)));
   const a = await s.saveSupplier(ctx, me, { name: "مؤسسة الهدى للتوزيع", phone: "0550 20 30 40", termsDays: 15 });
   const b = await s.saveSupplier(ctx, me, { name: "مؤسسة الصومام", phone: "0661 45 67 89", termsDays: 7 });
   const c = await s.saveSupplier(ctx, me, { name: "شركة النور", phone: "0770 90 80 70", termsDays: 30 });
@@ -176,12 +176,12 @@ export default (c) => [
   },
   {
     id: "19-suppliers", edition: c.ed, title: "الموردين والديون", sub: "شكون لازم تخلصو، وشحال",
-    seed: all(c.shop(), stock(c.stock), suppliers()),
+    seed: all(c.shop(), stock(c.stock), suppliers(c.stock)),
     steps: [
       { say: "إينا مورد لازم تخلصو، شحال، ووقتاش؟ كل شيء هنا." },
       { say: "الفواتير القريبة تبان من فوق، والمتأخرة بالأحمر.", do: async (s) => { await s.nav("suppliers"); await s.spot("@debts", 900); } },
-      { say: "جات السلعة؟ كليكي «توريد»، وزيد المنتجات: الكمية وسومة الشراء.", do: async (s) => { await s.click(`[data-tour=suppliers-table] ${row("شركة النور")} >> button:has-text("توريد")`); await s.type(F("إضافة منتج"), c.find); await s.page.keyboard.press("Enter"); await s.wait(400); await s.type("[role=dialog] tbody input >> nth=0", "30", { clear: true }); } },
-      { say: "اكتب شحال خلصت دروك. الباقي يتسجل عليك وحدو.", do: async (s) => { await s.type(F("المدفوع الآن"), "3000"); await s.click(B("تسجيل التوريد"), { after: 800 }); } },
+      { say: "جات السلعة؟ كليكي «توريد»، وزيد المنتجات: الكمية وسومة الشراء.", do: async (s) => { await s.click(`[data-tour=suppliers-table] ${row("شركة النور")} >> button:has-text("توريد")`); await s.type(F("إضافة منتج"), c.buy ?? c.find); await s.page.keyboard.press("Enter"); await s.wait(400); await s.type("[role=dialog] tbody input >> nth=0", "30", { clear: true }); } },
+      { say: "اكتب شحال خلصت دروك. الباقي يتسجل عليك وحدو.", do: async (s) => { await s.type(F("المدفوع الآن"), "1000"); await s.click(B("تسجيل التوريد"), { after: 800 }); } },
       { say: "المخزون زاد، والدين تسجل، بضربة وحدة.", do: async (s) => { if (await s.app.locator("[role=dialog]").count()) await s.close(); await s.spot("@suppliers-table", 500); } },
       { say: "كي تخلصو، كليكي على اسمو، ومن بعد «دفع»، واكتب المبلغ.", do: async (s) => { await s.click(`[data-tour=suppliers-table] ${row("مؤسسة الصومام")}`); await s.click(B("دفع")); await s.type(F("المبلغ"), "2000"); await s.select(F("طريقة الدفع", "select"), "transfer"); await s.click(B("تأكيد"), { after: 700 }); } },
       { say: "وابعثلو الحساب في واتساب، باش ما يكون حتى خلاف.", do: async (s) => { await s.point("@supplier-whatsapp"); await s.wait(500); } },
@@ -189,16 +189,16 @@ export default (c) => [
   },
   {
     id: "20-reorder", edition: c.ed, title: "واش تشري، وشحال؟", sub: "الطلبية في واتساب بكليكة",
-    seed: all(c.shop({ shift: false }), suppliers({ big: 45 }), history({ days: 14, perDay: 14, today: 4, lines: 4, quiet: true }), extra(async ({ ctx, me, load }) => {
+    seed: all(c.shop({ shift: false }), suppliers({ ...c.stock, big: 45 }), history({ days: 14, perDay: 14, today: 4, lines: 4, quiet: true }), extra(async ({ ctx, me, load }) => {
       const inv = await load("modules/inventory/index.ts");
-      for (const r of await inv.listStock(ctx)) if (r.track_stock && r.qty > 12) await inv.countStock(ctx, me, { itemId: r.item_id, counted: 3 + (r.qty % 9) });
+      for (const r of await inv.listStock(ctx)) if (r.track_stock && (r.qty > 12 || r.qty < 1)) await inv.countStock(ctx, me, { itemId: r.item_id, counted: 3 + (Math.abs(r.qty) % 9) });
     })),
     steps: [
       { say: "واش لازم تشري، وشحال؟ البرنامج يشوف واش تبيع، ويقترح عليك." },
       { say: "في المخزون، كليكي «طلب سلع».", do: async (s) => { await s.nav("inventory"); await s.click("@reorder", { after: 700 }); } },
       { say: "اختار لشحال من يوم لازم تكفيك السلعة.", do: async (s) => { await s.click(B("14")); await s.wait(500); } },
       { say: "تلقى السلعة مقسمة على كل مورد، والكمية مقترحة. بدلها إذا حبيت.", do: async (s) => { await s.spot("[data-tour=reorder-group] >> nth=0", 800); } },
-      { say: "كليكي «إرسال»، والطلبية تروحلو في واتساب، مكتوبة وواجدة.", do: async (s) => { await s.click("[role=dialog] [data-tour=reorder-group] button:has-text('إرسال') >> nth=0", { after: 900 }); } },
+      { say: "كليكي «إرسال»، والطلبية تروحلو في واتساب، مكتوبة وواجدة.", do: async (s) => { await s.click("[role=dialog] [data-tour=reorder-group]:has-text('مؤسسة الهدى') button:has-text('إرسال')", { after: 900 }); } },
       { say: "وكي توصل السلعة، استرجع الطلبية في التوريد، بلا ما تعاود تكتب.", do: async (s) => { await s.close(); await s.nav("suppliers"); await s.click(`[data-tour=suppliers-table] ${row("مؤسسة الهدى")} >> button:has-text("توريد")`); await s.click(B("استرجاع الطلبية")).catch(() => {}); await s.wait(500); } },
     ],
   },

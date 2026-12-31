@@ -19,10 +19,10 @@ export const SHOPS = {
     promo: { idea: "اشترِ 2", add: ["عصير 1 ل", "عصير 1 ل", "مشروب غازي 1 ل"] },
   }),
   restaurant: make("restaurant", "مطعم الياسمين", {
-    more: [["أطباق", "Plats", [["سلطة", "Salade", 250], ["حساء", "Chorba", 200]]], ["مشروبات", "Boissons", [["عصير برتقال", "Jus d'orange", 200]]]],
-    stock: { only: ["Soda", "Eau minérale", "Jus d'orange"] },
+    more: [["أطباق", "Plats", [["سلطة", "Salade", 250], ["حساء", "Chorba", 200]]], ["مشروبات", "Boissons", [["عصير برتقال", "Jus d'orange", 200], ["ليمونادة", "Limonade", 80]]], ["تحلية", "Desserts", [["مثلجات", "Glace", 150], ["كريم كراميل", "Crème caramel", 180]]]],
+    stock: { only: ["Soda", "Eau minérale", "Jus d'orange", "Limonade", "Glace", "Crème caramel"] },
     a: "عصير برتقال", b: "مشروب غازي", d: "ماء معدني", e: "مشروب غازي", fr: { a: "Jus d'orange", b: "Soda", d: "Eau minérale", e: "Soda" },
-    a2: "صحن مشاوي", find: "سلطة", given: "1000", off: "50", costD: "30", reason: "غلطة في الطلب",
+    a2: "صحن مشاوي", find: "سلطة", buy: "ليمونادة", given: "1000", off: "50", costD: "30", reason: "غلطة في الطلب",
     newItem: { name: "برغر", price: "450", cost: "250", photo: "burger" }, scanned: { name: "عصير علبة", price: "120" },
     promo: { idea: "وجبة", add: ["سندويتش شاورما", "مشروب غازي"] },
   }),
