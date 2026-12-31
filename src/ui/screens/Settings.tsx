@@ -99,7 +99,7 @@ function PrinterSettings() {
       title={t("settings.printer")}
       actions={
         <>
-          <Button data-tour="test-print" size="sm" onClick={async () => { await save(); await printTest(); }}><Icon name="print" className="size-4" /> {t("settings.testPrint")}</Button>
+          <Button hotkey="Ctrl+P" data-tour="test-print" size="sm" onClick={async () => { await save(); await printTest(); }}><Icon name="print" className="size-4" /> {t("settings.testPrint")}</Button>
           <Button variant="primary" size="sm" onClick={save}>{t("common.save")}</Button>
         </>
       }

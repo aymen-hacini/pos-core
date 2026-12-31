@@ -40,7 +40,7 @@ function QtyInput({ row, value, onChange, onEnter, autoFocus }: { row: { weighed
     <div className="relative">
       <Input autoFocus={autoFocus} dir="ltr" inputMode="decimal" className="num pe-10" value={raw}
         onChange={(e) => { setRaw(e.target.value); onChange(e.target.value.trim() === "" ? null : (parseWeightInput(e.target.value) ?? (/^0+([.,]0*)?$/.test(e.target.value.trim()) ? 0 : null))); }}
-        onKeyDown={(e) => { if (e.key === "Enter") onEnter?.(); }} />
+        onKeyDown={(e) => { if (e.key === "Enter" && onEnter) { e.preventDefault(); onEnter(); } }} />
       <span className="absolute inset-y-0 end-3 grid place-items-center text-sm text-muted">{t("weight.kg")}</span>
     </div>
   );
@@ -85,8 +85,8 @@ export function Inventory() {
       title={t("inventory.title")}
       actions={<>
         {barcodeOn && canManage && <span data-tour="inventory-scan" className="hidden items-center gap-1.5 text-sm text-muted lg:flex"><Icon name="barcode" className="size-4" />{t("inventory.scanToRestock")}</span>}
-        <Input className="w-56" placeholder={t("common.search")} value={q} onChange={(e) => setQ(e.target.value)} />
-        {canManage && <Button data-tour="reorder" variant="primary" onClick={() => setReorder(true)}><Icon name="truck" className="size-4" /> {t("reorder.button")}</Button>}
+        <Input data-search className="w-56" placeholder={t("common.search")} value={q} onChange={(e) => setQ(e.target.value)} />
+        {canManage && <Button hotkey="Alt+O" data-tour="reorder" variant="primary" onClick={() => setReorder(true)}><Icon name="truck" className="size-4" /> {t("reorder.button")}</Button>}
         <ExportButtons disabled={!rows} base={t("inventory.title")} build={() => ({
           title: t("inventory.title"), dir: lang === "ar" ? "rtl" : "ltr", subtitle: exportSubtitle(t(`inventory.filter.${filter}`)),
           summary: value ? [

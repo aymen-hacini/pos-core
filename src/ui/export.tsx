@@ -72,10 +72,10 @@ export function ExportButtons({ build, base, disabled }: { build: () => Promise<
   };
   return (
     <div data-tour="export" className="inline-flex gap-1">
-      <Button size="sm" disabled={disabled || busy} onClick={() => run("xlsx")} title={t("export.excelHint")}>
+      <Button hotkey="Ctrl+E" size="sm" disabled={disabled || busy} onClick={() => run("xlsx")} title={t("export.excelHint")}>
         <Icon name="download" className="size-4" /> Excel
       </Button>
-      <Button size="sm" disabled={disabled || busy} onClick={() => run("pdf")} title={t("export.pdfHint")}>
+      <Button hotkey="Ctrl+P" size="sm" disabled={disabled || busy} onClick={() => run("pdf")} title={t("export.pdfHint")}>
         <Icon name="print" className="size-4" /> PDF
       </Button>
     </div>

@@ -41,9 +41,9 @@ export function Guide() {
 export function ShortcutSheet() {
   const { t } = useTranslation();
   return (
-    <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4" data-tour="shortcut-sheet">
+    <div className="gap-4 md:columns-2 lg:columns-3" data-tour="shortcut-sheet">
       {SHORTCUT_SHEET.map((g) => (
-        <section key={g.group} className="rounded-[var(--radius-box)] bg-white p-4 ring-1 ring-line">
+        <section key={g.group} className="mb-4 break-inside-avoid rounded-[var(--radius-box)] bg-white p-4 ring-1 ring-line">
           <h3 className="mb-2 font-bold">{t(`shortcuts.groups.${g.group}`)}</h3>
           <dl className="space-y-1.5">
             {g.items.map((i) => (

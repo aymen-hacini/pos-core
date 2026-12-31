@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { formatWeight } from "../../core/weight";
 import { cancelQuote, getQuote, listQuotes, type QuoteStatus } from "../../modules/quotes";
-import { attempt, Badge, Button, ConfirmReason, cx, fmtDateTime, Input, Modal, Page, Table, useLoad, useMoney } from "../components/kit";
+import { attempt, Badge, Button, ConfirmReason, cx, fmtDateTime, Input, Modal, Page, Table, useLoad, useMoney, rowProps } from "../components/kit";
 import { Icon } from "../components/icons";
 import { printQuote } from "../print";
 import { loadQuoteToCheckout } from "../quotes";
@@ -24,7 +24,7 @@ export function Quotes() {
       title={t("quotes.title")}
       actions={<>
         <Input className="w-64" placeholder={t("quotes.search")} value={q} onChange={(e) => setQ(e.target.value)} />
-        <Button data-tour="quote-new" variant="primary" onClick={() => usePos.getState().go("checkout")}><Icon name="plus" className="size-4" /> {t("quotes.new")}</Button>
+        <Button hotkey="Alt+N|Insert" data-tour="quote-new" variant="primary" onClick={() => usePos.getState().go("checkout")}><Icon name="plus" className="size-4" /> {t("quotes.new")}</Button>
       </>}
     >
       <p className="mb-3 text-sm text-muted">{t("quotes.howTo")}</p>
@@ -38,7 +38,7 @@ export function Quotes() {
       <div data-tour="quote-list">
         <Table head={[t("quotes.number"), t("quotes.client"), t("common.date"), t("quotes.validUntil"), t("common.total"), t("common.status")]} empty={t("quotes.empty")}>
           {(rows ?? []).map((r) => (
-            <tr key={r.id} className="cursor-pointer hover:bg-surface" onClick={() => setShown(r.id)}>
+            <tr key={r.id} {...rowProps(() => setShown(r.id))}>
               <td className="px-3 py-2"><span className="num font-bold">#{r.number}</span> <span className="text-xs text-muted">{t(`quotes.kind.${r.kind}`)}</span></td>
               <td className="px-3 py-2 font-semibold">{r.client_name || r.customer_name || "—"}</td>
               <td className="px-3 py-2 text-muted">{fmtDateTime(r.created_at)}</td>
@@ -72,8 +72,8 @@ function QuoteModal({ id, onClose, onChanged }: { id: string; onClose: () => voi
     <Modal wide title={`${t(`quotes.kind.${d.kind}`)} #${d.number}`} onClose={onClose}
       footer={<>
         {open && <Button variant="ghost" className="me-auto text-rose-600" onClick={() => setCancelling(true)}>{t("quotes.cancel")}</Button>}
-        <Button onClick={() => void printQuote(d.id)}><Icon name="print" className="size-4" /> {t("quotes.printA4")}</Button>
-        {open && <Button data-tour="quote-load" variant="primary" onClick={async () => { if (await loadQuoteToCheckout(d.id)) onClose(); }}>{t("quotes.load")} · {money(d.total)}</Button>}
+        <Button hotkey="Ctrl+P" onClick={() => void printQuote(d.id)}><Icon name="print" className="size-4" /> {t("quotes.printA4")}</Button>
+        {open && <Button hotkey="F12" data-tour="quote-load" variant="primary" onClick={async () => { if (await loadQuoteToCheckout(d.id)) onClose(); }}>{t("quotes.load")} · {money(d.total)}</Button>}
       </>}>
       <div className="space-y-4">
         <div className="grid grid-cols-2 gap-x-4 gap-y-1 rounded-xl bg-surface p-3 text-sm">

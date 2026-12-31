@@ -90,7 +90,7 @@ export function VariantsEditor({ item, onClose, onSaved }: { item: Item; onClose
                       <td className="px-3 py-1.5 font-semibold">{label(s, c)}</td>
                       <td className="px-3 py-1.5"><MoneyInput value={v.price} onChange={(n) => setCell(s, c, { price: n ?? 0 })} /></td>
                       <td className="px-3 py-1.5">
-                        <Input dir="ltr" className="num" disabled={!v.on} value={v.barcode} onChange={(e) => setCell(s, c, { barcode: e.target.value })} onKeyDown={(e) => { if (e.key === "Enter") e.preventDefault(); }} />
+                        <Input dir="ltr" className="num" disabled={!v.on} value={v.barcode} onChange={(e) => setCell(s, c, { barcode: e.target.value })} data-scan />
                       </td>
                     </tr>
                   );

@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { getCustomer, ledger, listCustomers, recordAdjustment, recordRepayment, saveCustomer, totalDebt, type Customer } from "../../core/customers";
-import { attempt, Badge, Button, cx, Field, fmtDateTime, Input, Modal, MoneyInput, Page, Stat, Table, Toggle, useLoad, useMoney } from "../components/kit";
+import { attempt, Badge, Button, cx, Field, fmtDateTime, Input, Modal, MoneyInput, Page, Stat, Table, Toggle, useLoad, useMoney, rowProps } from "../components/kit";
 import { Icon } from "../components/icons";
 import { printStatement } from "../print";
 import { adjustPoints, getProfile, LOYALTY_KEY, pointsBalance, pointsHistory, pointsMap, saveProfile } from "../../modules/loyalty";
@@ -29,7 +29,7 @@ export function Customers() {
       title={t("customers.title")}
       actions={
         <>
-          <Input className="w-56" placeholder={t("common.search")} value={q} onChange={(e) => setQ(e.target.value)} />
+          <Input data-search className="w-56" placeholder={t("common.search")} value={q} onChange={(e) => setQ(e.target.value)} />
           <ExportButtons disabled={!list} base={t("customers.title")} build={async () => {
             const all = await listCustomers(ctx(), { search: q, withDebtOnly: debtOnly, limit: 1_000_000 });
             return {
@@ -42,14 +42,14 @@ export function Customers() {
             };
           }} />
           <span data-tour="debt-filter"><Toggle checked={debtOnly} onChange={setDebtOnly} label={t("customers.withDebt")} /></span>
-          <Button data-tour="customer-add" variant="primary" disabled={!canManage} onClick={() => setEditing({})}><Icon name="plus" className="size-4" /> {t("customers.new")}</Button>
+          <Button hotkey="Alt+N|Insert" data-tour="customer-add" variant="primary" disabled={!canManage} onClick={() => setEditing({})}><Icon name="plus" className="size-4" /> {t("customers.new")}</Button>
         </>
       }
     >
       {debtOnly && <div className="mb-4 max-w-xs"><Stat label={t("reports.creditOutstanding")} value={money(debt ?? 0)} /></div>}
       <Table head={[t("common.name"), t("common.phone"), ...(loyaltyOn ? [t("loyalty.balance")] : []), t("customers.creditLimit"), t("customers.balance")]} empty={t("customers.noCustomers")} tour="customers-table">
         {list?.map((c) => (
-          <tr key={c.id} className="cursor-pointer hover:bg-surface" onClick={() => setOpen(c.id)}>
+          <tr key={c.id} {...rowProps(() => setOpen(c.id))}>
             <td className="px-3 py-2 font-semibold">{c.name}</td>
             <td className="num px-3 py-2">{c.phone}</td>
             {loyaltyOn && <td className="num px-3 py-2 font-semibold text-amber-700">{points?.get(c.id) ? `★ ${points.get(c.id)}` : "—"}</td>}
@@ -131,12 +131,12 @@ function CustomerModal({ id, onClose, onEdit }: { id: string; onClose: () => voi
       onClose={onClose}
       footer={
         <>
-          {canManage && <Button onClick={() => { onClose(); onEdit(c); }}>{t("common.edit")}</Button>}
-          <Button onClick={() => printStatement(c.id)}><Icon name="print" className="size-4" /> {t("customers.statement")}</Button>
-          {c.balance > 0 && c.phone && <Button onClick={() => void openWhatsApp(c.phone, kridiText(c, i18n.language as "ar" | "fr"))}><Icon name="whatsapp" className="size-4" /> {t("whatsapp.remind")}</Button>}
-          {loyaltyOn && canPoints && <Button onClick={() => setMode("points")}><Icon name="star" className="size-4" /> {t("loyalty.adjust")}</Button>}
-          {canAdjust && <Button onClick={() => setMode("adjust")}>{t("customers.recordAdjustment")}</Button>}
-          {canRepay && <Button variant="primary" disabled={!shift} onClick={() => setMode("repay")}>{t("customers.recordRepayment")}</Button>}
+          {canManage && <Button hotkey="Alt+E" onClick={() => { onClose(); onEdit(c); }}>{t("common.edit")}</Button>}
+          <Button hotkey="Ctrl+P" onClick={() => printStatement(c.id)}><Icon name="print" className="size-4" /> {t("customers.statement")}</Button>
+          {c.balance > 0 && c.phone && <Button hotkey="Alt+W" onClick={() => void openWhatsApp(c.phone, kridiText(c, i18n.language as "ar" | "fr"))}><Icon name="whatsapp" className="size-4" /> {t("whatsapp.remind")}</Button>}
+          {loyaltyOn && canPoints && <Button hotkey="Alt+L" onClick={() => setMode("points")}><Icon name="star" className="size-4" /> {t("loyalty.adjust")}</Button>}
+          {canAdjust && <Button hotkey="Alt+A" onClick={() => setMode("adjust")}>{t("customers.recordAdjustment")}</Button>}
+          {canRepay && <Button hotkey="Alt+R" variant="primary" disabled={!shift} onClick={() => setMode("repay")}>{t("customers.recordRepayment")}</Button>}
         </>
       }
     >

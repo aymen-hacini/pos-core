@@ -27,13 +27,13 @@ import { itemOptionsMap, listOptionGroups, type OptionGroup } from "../../core/o
 import { findItemByPlu, formatWeight, getScaleConfig, parseScaleBarcode, parseWeightInput, weighedMap } from "../../core/weight";
 import { listStaff, type Staff } from "../../core/staff";
 import { INVENTORY_KEY, stockMap, stockStatus } from "../../modules/inventory";
-import { BARCODE_KEY } from "../../modules/barcode";
+import { BARCODE_KEY, normalizeBarcode } from "../../modules/barcode";
 import { SERVICES_KEY } from "../../modules/services";
 import { freeTable, listTables, seatTable, TABLES_KEY, type DiningTable } from "../../modules/tables";
 import { activeTab, closeTab, cycleTab, MAX_TABS, openTab, switchTab, TABS_KEY, updateActive } from "../../modules/tabs";
 import { cartCount, EMPTY, usePersistentTabs, type Cart, type CartLine, type Tabs } from "../carts";
 import { useScanner } from "../scanner";
-import { attempt, Button, cx, errorText, Field, Input, Modal, MoneyInput, today, useLoad, useMoney, fmtTime } from "../components/kit";
+import { attempt, Button, cx, errorText, Field, Input, Modal, MoneyInput, today, useLoad, useMoney, fmtTime, Keys } from "../components/kit";
 import { Icon } from "../components/icons";
 import { PhotoPicker } from "../components/PhotoPicker";
 import { OptionsDialog, optionsLine, type PickedOption } from "../options";
@@ -201,7 +201,16 @@ export function Checkout() {
   const canRedeem = loyalty && points !== null && !cart.redeemPoints ? redeemable(loyalty, points, totals.subtotal - cart.discount - autoDiscount) : null;
   useEffect(() => { publishDisplay({ cart, totals, adjustments: adj, lang, points, lastSale: lastSale && !cart.lines.length ? { total: lastSale.total, change: lastSale.change, points: lastSale.points } : null }); }, [cart, totals.total, adj, lang, points, lastSale]);
   const missingStaff = servicesOn && cart.lines.some((l) => l.kind === "service" && !l.staffId);
-  const lastLine = cart.lines[cart.lines.length - 1];
+  /** The line +, − and Delete act on: the one picked with Alt+arrows, else the last one added. */
+  const [picked, setPicked] = useState<string | null>(null);
+  const lastLine = cart.lines.find((l) => l.key === picked) ?? cart.lines[cart.lines.length - 1];
+  const pickLine = (d: number) => {
+    const i = lastLine ? cart.lines.indexOf(lastLine) + d : -1;
+    const l = cart.lines[i];
+    if (!l) return;
+    setPicked(l.key);
+    document.querySelector(`[data-line="${l.key}"]`)?.scrollIntoView({ block: "nearest" });
+  };
 
   const add = (item: Item, weight?: { grams: number } | { price: number }, options?: PickedOption[], serial?: string) => {
     if (weighed?.has(item.id) && !weight) { play("tap"); return setWeighing(item); }
@@ -211,6 +220,7 @@ export function Checkout() {
       if (!serial) { play("tap"); return setAskSerial(item); }
       // One line per unit sold by serial: never merged, quantity stays 1.
       if (cart.lines.some((l) => l.serial === serial)) return usePos.getState().toast("error", t("errors.serial_twice"));
+      setPicked(null);
       setLastSale(null);
       play("add");
       const key = crypto.randomUUID();
@@ -223,6 +233,7 @@ export function Checkout() {
       const groups = groupIds.map((id) => optionGroups?.find((g) => g.id === id)).filter((g): g is OptionGroup => !!g && g.choices.length > 0);
       if (groups.length) { play("tap"); return setChoosing({ item, groups }); }
     }
+    setPicked(null);
     setLastSale(null);
     play("add");
     let key = "";
@@ -263,7 +274,7 @@ export function Checkout() {
     setCart((c) => ({ ...c, lines: c.lines.map((l) => (l.kind === "service" && !l.staffId ? { ...l, staffId: s.id } : l)) }));
   };
 
-  useScanner(async (code) => {
+  const onCode = async (code: string) => {
     // Label printed by the shop's scale: PLU + weight (or price).
     const label = scale ? parseScaleBarcode(code, scale) : null;
     if (label) {
@@ -276,7 +287,24 @@ export function Checkout() {
     if (item?.active) add(item);
     else if (barcodeOn && canCatalog && !item) { play("tap"); setNewProduct(code); }
     else usePos.getState().toast("error", `${t(item ? "errors.item_unavailable" : "checkout.unknownBarcode")}: ${code}`);
-  });
+  };
+  useScanner(onCode);
+  /** Enter in the search box: a code does what a scan does (scale labels and new products too), a name adds the first match. */
+  const enterSearch = () => {
+    const q = normalizeBarcode(search);
+    if (!q) return;
+    const first = visible[0];
+    if (/^\d{6,}$/.test(q) && (!first || first.barcode === q)) void onCode(q);
+    else if (first) add(first);
+    else return;
+    setSearch("");
+  };
+  const cats = [null, ...(categories ?? []).map((c) => c.id)];
+  const goCategory = (d: number) => {
+    setSearch("");
+    setCat(cats[(cats.indexOf(cat) + d + cats.length) % cats.length]!);
+    if (document.activeElement?.hasAttribute("data-tile")) searchRef.current?.focus();
+  };
 
   const setLine = (key: string, patch: Partial<CartLine>) =>
     setCart((c) => ({ ...c, lines: c.lines.map((l) => (l.key === key ? { ...l, ...patch } : l)) }));
@@ -333,11 +361,14 @@ export function Checkout() {
     const cols = getComputedStyle(gridRef.current!).gridTemplateColumns.split(" ").length;
     const rtl = document.documentElement.dir === "rtl";
     const delta = { ArrowRight: rtl ? -1 : 1, ArrowLeft: rtl ? 1 : -1, ArrowDown: cols, ArrowUp: -cols }[e.key];
-    if (delta === undefined) return;
-    e.preventDefault();
+    if (delta === undefined || e.altKey || e.ctrlKey || e.shiftKey) return;
+    // At the end of a row, sideways leaves the grid (menu or cart).
+    if (Math.abs(delta) === 1 && Math.floor((i + delta) / cols) !== Math.floor(i / cols)) return;
     const next = tiles[i + delta];
+    if (!next && e.key !== "ArrowUp") return;
+    e.preventDefault();
     if (next) next.focus();
-    else if (e.key === "ArrowUp") searchRef.current?.focus();
+    else searchRef.current?.focus();
   };
 
   useHotkeys([
@@ -355,7 +386,15 @@ export function Checkout() {
     { keys: "+", run: () => lastLine && bumpQty(lastLine, 1), enabled: !!lastLine },
     { keys: "-", run: () => lastLine && bumpQty(lastLine, -1), enabled: !!lastLine },
     { keys: "Delete", run: () => lastLine && removeLine(lastLine.key), enabled: !!lastLine },
+    { keys: "Alt+ArrowUp", run: () => pickLine(-1) },
+    { keys: "Alt+ArrowDown", run: () => pickLine(1) },
+    { keys: "Alt+E", run: () => lastLine && setEditing(lastLine), enabled: !!lastLine },
+    { keys: "Alt+X", run: () => void closeTabAt(tabState.active), enabled: tabState.tabs.length > 1 && !cart.lines.length },
+    { keys: "PageDown", run: () => goCategory(1), inInput: true },
+    { keys: "PageUp", run: () => goCategory(-1), inInput: true },
     ...workers.slice(0, 9).map((s, i) => ({ keys: `Alt+${i + 1}`, run: () => pickStaff(s), enabled: servicesOn })),
+    // Just type: the letters land in the search box.
+    { keys: "Char", run: () => { searchRef.current?.focus(); searchRef.current?.select(); return false; }, enabled: !!shift },
   ]);
 
   if (!shift) {
@@ -404,10 +443,11 @@ export function Checkout() {
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 onKeyDown={(e) => {
-                  if (e.key === "Enter" && visible[0]) { add(visible[0]); setSearch(""); }
+                  if (e.key === "Enter" && !e.ctrlKey) { e.preventDefault(); if (!e.repeat) enterSearch(); }
                   else if (e.key === "Escape" && search) { e.stopPropagation(); setSearch(""); }
                   else if (!search && lastLine && (e.key === "+" || e.key === "-")) { e.preventDefault(); bumpQty(lastLine, e.key === "+" ? 1 : -1); }
-                  else if (e.key === "ArrowDown") { e.preventDefault(); gridRef.current?.querySelector<HTMLButtonElement>("[data-tile]")?.focus(); }
+                  else if (!search && lastLine && e.key === "Delete" && !e.ctrlKey) { e.preventDefault(); removeLine(lastLine.key); }
+                  else if (e.key === "ArrowDown" && !e.altKey && visible.length) { e.preventDefault(); gridRef.current?.querySelector<HTMLButtonElement>("[data-tile]")?.focus(); }
                 }}
               />
               <svg viewBox="0 0 24 24" className="pointer-events-none absolute inset-y-0 start-3 my-auto size-4 text-muted" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
@@ -517,8 +557,10 @@ export function Checkout() {
               return (
                 <li
                   key={l.key}
+                  data-line={l.key}
+                  onFocusCapture={() => setPicked(l.key)}
                   ref={idx === cart.lines.length - 1 ? cartEnd : undefined}
-                  className={cx("group mx-2 rounded-xl px-2 py-2", needs && "bg-amber-50", flashKey === l.key && "animate-flash")}
+                  className={cx("group mx-2 rounded-xl px-2 py-2", needs && "bg-amber-50", l === lastLine && cart.lines.length > 1 && "ring-1 ring-brand-500/40", flashKey === l.key && "animate-flash")}
                   onAnimationEnd={() => setFlashKey(null)}
                 >
                   <div className="flex items-start gap-2">
@@ -573,15 +615,15 @@ export function Checkout() {
             <div data-tour="rewards" className="flex flex-wrap items-center gap-1.5 py-1">
               {loyaltyOn && cart.customer && points !== null && (
                 cart.redeemPoints
-                  ? <button onClick={() => setCart((c) => ({ ...c, redeemPoints: undefined }))} className="rounded-full bg-amber-100 px-2.5 py-1 text-xs font-bold text-amber-900">★ {t("loyalty.using", { n: cart.redeemPoints })} ×</button>
+                  ? <button data-hotkey="Alt+L" title="Alt+L" onClick={() => setCart((c) => ({ ...c, redeemPoints: undefined }))} className="rounded-full bg-amber-100 px-2.5 py-1 text-xs font-bold text-amber-900">★ {t("loyalty.using", { n: cart.redeemPoints })} ×</button>
                   : <span className="flex items-center gap-1 rounded-full bg-white px-2.5 py-1 text-xs font-semibold ring-1 ring-line">★ <span className="num">{points}</span> {t("loyalty.pts")}
-                      {canRedeem && canRedeem.points > 0 && <button onClick={() => { play("add"); setCart((c) => ({ ...c, redeemPoints: canRedeem.points })); }} className="ms-1 rounded-full bg-amber-500 px-2 py-0.5 text-white">{t("loyalty.use", { n: canRedeem.points, amount: money(canRedeem.value) })}</button>}
+                      {canRedeem && canRedeem.points > 0 && <button data-hotkey="Alt+L" title="Alt+L" onClick={() => { play("add"); setCart((c) => ({ ...c, redeemPoints: canRedeem.points })); }} className="ms-1 rounded-full bg-amber-500 px-2 py-0.5 text-white">{t("loyalty.use", { n: canRedeem.points, amount: money(canRedeem.value) })}</button>}
                     </span>
               )}
               {promosOn && cart.lines.length > 0 && (
                 cart.coupons?.length
-                  ? <button onClick={() => setCart((c) => ({ ...c, coupons: undefined }))} className="rounded-full bg-emerald-100 px-2.5 py-1 text-xs font-bold text-emerald-900">🏷 {cart.coupons.join(", ")} ×</button>
-                  : <button data-tour="coupon" onClick={() => setCouponOpen(true)} className="rounded-full px-2.5 py-1 text-xs font-semibold text-muted ring-1 ring-line hover:bg-white">🏷 {t("promos.coupon")}</button>
+                  ? <button data-hotkey="Alt+B" title="Alt+B" onClick={() => setCart((c) => ({ ...c, coupons: undefined }))} className="rounded-full bg-emerald-100 px-2.5 py-1 text-xs font-bold text-emerald-900">🏷 {cart.coupons.join(", ")} ×</button>
+                  : <button data-tour="coupon" data-hotkey="Alt+B" title="Alt+B" onClick={() => setCouponOpen(true)} className="rounded-full px-2.5 py-1 text-xs font-semibold text-muted ring-1 ring-line hover:bg-white">🏷 {t("promos.coupon")}</button>
               )}
             </div>
           )}
@@ -599,7 +641,7 @@ export function Checkout() {
             <Button data-tour="hold" size="sm" disabled={!cart.lines.length} onClick={hold} kbd="F8">{t("checkout.hold")}</Button>
             <Button data-tour="cart-discount" size="sm" disabled={!canDiscount || !cart.lines.length} onClick={() => setDiscounting(true)} kbd="F4">{t("checkout.discount")}</Button>
             {quotesOn && <Button data-tour="save-quote" size="sm" disabled={!cart.lines.length} onClick={() => setQuoting(true)} title="Alt+D">{t("quotes.short")}</Button>}
-            <Button size="sm" variant="ghost" className="text-rose-700" disabled={!cart.lines.length} onClick={() => { play("remove"); setCart({ ...EMPTY, table: cart.table ?? null }); }}>{t("checkout.clear")}</Button>
+            <Button hotkey="Ctrl+Delete" kbd="" title="Ctrl+Delete" size="sm" variant="ghost" className="text-rose-700" disabled={!cart.lines.length} onClick={() => { play("remove"); setCart({ ...EMPTY, table: cart.table ?? null }); }}>{t("checkout.clear")}</Button>
           </div>
           <Button data-tour="pay" variant="success" size="xl" className="mt-2 w-full" disabled={!canPay} onClick={() => setPaying(true)}>
             {t("checkout.pay")}
@@ -798,8 +840,8 @@ function SaleDone({ sale }: { sale: { id: string; number: string; change: number
       )}
       {sale.points > 0 && <div className="mt-2 text-sm font-semibold text-amber-800">★ <span className="num">+{sale.points}</span> {t("loyalty.pts")}</div>}
       <div className="mt-3 flex justify-center gap-1">
-        <Button size="sm" variant="ghost" onClick={() => printSale(sale.id, { reprint: true })}>{t("common.reprint")}</Button>
-        <Button data-tour="wa-receipt" size="sm" variant="ghost" onClick={() => setWa(true)}><Icon name="whatsapp" className="size-4" /> WhatsApp</Button>
+        <Button hotkey="Ctrl+P" size="sm" variant="ghost" onClick={() => printSale(sale.id, { reprint: true })}>{t("common.reprint")}</Button>
+        <Button hotkey="Alt+W" data-tour="wa-receipt" size="sm" variant="ghost" onClick={() => setWa(true)}><Icon name="whatsapp" className="size-4" /> WhatsApp</Button>
       </div>
       {wa && <WhatsAppReceipt saleId={sale.id} phone={sale.customer?.phone ?? ""} onClose={() => setWa(false)} />}
     </div>
@@ -835,12 +877,20 @@ function LineEditor({ line, staff, canDiscount, canOverride, onClose, onSave }: 
   const [price, setPrice] = useState<number | null>(line.unitPrice);
   const [discount, setDiscount] = useState<number | null>(line.discount);
   const [staffId, setStaffId] = useState(line.staffId);
-  const max = line.qty * (price ?? 0);
+  // Weighed goods and serial numbers are one line per unit.
+  const countable = line.grams === undefined && !line.serial;
+  const [qty, setQty] = useState<number | null>(line.qty);
+  const count = Math.max(1, qty ?? line.qty);
+  const max = count * (price ?? 0);
+  const save = () => onSave({
+    ...(countable ? { qty: count, ...(line.sent ? { sent: Math.min(line.sent, count) } : {}) } : {}),
+    unitPrice: price ?? line.listPrice, discount: Math.min(discount ?? 0, max), staffId,
+  });
   return (
     <Modal
       title={i18n.language === "ar" ? line.name_ar : line.name_fr}
       onClose={onClose}
-      footer={<><Button onClick={onClose}>{t("common.cancel")}</Button><Button variant="primary" onClick={() => onSave({ unitPrice: price ?? line.listPrice, discount: Math.min(discount ?? 0, max), staffId })}>{t("common.save")}</Button></>}
+      footer={<><Button onClick={onClose}>{t("common.cancel")}</Button><Button variant="primary" onClick={save}>{t("common.save")}</Button></>}
     >
       <div className="space-y-4">
         {staff.length > 0 && (
@@ -852,9 +902,10 @@ function LineEditor({ line, staff, canDiscount, canOverride, onClose, onSave }: 
             </div>
           </Field>
         )}
-        <div className="grid grid-cols-2 gap-3">
-          <div data-tour="line-price"><Field label={t("checkout.priceOverride")}><MoneyInput value={price} onChange={setPrice} className={!canOverride ? "bg-surface" : ""} /></Field></div>
-          <div data-tour="line-discount"><Field label={t("checkout.lineDiscount")}><MoneyInput value={discount} onChange={setDiscount} /></Field></div>
+        <div className={cx("grid gap-3", countable ? "grid-cols-3" : "grid-cols-2")}>
+          {countable && <Field label={t("common.qty")}><MoneyInput autoFocus value={qty} onChange={setQty} onEnter={save} /></Field>}
+          <div data-tour="line-price"><Field label={t("checkout.priceOverride")}><MoneyInput onEnter={save} value={price} onChange={setPrice} className={!canOverride ? "bg-surface" : ""} /></Field></div>
+          <div data-tour="line-discount"><Field label={t("checkout.lineDiscount")}><MoneyInput onEnter={save} value={discount} onChange={setDiscount} /></Field></div>
         </div>
         {(!canOverride || !canDiscount) && <p className="text-xs text-muted">{t("errors.forbidden")}: {[!canOverride && t("checkout.priceOverride"), !canDiscount && t("checkout.discount")].filter(Boolean).join(", ")}</p>}
       </div>
@@ -936,6 +987,8 @@ function PayDialog({ total, customer, onClose, onPaid }: {
           {advance > 0 && (
             <button
               data-tour="use-advance"
+              data-hotkey="Alt+A"
+              title="Alt+A"
               onClick={() => {
                 play("add");
                 const list = [...payments, { method: "credit" as const, amount: advance }];
@@ -1014,19 +1067,13 @@ function PayDialog({ total, customer, onClose, onPaid }: {
   );
 }
 
-/** Registers shortcuts from inside a Modal, so they live on that Modal's layer. */
-function Keys({ bindings }: { bindings: Parameters<typeof useHotkeys>[0] }) {
-  useHotkeys(bindings);
-  return null;
-}
-
 function CouponDialog({ onClose, onCode }: { onClose: () => void; onCode: (code: string) => void }) {
   const { t } = useTranslation();
   const [code, setCode] = useState("");
   const ok = /^[A-Za-z0-9-]{3,20}$/.test(code.trim());
   return (
     <Modal title={t("promos.coupon")} onClose={onClose} footer={<><Button onClick={onClose}>{t("common.cancel")}</Button><Button variant="primary" disabled={!ok} onClick={() => onCode(code.trim().toUpperCase())}>{t("common.confirm")}</Button></>}>
-      <Field label={t("promos.couponCode")}><Input autoFocus dir="ltr" className="h-12 text-xl uppercase" value={code} onChange={(e) => setCode(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && ok) onCode(code.trim().toUpperCase()); }} /></Field>
+      <Field label={t("promos.couponCode")}><Input autoFocus dir="ltr" className="h-12 text-xl uppercase" value={code} onChange={(e) => setCode(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && ok) { e.preventDefault(); onCode(code.trim().toUpperCase()); } }} /></Field>
     </Modal>
   );
 }
@@ -1056,13 +1103,13 @@ function CustomerPicker({ onClose, onPick }: { onClose: () => void; onPick: (c: 
       ) : (
         <div className="space-y-3">
           <div className="flex gap-2">
-            <div className="flex-1" data-tour="customer-search"><Input autoFocus placeholder={t("common.search")} value={q} onChange={(e) => setQ(e.target.value)} /></div>
-            <Button data-tour="customer-new" variant="primary" onClick={() => { setCreating(true); setName(/\d/.test(q) ? "" : q); setPhone(/\d/.test(q) ? q : ""); }}>+ {t("customers.new")}</Button>
+            <div className="flex-1" data-tour="customer-search"><Input data-search autoFocus placeholder={t("common.search")} value={q} onChange={(e) => setQ(e.target.value)} /></div>
+            <Button hotkey="Alt+N|Insert" data-tour="customer-new" variant="primary" onClick={() => { setCreating(true); setName(/\d/.test(q) ? "" : q); setPhone(/\d/.test(q) ? q : ""); }}>+ {t("customers.new")}</Button>
           </div>
           <ul className="max-h-80 divide-y divide-line overflow-y-auto rounded-xl ring-1 ring-line">
             {list?.map((c) => (
               <li key={c.id}>
-                <button className="flex w-full justify-between px-3 py-2 text-start hover:bg-surface" onClick={() => { play("tap"); onPick(c); }}>
+                <button data-row className="flex w-full justify-between px-3 py-2 text-start hover:bg-surface" onClick={() => { play("tap"); onPick(c); }}>
                   <span><b>{c.name}</b> <span className="num text-sm text-muted">{c.phone}</span></span>
                   {c.balance !== 0 && <span className="num font-semibold text-rose-700">{money(c.balance)}</span>}
                 </button>
@@ -1108,7 +1155,7 @@ function DiscountDialog({ subtotal, value, onClose, onSave }: { subtotal: number
         <div className="text-sm text-muted">{t("checkout.subtotal")}: <span className="num font-semibold">{money(subtotal)}</span></div>
         <MoneyInput autoFocus value={amount} onChange={setAmount} className="h-14 text-2xl" />
         <div className="grid grid-cols-4 gap-2">
-          {[5, 10, 15, 20].map((p) => <Button key={p} onClick={() => pct(p)}>{p}%</Button>)}
+          {[5, 10, 15, 20].map((p, i) => <Button key={p} hotkey={`F${5 + i}`} onClick={() => pct(p)}>{p}%</Button>)}
         </div>
       </div>
     </Modal>
@@ -1336,7 +1383,7 @@ function QuickProduct({ barcode, onClose, onCreated }: { barcode: string; onClos
         <div className="flex gap-3">
           <PhotoPicker value={photo} onChange={setPhoto} size="sm" />
           <div className="min-w-0 flex-1 space-y-3">
-            <Field label={t("common.name")}><Input autoFocus value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => e.key === "Enter" && void save()} /></Field>
+            <Field label={t("common.name")}><Input autoFocus value={name} onChange={(e) => setName(e.target.value)} /></Field>
             <div className="grid grid-cols-2 gap-3">
               <Field label={t("common.price")}><MoneyInput value={price} onChange={setPrice} onEnter={save} /></Field>
               <Field label={t("common.category")}>

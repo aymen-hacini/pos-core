@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type ButtonHTMLAttributes, type ComponentProps, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
-import { LayerContext, useLayer } from "../shortcuts";
+import { firstIn, focusables, moveTo } from "../keynav";
+import { LayerContext, useHotkeys, useLayer } from "../shortcuts";
 import { play } from "../sound";
 import { useTranslation } from "react-i18next";
 import { isolateLtr } from "../../core/bidi";
@@ -97,10 +98,12 @@ export function Button({
   size = "md",
   className,
   kbd,
+  hotkey,
   onClick,
   children,
   ...rest
-}: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: Variant; size?: "sm" | "md" | "lg" | "xl"; kbd?: string }) {
+}: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: Variant; size?: "sm" | "md" | "lg" | "xl"; kbd?: string; /** Shortcut that presses this button while its screen or dialog is on top. Shown on the button. "Alt+N|Insert" shows Alt+N. */ hotkey?: string }) {
+  const hint = kbd ?? hotkey?.split("|")[0];
   const sizes = { sm: "h-8 px-3 text-sm", md: "h-10 px-4", lg: "h-12 px-5 text-lg", xl: "h-16 px-6 text-xl" };
   return (
     <button
@@ -112,10 +115,12 @@ export function Button({
         className,
       )}
       onClick={(e) => { play("tap"); onClick?.(e); }}
+      data-primary={variant === "primary" || variant === "success" ? "" : undefined}
+      data-hotkey={hotkey}
       {...rest}
     >
       {children}
-      {kbd && <kbd className="ms-1 hidden lg:inline-flex">{kbd}</kbd>}
+      {hint && <kbd className="ms-1 hidden lg:inline-flex">{hint}</kbd>}
     </button>
   );
 }
@@ -189,30 +194,57 @@ export function Toggle({ checked, onChange, label }: { checked: boolean; onChang
   );
 }
 
+/** Registers shortcuts from inside a Modal, so they live on that Modal's layer. */
+export function Keys({ bindings }: { bindings: Parameters<typeof useHotkeys>[0] }) {
+  useHotkeys(bindings);
+  return null;
+}
+
+/** Makes a whole table row a control: click, or arrows then Enter. */
+export function rowProps(open: () => void) {
+  return { tabIndex: 0, "data-row": "", onClick: open, className: "cursor-pointer hover:bg-surface" };
+}
+
 export function Modal({ title, onClose, children, footer, wide }: { title: string; onClose: () => void; children: ReactNode; footer?: ReactNode; wide?: boolean }) {
-  const { depth, isTop } = useLayer();
-  const closeRef = useRef(onClose);
-  closeRef.current = onClose;
+  const layer = useLayer();
+  const box = useRef<HTMLDivElement>(null);
+  // Read while rendering: autoFocus has already moved the focus by the time effects run.
+  const opener = useRef(document.activeElement);
+  const waiting = useRef<HTMLElement | null>(null);
   useEffect(() => {
     play("open");
-    const h = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && isTop()) {
-        e.preventDefault();
-        closeRef.current();
-      }
+    const el = box.current!;
+    layer.el = el;
+    if (!el.contains(document.activeElement)) {
+      const footer = focusables(el).filter((b) => !b.hasAttribute("data-close"));
+      waiting.current = footer.find((b) => b.hasAttribute("data-primary")) ?? footer[0] ?? el;
+      moveTo(waiting.current);
+    }
+    const from = opener.current;
+    return () => {
+      // Back to the button or field that opened the dialog, unless something else took the focus.
+      setTimeout(() => {
+        if (document.activeElement === document.body && from instanceof HTMLElement && from !== document.body && from.isConnected) from.focus({ preventScroll: true });
+      }, 0);
     };
-    window.addEventListener("keydown", h);
-    return () => window.removeEventListener("keydown", h);
-  }, [depth]);
+  }, [layer]);
+  useEffect(() => {
+    // Start on the first control of the body; lists still loading get it when they arrive, unless the user moved on.
+    if (!waiting.current) return;
+    const first = document.activeElement === waiting.current ? firstIn(box.current!.querySelector<HTMLElement>("[data-body]")!) : undefined;
+    if (first || document.activeElement !== waiting.current) waiting.current = null;
+    if (first) moveTo(first);
+  });
   return (
-    <LayerContext.Provider value={depth}>
+    <LayerContext.Provider value={layer}>
+      <Keys bindings={[{ keys: "Escape", run: onClose }]} />
       <div className="fixed inset-0 z-40 flex animate-fade items-center justify-center bg-ink/40 p-4 backdrop-blur-[2px]" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-        <div role="dialog" aria-modal="true" aria-label={title} className={cx("flex max-h-full w-full animate-pop flex-col rounded-[var(--radius-box)] bg-white shadow-2xl shadow-ink/20", wide ? "max-w-4xl" : "max-w-lg")}>
+        <div ref={box} role="dialog" aria-modal="true" aria-label={title} tabIndex={-1} className={cx("flex outline-none max-h-full w-full animate-pop flex-col rounded-[var(--radius-box)] bg-white shadow-2xl shadow-ink/20", wide ? "max-w-4xl" : "max-w-lg")}>
           <div className="flex items-center justify-between px-6 pt-5 pb-3">
             <h2 className="text-lg font-bold">{title}</h2>
-            <button data-tour="modal-close" className="grid size-8 place-items-center rounded-full text-xl leading-none text-muted transition-colors hover:bg-ink/5 hover:text-ink" onClick={onClose} aria-label="close">×</button>
+            <button data-tour="modal-close" data-close className="grid size-8 place-items-center rounded-full text-xl leading-none text-muted transition-colors hover:bg-ink/5 hover:text-ink" onClick={onClose} aria-label="close">×</button>
           </div>
-          <div className="min-h-0 flex-1 overflow-y-auto px-6 pb-5">{children}</div>
+          <div data-body className="min-h-0 flex-1 overflow-y-auto px-6 pb-5">{children}</div>
           {footer && <div className="flex flex-wrap justify-end gap-2 rounded-b-[var(--radius-box)] bg-surface/60 px-6 py-3">{footer}</div>}
         </div>
       </div>
@@ -313,7 +345,7 @@ export function ConfirmReason({ title, onConfirm, onClose, danger }: { title: st
       footer={
         <>
           <Button onClick={onClose}>{t("common.cancel")}</Button>
-          <Button variant={danger ? "danger" : "primary"} disabled={!reason.trim() || busy} onClick={async () => { setBusy(true); if (await onConfirm(reason)) onClose(); setBusy(false); }}>
+          <Button data-primary variant={danger ? "danger" : "primary"} disabled={!reason.trim() || busy} onClick={async () => { setBusy(true); if (await onConfirm(reason)) onClose(); setBusy(false); }}>
             {t("common.confirm")}
           </Button>
         </>

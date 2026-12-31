@@ -10,7 +10,7 @@ import { BARCODE_KEY, isValidGs1, nextInternalBarcode, normalizeBarcode } from "
 import { getServiceDuration, setServiceDuration, SERVICES_KEY } from "../../modules/services";
 import { isUnpriced } from "../../core/starter";
 import { STARTER_TYPES, StarterDialog } from "../starter";
-import { attempt, Badge, Button, cx, Field, Input, Modal, MoneyInput, Page, Select, Table, Toggle, useLoad, useMoney } from "../components/kit";
+import { attempt, Badge, Button, cx, Field, Input, Modal, MoneyInput, Page, Select, Table, Toggle, useLoad, useMoney, rowProps } from "../components/kit";
 import { Icon } from "../components/icons";
 import { PhotoPicker } from "../components/PhotoPicker";
 import { ExportButtons, exportSubtitle } from "../export";
@@ -62,7 +62,7 @@ export function Catalog() {
       title={t("catalog.title")}
       actions={
         <>
-          <Input className="w-56" placeholder={t("common.search")} value={q} onChange={(e) => setQ(e.target.value)} />
+          <Input data-search className="w-56" placeholder={t("common.search")} value={q} onChange={(e) => setQ(e.target.value)} />
           <ExportButtons disabled={!items} base={t("catalog.title")} build={() => {
             const catName = (id: string | null) => { const c = cats?.find((x) => x.id === id); return c ? (lang === "ar" ? c.name_ar : c.name_fr) : ""; };
             return {
@@ -75,11 +75,11 @@ export function Catalog() {
               }],
             };
           }} />
-          {STARTER_TYPES.has(businessType) && <Button data-tour="starter-open" onClick={() => setStarter(true)}><Icon name="download" className="size-4" /> {t("starter.button")}</Button>}
-          {barcodeOn && <Button data-tour="scan-add" onClick={() => setScanning(true)}><Icon name="scan" className="size-4" /> {t("catalog.scanAdd")}</Button>}
-          <Button data-tour="options-open" onClick={() => setShowOptions(true)}><Icon name="options" className="size-4" /> {t("options.title")}</Button>
-          <Button onClick={() => setEditCat({})}><Icon name="plus" className="size-4" /> {t("catalog.newCategory")}</Button>
-          <Button data-tour="item-add" variant="primary" onClick={() => setEditItem({ category_id: cat !== "all" && cat !== "none" ? cat : null, kind: "service", price: 0 })}><Icon name="plus" className="size-4" /> {t("catalog.newItem")}</Button>
+          {STARTER_TYPES.has(businessType) && <Button hotkey="Alt+L" data-tour="starter-open" onClick={() => setStarter(true)}><Icon name="download" className="size-4" /> {t("starter.button")}</Button>}
+          {barcodeOn && <Button hotkey="Alt+S" data-tour="scan-add" onClick={() => setScanning(true)}><Icon name="scan" className="size-4" /> {t("catalog.scanAdd")}</Button>}
+          <Button hotkey="Alt+O" data-tour="options-open" onClick={() => setShowOptions(true)}><Icon name="options" className="size-4" /> {t("options.title")}</Button>
+          <Button hotkey="Alt+C" onClick={() => setEditCat({})}><Icon name="plus" className="size-4" /> {t("catalog.newCategory")}</Button>
+          <Button hotkey="Alt+N|Insert" data-tour="item-add" variant="primary" onClick={() => setEditItem({ category_id: cat !== "all" && cat !== "none" ? cat : null, kind: "service", price: 0 })}><Icon name="plus" className="size-4" /> {t("catalog.newItem")}</Button>
         </>
       }
     >
@@ -89,7 +89,7 @@ export function Catalog() {
           {cats?.map((c) => (
             <div key={c.id} className="group flex items-center gap-1">
               <CatButton active={cat === c.id} onClick={() => setCat(c.id)} label={lang === "ar" ? c.name_ar : c.name_fr} color={c.color} />
-              <button className="invisible rounded px-1 text-muted group-hover:visible" onClick={() => setEditCat(c)}><Icon name="edit" className="size-4" /></button>
+              <button aria-label={`${t("common.edit")} · ${lang === "ar" ? c.name_ar : c.name_fr}`} className="rounded px-1 text-muted opacity-0 group-hover:opacity-100 focus:opacity-100" onClick={() => setEditCat(c)}><Icon name="edit" className="size-4" /></button>
             </div>
           ))}
           <CatButton active={cat === "none"} onClick={() => setCat("none")} label={t("catalog.noCategory")} />
@@ -103,7 +103,7 @@ export function Catalog() {
           )}
           <Table tour="items-table" head={[t("common.name"), t("catalog.kind"), t("common.category"), ...(barcodeOn ? [t("catalog.barcode")] : []), t("common.price"), t("common.status")]}>
             {shown.slice(0, limit).map((i) => (
-              <tr key={i.id} className="cursor-pointer hover:bg-surface" onClick={() => setEditItem(i)}>
+              <tr key={i.id} {...rowProps(() => setEditItem(i))}>
                 <td className="px-3 py-2 font-semibold">
                   <span className="flex items-center gap-2.5">
                     {photos?.get(i.id)
@@ -268,10 +268,10 @@ function ItemEditor({ value, categories, groups, variantCount, onVariants, onClo
                     value={v.barcode}
                     onChange={(e) => set("barcode", e.target.value)}
                     // A scanner ends with Enter: keep it from submitting anything.
-                    onKeyDown={(e) => { if (e.key === "Enter") e.preventDefault(); }}
+                    data-scan
                   />
                   {barcodeOn && !v.barcode && (
-                    <Button size="sm" className="h-11" title={t("catalog.generateHint")} onClick={async () => set("barcode", await nextInternalBarcode(ctx().db))}>{t("catalog.generate")}</Button>
+                    <Button hotkey="Alt+G" size="sm" className="h-11" title={t("catalog.generateHint")} onClick={async () => set("barcode", await nextInternalBarcode(ctx().db))}>{t("catalog.generate")}</Button>
                   )}
                 </div>
               </Field>
@@ -359,7 +359,7 @@ function ScanDialog({ onClose, onCode }: { onClose: () => void; onCode: (code: s
         </span>
         <p className="max-w-xs text-muted">{t("catalog.scanHint")}</p>
         <div className="flex w-full max-w-xs gap-2">
-          <Input dir="ltr" className="num flex-1" placeholder={t("catalog.typeCode")} value={code} onChange={(e) => setCode(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && code.trim()) onCode(code); }} />
+          <Input dir="ltr" className="num flex-1" placeholder={t("catalog.typeCode")} value={code} onChange={(e) => setCode(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && code.trim()) { e.preventDefault(); onCode(normalizeBarcode(code)); } }} />
           <Button variant="primary" disabled={!code.trim()} onClick={() => onCode(code)}>{t("common.confirm")}</Button>
         </div>
       </div>

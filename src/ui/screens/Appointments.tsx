@@ -68,10 +68,10 @@ export function Appointments() {
   }, [day, appts === undefined]);
 
   useHotkeys([
-    { keys: "ArrowLeft", run: () => setDay((d) => shiftDay(d, document.documentElement.dir === "rtl" ? 1 : -1)) },
-    { keys: "ArrowRight", run: () => setDay((d) => shiftDay(d, document.documentElement.dir === "rtl" ? -1 : 1)) },
+    { keys: "PageUp", run: () => setDay((d) => shiftDay(d, -1)) },
+    { keys: "PageDown", run: () => setDay((d) => shiftDay(d, 1)) },
     { keys: "t", run: () => setDay(today) },
-    { keys: "n|F2", run: () => setEdit({ start_at: `${day}T${day === today ? String(Math.min(20, now.getHours() + 1)).padStart(2, "0") : "10"}:00`, duration_min: 30 }) },
+    { keys: "n|F2|Alt+N|Insert", run: () => setEdit({ start_at: `${day}T${day === today ? String(Math.min(20, now.getHours() + 1)).padStart(2, "0") : "10"}:00`, duration_min: 30 }) },
   ]);
 
   const dateLabel = new Date(`${day}T12:00`).toLocaleDateString(lang === "ar" ? "ar-DZ" : "fr-DZ", { weekday: "long", day: "numeric", month: "long" });
@@ -265,7 +265,7 @@ function BookingActions({ appt, queueOn, staff, items, onClose, onEdit, onDone }
     <Modal
       title={appt.customer_name}
       onClose={onClose}
-      footer={appt.status === "booked" ? <Button variant="ghost" className="me-auto" onClick={onEdit}><Icon name="edit" className="size-4" /> {t("appointments.move")}</Button> : undefined}
+      footer={appt.status === "booked" ? <Button hotkey="Alt+E" variant="ghost" className="me-auto" onClick={onEdit}><Icon name="edit" className="size-4" /> {t("appointments.move")}</Button> : undefined}
     >
       <dl className="mb-4 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-sm">
         <dt className="text-muted">{t("appointments.time")}</dt><dd className="num font-semibold">{appt.start_at.slice(11)} → {addMinutes(appt.start_at, appt.duration_min).slice(11)}</dd>

@@ -1,6 +1,6 @@
 import { useContext, useEffect, useRef } from "react";
 import { normalizeBarcode } from "../modules/barcode";
-import { LayerContext, topLayer } from "./shortcuts";
+import { isTopLayer, LayerContext } from "./shortcuts";
 
 /**
  * USB and Bluetooth barcode scanners act as a keyboard: they type the code very
@@ -21,7 +21,7 @@ export function useScanner(onScan: (code: string) => void, enabled = true) {
     const h = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement;
       if (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.tagName === "SELECT") return;
-      if (layer !== topLayer() || e.ctrlKey || e.altKey || e.metaKey) return;
+      if (!isTopLayer(layer) || e.ctrlKey || e.altKey || e.metaKey) return;
       const now = Date.now();
       if (now - buf.current.last > 60) buf.current.text = "";
       buf.current.last = now;

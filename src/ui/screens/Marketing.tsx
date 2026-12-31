@@ -10,7 +10,7 @@ import {
 import { campaignTargets, fillMessage, markSent, type Audience } from "../../modules/promotions/campaigns";
 import { isLive, type Promo, type PromoKind, type PromoRule, type Target } from "../../modules/promotions/engine";
 import { promoIdeas, resolveIdea } from "../../modules/promotions/ideas";
-import { attempt, Badge, Button, Card, cx, daysAgo, Field, Input, Modal, MoneyInput, Page, Table, today, Toggle, useLoad, useMoney } from "../components/kit";
+import { attempt, Badge, Button, Card, cx, daysAgo, Field, Input, Modal, MoneyInput, Page, Table, today, Toggle, useLoad, useMoney, rowProps } from "../components/kit";
 import { Icon } from "../components/icons";
 import { openWhatsApp } from "../external";
 import { openDisplay } from "../display";
@@ -76,13 +76,13 @@ function Offers() {
           ))}
         </div>
       </Card>
-      <Card title={t("promos.title")} actions={<Button size="sm" variant="primary" onClick={() => setEdit({ name_fr: "", name_ar: "", kind: "percent", rule: { value: 10 } })}><Icon name="plus" className="size-4" /> {t("promos.new")}</Button>}>
+      <Card title={t("promos.title")} actions={<Button hotkey="Alt+N|Insert" size="sm" variant="primary" onClick={() => setEdit({ name_fr: "", name_ar: "", kind: "percent", rule: { value: 10 } })}><Icon name="plus" className="size-4" /> {t("promos.new")}</Button>}>
         <Table tour="promo-list" head={[t("common.name"), t("promos.kindLabel"), t("promos.when"), t("promos.used30"), t("common.status"), ""]} empty={t("promos.empty")}>
           {(promos ?? []).map((p) => {
             const st = stats?.find((s) => s.promo_id === p.id);
             const live = isLive(p, new Date());
             return (
-              <tr key={p.id} className="cursor-pointer hover:bg-surface" onClick={() => setEdit({ ...p, active: !!p.active })}>
+              <tr key={p.id} {...rowProps(() => setEdit({ ...p, active: !!p.active }))}>
                 <td className="px-3 py-2 font-semibold">{name(p)}{p.code && <span className="num ms-2 rounded bg-surface px-1.5 text-xs" dir="ltr">{p.code}</span>}</td>
                 <td className="px-3 py-2 text-sm">{t(`promos.kind.${p.kind}`)}</td>
                 <td className="px-3 py-2 text-sm text-muted">{whenText(p, t)}</td>
@@ -374,7 +374,7 @@ function DisplaySettings() {
         }}><Icon name="display" className="size-5" /> {t("display.open")}</Button>
         <ul className="mt-4 list-disc space-y-1 ps-5 text-sm text-muted"><li>{t("display.shows1")}</li><li>{t("display.shows2")}</li><li>{t("display.shows3")}</li></ul>
       </Card>
-      <Card title={t("display.slides")} actions={<Button size="sm" variant="primary" onClick={() => setEdit({ text_fr: "", text_ar: "", image: null })}><Icon name="plus" className="size-4" /> {t("display.addSlide")}</Button>}>
+      <Card title={t("display.slides")} actions={<Button hotkey="Alt+N|Insert" size="sm" variant="primary" onClick={() => setEdit({ text_fr: "", text_ar: "", image: null })}><Icon name="plus" className="size-4" /> {t("display.addSlide")}</Button>}>
         {!slides?.length && <p className="py-6 text-center text-muted">{t("display.noSlides")}</p>}
         <div className="grid grid-cols-2 gap-3 xl:grid-cols-3">
           {(slides ?? []).map((s) => (

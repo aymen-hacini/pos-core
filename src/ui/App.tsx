@@ -16,7 +16,9 @@ import { setPreviewHandler } from "../printing/printer";
 import { Button, cx, errorText, Modal, Toasts } from "./components/kit";
 import { Icon } from "./components/icons";
 import { Guide, ShortcutSheet } from "./screens/Guide";
-import { useHotkeys } from "./shortcuts";
+import { installKeyboard, topLayer, topScope, useHotkeys } from "./shortcuts";
+import { CommandBox } from "./commands";
+import { commandsIn, type Command } from "./keynav";
 import { onSoundChange, play, setSoundEnabled, soundEnabled } from "./sound";
 import { TourOverlay } from "./tour/Tour";
 import { Audit } from "./screens/Audit";
@@ -86,6 +88,7 @@ export function App() {
   const shop = usePos((s) => s.shop);
   const user = usePos((s) => s.user);
   const [preview, setPreview] = useState<string | null>(null);
+  useEffect(installKeyboard, []);
   useCloudSync(ready && !!shop);
   useDisplayFeed(ready && !!shop);
 
@@ -225,7 +228,7 @@ function NavButton({ screen, index }: { screen: Screen; index?: number }) {
       ref={ref}
       data-tour={`nav-${screen}`}
       onClick={() => { play("tap"); usePos.getState().go(screen); }}
-      title={index !== undefined ? `Ctrl+${index + 1}` : undefined}
+      title={index !== undefined && index < 10 ? `Ctrl+${(index + 1) % 10}` : undefined}
       className={cx(
         "relative flex w-full shrink-0 flex-col items-center gap-1 rounded-xl px-1 py-2 text-[11px] font-semibold transition-colors",
         active ? "bg-white/10 text-white" : "text-slate-400 hover:bg-white/5 hover:text-slate-200",
@@ -261,12 +264,18 @@ function Shell() {
   const demo = usePos((s) => s.demo);
   const allowed = useAllowedScreens();
   const [help, setHelp] = useState(false);
+  const [commands, setCommands] = useState<{ list: Command[]; dialog: boolean } | null>(null);
+  const goBy = (d: number) => usePos.getState().go(allowed[(allowed.indexOf(screen) + d + allowed.length) % allowed.length]!);
   const [sound, setSound] = useState(soundEnabled());
   useEffect(() => onSoundChange(setSound), []);
 
   useHotkeys([
-    ...allowed.map((s, i) => ({ keys: `Mod+${i + 1}`, run: () => usePos.getState().go(s) })),
-    { keys: "F1", run: () => setHelp(true) },
+    ...allowed.slice(0, 10).map((s, i) => ({ keys: `Mod+${(i + 1) % 10}`, run: () => usePos.getState().go(s) })),
+    { keys: "Mod+PageDown", run: () => goBy(1) },
+    { keys: "Mod+PageUp", run: () => goBy(-1) },
+    { keys: "F1", run: () => setHelp(true), anywhere: !help },
+    // The buttons are read before the box opens, from whatever is on top.
+    { keys: "Mod+k", run: () => { if (!commands) setCommands({ list: commandsIn(topScope()), dialog: topLayer() > 0 }); }, anywhere: true },
     { keys: "Mod+m", run: () => setSoundEnabled(!soundEnabled()) },
     { keys: "Mod+l", run: () => usePos.getState().logout() },
   ]);
@@ -281,6 +290,7 @@ function Shell() {
           <NavButton screen="guide" />
         </div>
         <div className="shrink-0 space-y-0.5 border-t border-white/10 px-2 py-1.5">
+          <SideIcon icon="search" label="Ctrl+K" title={t("commands.title")} onClick={() => setCommands({ list: commandsIn(topScope()), dialog: false })} />
           <SideIcon tour="nav-shortcuts" icon="keyboard" label={t("shortcuts.short")} onClick={() => setHelp(true)} />
           <SideIcon tour="nav-sound" icon={sound ? "sound" : "mute"} label={sound ? t("sound.on") : t("sound.off")} onClick={() => setSoundEnabled(!sound)} />
           <SideIcon icon="lock" label={user.name} onClick={() => usePos.getState().logout()} title={t("nav.lock")} />
@@ -288,7 +298,7 @@ function Shell() {
       </nav>
       <main className="flex min-w-0 flex-1 flex-col">
         {demo && <div className="bg-brass-soft px-4 py-1 text-center text-xs text-brass">{t("app.demo")}</div>}
-        <div key={screen} className="min-h-0 flex-1 animate-fade">
+        <div key={screen} data-screen={screen} className="min-h-0 flex-1 animate-fade">
           <ScreenBoundary>
             {screen === "checkout" && <Checkout />}
             {screen === "tables" && <Tables />}
@@ -314,6 +324,13 @@ function Shell() {
           </ScreenBoundary>
         </div>
       </main>
+      {commands && (
+        <CommandBox
+          commands={commands.list}
+          screens={commands.dialog ? [] : [...allowed, "guide" as const]}
+          onClose={() => setCommands(null)}
+        />
+      )}
       {help && (
         <Modal wide title={t("shortcuts.title")} onClose={() => setHelp(false)}>
           <ShortcutSheet />

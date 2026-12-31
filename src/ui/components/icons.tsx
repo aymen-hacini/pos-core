@@ -28,6 +28,7 @@ const paths: Record<string, string> = {
   keyboard: "M3 6h18v12H3zM7 10h.01M11 10h.01M15 10h.01M7 14h10",
   print: "M7 9V3h10v6M7 17H4v-7h16v7h-3M7 14h10v7H7z",
   undo: "M9 14 4 9l5-5M4 9h11a5 5 0 0 1 0 10h-3",
+  search: "M11 18a7 7 0 1 0 0-14a7 7 0 0 0 0 14M20 20l-4-4",
   plus: "M12 5v14M5 12h14",
   download: "M12 4v11M7 10l5 5 5-5M5 20h14",
   minus: "M5 12h14",
