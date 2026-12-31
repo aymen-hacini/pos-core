@@ -11,7 +11,6 @@ import { EMPTY, type Cart } from "../carts";
 import { attempt, Badge, Button, cx, Field, fmtDateTime, Input, Modal, MoneyInput, Page, Select, today, useLoad, useMoney } from "../components/kit";
 import { Icon } from "../components/icons";
 import { printRepairSlip } from "../print";
-import { useHotkeys } from "../shortcuts";
 import { play } from "../sound";
 import { actor, ctx, usePos } from "../store";
 
@@ -42,7 +41,6 @@ export function Repairs() {
   const [list, reload] = useLoad(() => listRepairs(ctx(), { open: !showClosed && !q.trim(), search: q }), [q, showClosed]);
   const [adding, setAdding] = useState(false);
   const [open, setOpen] = useState<string | null>(null);
-  useHotkeys([{ keys: "F2|Insert", run: () => setAdding(true) }]);
   const tickets = list ?? [];
   const late = (r: RepairTicket) => r.promised_on !== null && r.promised_on < today() && OPEN_STATUSES.includes(r.status);
 
@@ -50,9 +48,9 @@ export function Repairs() {
     <Page
       title={t("repairs.title")}
       actions={<>
-        <Input className="w-64" placeholder={t("repairs.search")} value={q} onChange={(e) => setQ(e.target.value)} />
-        <Button onClick={() => setShowClosed((v) => !v)}>{showClosed ? t("repairs.board") : t("repairs.history")}</Button>
-        <Button data-tour="repair-add" variant="primary" kbd="F2" onClick={() => setAdding(true)}><Icon name="plus" className="size-4" /> {t("repairs.new")}</Button>
+        <Input data-search className="w-64" placeholder={t("repairs.search")} value={q} onChange={(e) => setQ(e.target.value)} />
+        <Button hotkey="Alt+H" onClick={() => setShowClosed((v) => !v)}>{showClosed ? t("repairs.board") : t("repairs.history")}</Button>
+        <Button data-tour="repair-add" variant="primary" hotkey="Alt+N|Insert|F2" onClick={() => setAdding(true)}><Icon name="plus" className="size-4" /> {t("repairs.new")}</Button>
       </>}
     >
       {showClosed || q.trim() ? (
@@ -135,7 +133,7 @@ function NewRepairDialog({ onClose, onCreated }: { onClose: () => void; onCreate
         </div>
         <div className="grid grid-cols-2 gap-3">
           <Field label={t("repairs.device")}><Input placeholder={t("repairs.devicePlaceholder")} value={v.device} onChange={(e) => set("device", e.target.value)} /></Field>
-          <Field label={t("repairs.serial")}><Input dir="ltr" className="num" value={v.serial} onChange={(e) => set("serial", e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") e.preventDefault(); }} /></Field>
+          <Field label={t("repairs.serial")}><Input dir="ltr" className="num" value={v.serial} onChange={(e) => set("serial", e.target.value)} data-scan /></Field>
         </div>
         <Field label={t("repairs.problem")}><textarea rows={2} className="w-full rounded-[var(--radius-ctl)] border border-line px-3 py-2 outline-none focus:border-brand-500 focus:ring-4 focus:ring-brand-100" value={v.problem} onChange={(e) => set("problem", e.target.value)} /></Field>
         <Field label={t("repairs.accessories")}><Input placeholder={t("repairs.accessoriesPlaceholder")} value={v.accessories} onChange={(e) => set("accessories", e.target.value)} /></Field>
@@ -203,9 +201,9 @@ function RepairModal({ id, onClose, onChanged }: { id: string; onClose: () => vo
         onClose={onClose}
         footer={<>
           {!closed && <Button variant="ghost" className="me-auto text-rose-600" onClick={() => setCancelling(true)}>{t("repairs.cancel")}</Button>}
-          <Button onClick={() => void printRepairSlip(r.id)}><Icon name="print" className="size-4" /> {t("repairs.printSlip")}</Button>
+          <Button hotkey="Ctrl+P" onClick={() => void printRepairSlip(r.id)}><Icon name="print" className="size-4" /> {t("repairs.printSlip")}</Button>
           {lines && !closed && <Button onClick={async () => { if (await attempt(() => setRepairLines(ctx(), actor(), r.id, lines), t("common.saved"))) { setLines(null); changed(); } }}>{t("common.save")}</Button>}
-          {!closed && <Button data-tour="repair-charge" variant="primary" disabled={shown.length === 0} onClick={() => void charge(r)}>{t("repairs.charge")} · {money(total)}</Button>}
+          {!closed && <Button hotkey="F12" data-tour="repair-charge" variant="primary" disabled={shown.length === 0} onClick={() => void charge(r)}>{t("repairs.charge")} · {money(total)}</Button>}
         </>}
       >
         <div className="grid gap-5 md:grid-cols-[1.2fr_1fr]">
@@ -265,7 +263,7 @@ function RepairModal({ id, onClose, onChanged }: { id: string; onClose: () => vo
               </ul>
               {!closed && (
                 <div className="relative mt-2">
-                  <Input placeholder={t("repairs.addWork")} value={pick} onChange={(e) => setPick(e.target.value)} />
+                  <Input placeholder={t("repairs.addWork")} value={pick} onChange={(e) => setPick(e.target.value)} onKeyDown={(e) => { const it = matches[0]; if (e.key === "Enter" && it) { e.preventDefault(); setLines([...shown, { itemId: it.id, qty: 1, price: it.price }]); setPick(""); play("add"); } }} />
                   {matches.length > 0 && (
                     <ul className="absolute inset-x-0 top-full z-10 mt-1 overflow-hidden rounded-xl bg-white shadow-lg ring-1 ring-line">
                       {matches.map((it: Item) => (

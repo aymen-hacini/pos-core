@@ -76,7 +76,7 @@ export function Queue() {
     usePos.getState().go("checkout");
   };
 
-  useHotkeys([{ keys: "F2|Insert", run: () => setAdding(true) }]);
+  useHotkeys([{ keys: "F2|Alt+N|Insert", run: () => setAdding(true) }]);
 
   const upcoming = (appts ?? []).filter((a) => a.status === "booked");
 
@@ -91,7 +91,7 @@ export function Queue() {
           <section data-tour="queue-staff">
             <h2 className="mb-2 text-sm font-bold text-muted">{t("queue.serving")}</h2>
             <div className="grid gap-3 md:grid-cols-2 2xl:grid-cols-3">
-              {workers.map((s) => {
+              {workers.map((s, i) => {
                 const cur = serving.find((x) => x.staff_id === s.id);
                 const mins = cur?.started_at ? Math.max(0, Math.floor((now - Date.parse(cur.started_at)) / 60_000)) : 0;
                 const planned = cur ? ticketMinutes(cur.item_ids, durations ?? new Map()) : 0;
@@ -118,11 +118,11 @@ export function Queue() {
                         </div>
                         <div className="flex shrink-0 gap-1">
                           <Button size="sm" variant="ghost" title={t("queue.backToWaiting")} onClick={async () => { if (await attempt(() => backToWaiting(ctx(), actor(), cur.id))) refresh(); }}><Icon name="undo" className="size-4" /></Button>
-                          <Button size="sm" variant="success" onClick={() => void charge(cur)}>{t("queue.charge")}</Button>
+                          <Button hotkey={i < 9 ? `Alt+${i + 1}` : undefined} size="sm" variant="success" onClick={() => void charge(cur)}>{t("queue.charge")}</Button>
                         </div>
                       </div>
                     ) : (
-                      <Button size="sm" className="mt-3 w-full" disabled={!waiting.some((x) => !x.staff_id || x.staff_id === s.id)} onClick={() => callNext(s)}>
+                      <Button hotkey={i < 9 ? `Alt+${i + 1}` : undefined} size="sm" className="mt-3 w-full" disabled={!waiting.some((x) => !x.staff_id || x.staff_id === s.id)} onClick={() => callNext(s)}>
                         {t("queue.callNext")}
                       </Button>
                     )}
@@ -284,8 +284,8 @@ function AddTicket({ staff, items, estimate, onClose, onAdded }: {
     >
       <div className="space-y-4">
         <div className="grid grid-cols-2 gap-3">
-          <Field label={`${t("common.name")} (${t("common.optional")})`}><Input autoFocus value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => e.key === "Enter" && void save()} /></Field>
-          <Field label={`${t("common.phone")} (${t("common.optional")})`}><Input dir="ltr" inputMode="tel" value={phone} onChange={(e) => setPhone(e.target.value)} onKeyDown={(e) => e.key === "Enter" && void save()} /></Field>
+          <Field label={`${t("common.name")} (${t("common.optional")})`}><Input autoFocus value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); void save(); } }} /></Field>
+          <Field label={`${t("common.phone")} (${t("common.optional")})`}><Input dir="ltr" inputMode="tel" value={phone} onChange={(e) => setPhone(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); void save(); } }} /></Field>
         </div>
         {staff.length > 0 && (
           <Field label={t("queue.preferred")}>

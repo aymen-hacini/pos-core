@@ -1,10 +1,10 @@
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
 import { isolateNumbers } from "../core/bidi";
 import { itemName, type Item } from "../core/catalog";
 import { deleteOptionGroup, saveOptionGroup, type OptionGroup, type OptionGroupInput } from "../core/options";
-import { attempt, Badge, Button, cx, Field, Input, Modal, MoneyInput, useMoney } from "./components/kit";
+import { attempt, Badge, Button, cx, Field, Input, Modal, MoneyInput, useMoney, Keys } from "./components/kit";
 import { Icon } from "./components/icons";
 import { play } from "./sound";
 import { actor, ctx } from "./store";
@@ -56,20 +56,23 @@ export function OptionsDialog({ item, groups, onClose, onPicked }: {
     if (missing.length) return;
     onPicked(chosen.map((c) => ({ id: c.id, name_ar: c.name_ar, name_fr: c.name_fr, price: c.price })));
   };
-  const submitRef = useRef(submit);
-  submitRef.current = submit;
-  useEffect(() => {
-    // Enter adds the item, wherever the focus is (a focused choice must not toggle again).
-    const h = (e: KeyboardEvent) => { if (e.key === "Enter") { e.preventDefault(); e.stopPropagation(); submitRef.current(); } };
-    window.addEventListener("keydown", h, true);
-    return () => window.removeEventListener("keydown", h, true);
-  }, []);
+  const choices = groups.flatMap((g) => g.choices.map((c) => ({ g, id: c.id })));
+  /** Enter adds the item, wherever the focus is; while a required choice is missing it picks the one in focus. */
+  const enter = (e: KeyboardEvent) => {
+    const onChoice = (e.target as HTMLElement).closest("[data-choice]");
+    if (missing.length ? true : !onChoice && (e.target as HTMLElement).tagName === "BUTTON") return false;
+    submit();
+  };
   return (
     <Modal
       title={itemName(item, lang)}
       onClose={onClose}
       footer={<><Button onClick={onClose}>{t("common.cancel")}</Button><Button variant="primary" kbd="↵" disabled={missing.length > 0} onClick={submit}>{t("options.add")} · {money(total)}</Button></>}
     >
+      <Keys bindings={[
+        { keys: "Enter", inInput: true, run: enter },
+        ...choices.slice(0, 9).map((c, i) => ({ keys: String(i + 1), run: () => toggle(c.g, c.id) })),
+      ]} />
       <form data-tour="options-dialog" className="space-y-4" onSubmit={(e) => { e.preventDefault(); submit(); }}>
         {groups.map((g) => {
           const n = g.choices.filter((c) => picked.has(c.id)).length;
@@ -88,6 +91,7 @@ export function OptionsDialog({ item, groups, onClose, onPicked }: {
                       key={c.id}
                       type="button"
                       aria-pressed={on}
+                      data-choice
                       onClick={() => toggle(g, c.id)}
                       className={cx(
                         "flex min-h-14 flex-col items-start justify-center rounded-xl border px-3 py-2 text-start transition-colors",
@@ -97,6 +101,7 @@ export function OptionsDialog({ item, groups, onClose, onPicked }: {
                       <span className="flex w-full items-center gap-1.5 font-semibold">
                         {on && <Icon name="check" className="size-4 shrink-0 text-brand-700" />}
                         <span className="truncate">{itemName(c, lang)}</span>
+                        {choices.findIndex((x) => x.id === c.id) < 9 && <kbd className="ms-auto hidden lg:inline-flex">{choices.findIndex((x) => x.id === c.id) + 1}</kbd>}
                       </span>
                       {c.price > 0 && <span className="num text-xs text-muted">+{money(c.price)}</span>}
                     </button>

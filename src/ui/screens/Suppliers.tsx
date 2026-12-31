@@ -6,7 +6,7 @@ import { findItemByBarcode, itemName, listItems, type Item } from "../../core/ca
 import {
   addDays, deleteSupplier, listSuppliers, paySupplier, receivePurchase, saveSupplier, supplierDebts, supplierLedger, type Supplier, type UnpaidDelivery,
 } from "../../modules/suppliers";
-import { attempt, Badge, Button, Card, cx, Field, fmtDateTime, Input, Modal, MoneyInput, Page, Select, Stat, Table, today, useLoad, useMoney } from "../components/kit";
+import { attempt, Badge, Button, Card, cx, Field, fmtDateTime, Input, Modal, MoneyInput, Page, Select, Stat, Table, today, useLoad, useMoney, rowProps } from "../components/kit";
 import { openWhatsApp } from "../external";
 import { fmtDay } from "../serials";
 import { closeSupplierOrder, listSupplierOrders } from "../../modules/inventory/reorder";
@@ -35,7 +35,7 @@ export function Suppliers() {
     <Page
       title={t("suppliers.title")}
       actions={<>
-        <Input className="w-56" placeholder={t("common.search")} value={q} onChange={(e) => setQ(e.target.value)} />
+        <Input data-search className="w-56" placeholder={t("common.search")} value={q} onChange={(e) => setQ(e.target.value)} />
         <ExportButtons disabled={!list} base={t("suppliers.title")} build={() => ({
           title: t("suppliers.title"), dir: i18n.language === "ar" ? "rtl" : "ltr", subtitle: exportSubtitle(),
           tables: [{
@@ -44,7 +44,7 @@ export function Suppliers() {
             total: ["", "", "", owed],
           }],
         })} />
-        {canManage && <Button data-tour="supplier-add" variant="primary" onClick={() => setEdit({})}><Icon name="plus" className="size-4" /> {t("suppliers.new")}</Button>}
+        {canManage && <Button hotkey="Alt+N|Insert" data-tour="supplier-add" variant="primary" onClick={() => setEdit({})}><Icon name="plus" className="size-4" /> {t("suppliers.new")}</Button>}
       </>}
     >
       <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
@@ -57,7 +57,7 @@ export function Suppliers() {
         <Card tour="debts" title={t("debts.title")} className="mb-4">
           <Table head={[t("suppliers.title"), t("suppliers.delivery"), t("common.date"), t("debts.dueOn"), t("debts.unpaid"), ""]}>
             {debts.deliveries.slice(0, 8).map((d) => (
-              <tr key={`${d.supplier_id}-${d.purchase_id ?? d.date}`} className="cursor-pointer hover:bg-surface" onClick={() => { const sup = list?.find((x) => x.id === d.supplier_id); if (sup) setOpen(sup); }}>
+              <tr key={`${d.supplier_id}-${d.purchase_id ?? d.date}`} {...rowProps(() => { const sup = list?.find((x) => x.id === d.supplier_id); if (sup) setOpen(sup); })}>
                 <td className="px-3 py-2 font-semibold">{d.supplier_name}</td>
                 <td className="num px-3 py-2">{d.number ? `BR ${d.number}` : "—"}{d.reference ? ` · ${d.reference}` : ""}</td>
                 <td className="px-3 py-2 text-muted">{fmtDay(d.date, i18n.language as "ar" | "fr")}</td>
@@ -74,7 +74,7 @@ export function Suppliers() {
       )}
       <Table tour="suppliers-table" head={[t("common.name"), t("common.phone"), t("suppliers.lastDelivery"), t("suppliers.owed"), ""]} empty={t("suppliers.empty")}>
         {(list ?? []).map((s) => (
-          <tr key={s.id} className="cursor-pointer hover:bg-surface" onClick={() => setOpen(s)}>
+          <tr key={s.id} {...rowProps(() => setOpen(s))}>
             <td className="px-3 py-2 font-semibold">{s.name}</td>
             <td className="num px-3 py-2">{s.phone || "—"}</td>
             <td className="px-3 py-2 text-muted">{s.last_purchase_at ? fmtDateTime(s.last_purchase_at) : "—"}</td>
@@ -176,10 +176,10 @@ function SupplierAccount({ supplier, canManage, onClose, onEdit, onReceive, onCh
       title={supplier.name}
       onClose={onClose}
       footer={canManage ? <>
-        <Button variant="ghost" className="me-auto" onClick={onEdit}><Icon name="edit" className="size-4" /> {t("common.edit")}</Button>
-        <Button data-tour="supplier-whatsapp" onClick={notify}><Icon name="whatsapp" className="size-4" /> {justPaid ? t("debts.notifyPaid") : "WhatsApp"}</Button>
-        <Button onClick={() => setPaying(true)} disabled={balance <= 0}>{t("suppliers.pay")}</Button>
-        <Button variant="primary" onClick={onReceive}>{t("suppliers.receive")}</Button>
+        <Button hotkey="Alt+E" variant="ghost" className="me-auto" onClick={onEdit}><Icon name="edit" className="size-4" /> {t("common.edit")}</Button>
+        <Button hotkey="Alt+W" data-tour="supplier-whatsapp" onClick={notify}><Icon name="whatsapp" className="size-4" /> {justPaid ? t("debts.notifyPaid") : "WhatsApp"}</Button>
+        <Button hotkey="Alt+R" onClick={() => setPaying(true)} disabled={balance <= 0}>{t("suppliers.pay")}</Button>
+        <Button hotkey="Alt+N|Insert" variant="primary" onClick={onReceive}>{t("suppliers.receive")}</Button>
       </> : undefined}
     >
       <div className="mb-4 flex items-center justify-between rounded-2xl bg-surface p-4">
@@ -298,7 +298,7 @@ function ReceiveDialog({ supplier, onClose, onDone }: { supplier: Supplier; onCl
         <div className="grid grid-cols-[1fr_200px] gap-3">
           <div className="relative">
             <Field label={t("suppliers.addProduct")} hint={t("suppliers.scanHint")}>
-              <Input autoFocus value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && matches[0]) add(matches[0]); }} placeholder={t("common.search")} />
+              <Input autoFocus value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && matches[0]) { e.preventDefault(); add(matches[0]); } }} placeholder={t("common.search")} />
             </Field>
             {matches.length > 0 && (
               <ul className="absolute inset-x-0 top-[72px] z-10 overflow-hidden rounded-xl bg-white shadow-lg ring-1 ring-line">
@@ -318,7 +318,7 @@ function ReceiveDialog({ supplier, onClose, onDone }: { supplier: Supplier; onCl
               <td className="w-36 px-3 py-1"><MoneyInput value={l.cost} onChange={(n) => setLines(lines.map((x, j) => (j === i ? { ...x, cost: n ?? 0 } : x)))} /></td>
               {expiryOn && <td className="w-44 px-3 py-1"><Input type="date" value={l.expiresOn ?? ""} onChange={(e) => setLines(lines.map((x, j) => (j === i ? { ...x, expiresOn: e.target.value } : x)))} /></td>}
               <td className="num px-3 py-2 font-bold">{money(l.qty * l.cost)}</td>
-              <td className="px-3 py-2"><button className="text-rose-700" onClick={() => setLines(lines.filter((_, j) => j !== i))}>×</button></td>
+              <td className="px-3 py-2"><button className="text-rose-700" aria-label={t("common.delete")} onClick={() => setLines(lines.filter((_, j) => j !== i))}>×</button></td>
             </tr>
           ))}
         </Table>

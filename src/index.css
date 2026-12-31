@@ -58,7 +58,8 @@ input, textarea, select { @apply select-text; }
 
 
 :focus-visible { outline: 2px solid var(--color-brand-500); outline-offset: 2px; }
-button:focus:not(:focus-visible) { outline: none; }
+button:focus:not(:focus-visible), [role="dialog"]:focus-visible { outline: none; }
+tr:focus-visible { outline-offset: -2px; background-color: var(--color-brand-50); }
 
 kbd {
   @apply inline-flex min-w-5 items-center justify-center rounded-md border border-current/25 px-1 text-[11px] leading-4 font-semibold opacity-70;

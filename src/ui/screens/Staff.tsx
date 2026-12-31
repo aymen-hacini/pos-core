@@ -4,7 +4,7 @@ import { itemName, listCategories, listItems } from "../../core/catalog";
 import { can, ROLES, setPermission, type Role } from "../../core/permissions";
 import { createStaff, deleteStaff, listStaff, updateStaff, type Staff } from "../../core/staff";
 import { deleteRule, listRules, saveRule, SERVICES_KEY } from "../../modules/services";
-import { attempt, Badge, Button, Card, cx, Field, Input, Modal, MoneyInput, Page, Select, Table, Toggle, useLoad, useMoney } from "../components/kit";
+import { attempt, Badge, Button, Card, cx, Field, Input, Modal, MoneyInput, Page, Select, Table, Toggle, useLoad, useMoney, rowProps } from "../components/kit";
 import { Icon } from "../components/icons";
 import { actor, ctx, useCan, usePos } from "../store";
 
@@ -19,11 +19,11 @@ export function StaffScreen() {
   const [editing, setEditing] = useState<Partial<Staff> | null>(null);
 
   return (
-    <Page title={t("staff.title")} actions={<Button data-tour="staff-add" variant="primary" onClick={() => setEditing({ role: "staff" })}><Icon name="plus" className="size-4" /> {t("staff.new")}</Button>}>
+    <Page title={t("staff.title")} actions={<Button hotkey="Alt+N|Insert" data-tour="staff-add" variant="primary" onClick={() => setEditing({ role: "staff" })}><Icon name="plus" className="size-4" /> {t("staff.new")}</Button>}>
       <div className="space-y-5">
         <Table tour="staff-table" head={[t("common.name"), t("staff.role"), t("staff.pin"), t("common.status")]}>
           {staff?.map((s) => (
-            <tr key={s.id} className="cursor-pointer hover:bg-surface" onClick={() => setEditing(s)}>
+            <tr key={s.id} {...rowProps(() => setEditing(s))}>
               <td className="px-3 py-2 font-semibold"><span className="me-2 inline-block size-3 rounded-full" style={{ background: s.color }} />{s.name}</td>
               <td className="px-3 py-2">{t(`staff.roles.${s.role}`)}</td>
               <td className="px-3 py-2">{s.has_pin ? "••••" : "—"}</td>
@@ -115,7 +115,7 @@ function Commissions({ staff }: { staff: Staff[] }) {
   const name = (both: string | null) => (both ? (lang === "ar" ? both.split(" | ")[1] ?? both : both.split(" | ")[0]) : null);
 
   return (
-    <Card tour="commissions" title={t("staff.commissions")} actions={<Button size="sm" onClick={() => setAdding(true)}><Icon name="plus" className="size-4" /> {t("staff.newRule")}</Button>}>
+    <Card tour="commissions" title={t("staff.commissions")} actions={<Button hotkey="Alt+C" size="sm" onClick={() => setAdding(true)}><Icon name="plus" className="size-4" /> {t("staff.newRule")}</Button>}>
       <p className="mb-3 text-xs text-muted">{t("staff.rulesHint")}</p>
       <Table head={[t("staff.ruleStaff"), t("staff.ruleTarget"), t("staff.value"), ""]}>
         {rules?.map((r) => (

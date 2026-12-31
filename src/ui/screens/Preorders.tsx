@@ -32,7 +32,7 @@ export function Preorders() {
   const [production, reloadProduction] = useLoad(() => productionList(ctx(), day), [day]);
   const [adding, setAdding] = useState(false);
   const [open, setOpen] = useState<string | null>(null);
-  useHotkeys([{ keys: "F2|Insert", run: () => setAdding(true) }]);
+  useHotkeys([{ keys: "F2|Alt+N|Insert", run: () => setAdding(true) }]);
   const changed = () => { reload(); reloadProduction(); };
 
   const groups = useMemo(() => {
@@ -86,7 +86,7 @@ export function Preorders() {
         <aside data-tour="production" className="flex min-h-0 flex-col rounded-[var(--radius-box)] bg-white p-4 ring-1 ring-line">
           <div className="mb-2 flex items-center justify-between gap-2">
             <h2 className="font-bold">{t("preorders.production.title")}</h2>
-            <Button size="sm" variant="ghost" title={t("common.print")} disabled={!production?.length} onClick={() => void printProduction(day)}><Icon name="print" className="size-4" /></Button>
+            <Button hotkey="Ctrl+P" size="sm" variant="ghost" title={t("common.print")} disabled={!production?.length} onClick={() => void printProduction(day)}><Icon name="print" className="size-4" /></Button>
           </div>
           <Input type="date" value={day} onChange={(e) => e.target.value && setDay(e.target.value)} />
           <ul className="mt-3 min-h-0 flex-1 divide-y divide-line overflow-y-auto">
@@ -177,7 +177,7 @@ function PreorderDialog({ edit, onClose, onSaved }: { edit?: Preorder; onClose: 
         </div>
         <div>
           <div className="relative">
-            <Input placeholder={t("repairs.addWork")} value={pick} onChange={(e) => setPick(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && matches[0]) add(matches[0]); }} />
+            <Input placeholder={t("repairs.addWork")} value={pick} onChange={(e) => setPick(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && matches[0]) { e.preventDefault(); add(matches[0]); } }} />
             {matches.length > 0 && (
               <ul className="absolute inset-x-0 top-full z-10 mt-1 overflow-hidden rounded-xl bg-white shadow-lg ring-1 ring-line">
                 {matches.map((it) => (
@@ -233,10 +233,10 @@ function PreorderModal({ id, onClose, onChanged }: { id: string; onClose: () => 
     <Modal wide title={`${t("preorders.order")} #${p.number} · ${p.customer_name}`} onClose={onClose}
       footer={<>
         {open && <Button variant="ghost" className="me-auto text-rose-600" onClick={() => setCancelling(true)}>{t("preorders.cancel")}</Button>}
-        <Button onClick={() => void printPreorderSlip(p.id)}><Icon name="print" className="size-4" /> {t("repairs.printSlip")}</Button>
-        {open && <Button onClick={() => setEditing(true)}><Icon name="edit" className="size-4" /> {t("common.edit")}</Button>}
-        {open && <Button onClick={async () => { if (await attempt(() => setPreorderReady(ctx(), actor(), p.id, p.status !== "ready"))) { play(p.status === "ready" ? "tap" : "success"); changed(); } }}>{p.status === "ready" ? t("preorders.notReady") : t("preorders.markReady")}</Button>}
-        {open && <Button data-tour="preorder-charge" variant="primary" onClick={() => void charge()}>{t("repairs.charge")} · {money(p.total - p.deposit)}</Button>}
+        <Button hotkey="Ctrl+P" onClick={() => void printPreorderSlip(p.id)}><Icon name="print" className="size-4" /> {t("repairs.printSlip")}</Button>
+        {open && <Button hotkey="Alt+E" onClick={() => setEditing(true)}><Icon name="edit" className="size-4" /> {t("common.edit")}</Button>}
+        {open && <Button hotkey="Alt+R" onClick={async () => { if (await attempt(() => setPreorderReady(ctx(), actor(), p.id, p.status !== "ready"))) { play(p.status === "ready" ? "tap" : "success"); changed(); } }}>{p.status === "ready" ? t("preorders.notReady") : t("preorders.markReady")}</Button>}
+        {open && <Button hotkey="F12" data-tour="preorder-charge" variant="primary" onClick={() => void charge()}>{t("repairs.charge")} · {money(p.total - p.deposit)}</Button>}
       </>}>
       <div className="grid gap-5 md:grid-cols-2">
         <div className="grid h-fit grid-cols-2 gap-x-4 gap-y-1 rounded-xl bg-surface p-3 text-sm">
@@ -268,7 +268,7 @@ function CancelPreorder({ deposit, onClose, onConfirm }: { deposit: number; onCl
   const [reason, setReason] = useState("");
   const [giveBack, setGiveBack] = useState(true);
   return (
-    <Modal title={t("preorders.cancel")} onClose={onClose} footer={<><Button onClick={onClose}>{t("common.cancel")}</Button><Button variant="danger" disabled={!reason.trim()} onClick={() => onConfirm(reason, deposit > 0 && giveBack)}>{t("common.confirm")}</Button></>}>
+    <Modal title={t("preorders.cancel")} onClose={onClose} footer={<><Button onClick={onClose}>{t("common.cancel")}</Button><Button data-primary variant="danger" disabled={!reason.trim()} onClick={() => onConfirm(reason, deposit > 0 && giveBack)}>{t("common.confirm")}</Button></>}>
       <div className="space-y-3">
         <Field label={t("common.reason")}><Input autoFocus value={reason} onChange={(e) => setReason(e.target.value)} /></Field>
         {deposit > 0 && (

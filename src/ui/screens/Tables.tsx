@@ -56,8 +56,8 @@ export function Tables() {
       title={t("tables.title")}
       actions={canManage && (
         <>
-          <Button onClick={() => setAdding(true)}>{t("tables.addMany")}</Button>
-          <Button data-tour="table-add" variant="primary" onClick={() => setEdit({ seats: 4 })}><Icon name="plus" className="size-4" /> {t("tables.new")}</Button>
+          <Button hotkey="Alt+A" onClick={() => setAdding(true)}>{t("tables.addMany")}</Button>
+          <Button hotkey="Alt+N|Insert" data-tour="table-add" variant="primary" onClick={() => setEdit({ seats: 4 })}><Icon name="plus" className="size-4" /> {t("tables.new")}</Button>
         </>
       )}
     >

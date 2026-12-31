@@ -118,10 +118,10 @@ function WriteOffDialog({ lot, onClose, onDone }: { lot: LotRow; onClose: () => 
   const left = lot.weighed ? formatWeight(lot.remaining, lang) : String(lot.remaining);
   return (
     <Modal title={`${t("expiry.writeOff")} · ${itemName(lot, lang)}`} onClose={onClose}
-      footer={<><Button onClick={onClose}>{t("common.cancel")}</Button><Button variant="danger" disabled={!reason.trim()} onClick={save}>{t("expiry.writeOffN", { qty: left })}</Button></>}>
+      footer={<><Button onClick={onClose}>{t("common.cancel")}</Button><Button data-primary variant="danger" disabled={!reason.trim()} onClick={save}>{t("expiry.writeOffN", { qty: left })}</Button></>}>
       <div className="space-y-3">
         <p className="text-sm text-muted">{t("expiry.writeOffHint", { qty: left, date: fmtDay(lot.expires_on, lang) })}</p>
-        <Field label={t("common.reason")}><Input autoFocus value={reason} onChange={(e) => setReason(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && reason.trim()) void save(); }} /></Field>
+        <Field label={t("common.reason")}><Input autoFocus value={reason} onChange={(e) => setReason(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && reason.trim()) { e.preventDefault(); void save(); } }} /></Field>
       </div>
     </Modal>
   );

@@ -27,6 +27,7 @@ Offline-first point of sale for Algerian shops: one shared core plus vertical mo
 - **Several tills in one shop:** the main till shares its data on the shop network (no internet needed); another till pairs with a 6-digit code shown on the main till and then works on the same products, customers and sales, with its own drawer, shift and sale numbers (B-…, C-…). See [Several tills](#several-tills).
 - **Updates:** Settings › Updates checks GitHub Releases and installs a signed update (the app restarts). Nothing is forced; offline shops never see a prompt.
 - **Barbershop module:** barber on every service line, commission rules (percent or fixed), earnings report.
+- **No mouse needed:** every action works from the keyboard. Arrows move between buttons, fields and rows by position, Enter presses or goes to the next field, Ctrl+Enter saves, Esc closes. Ctrl+K finds any button, field or screen by typing part of its name. F1 lists the shortcuts.
 - **Trust:** PIN login, role permissions, audit log, history that cannot be edited (enforced by database triggers), hourly local backups (all of the last 2 days, then the last of each day for 30 days).
 
 ## Stack
@@ -77,6 +78,14 @@ npm run tauri build # Windows installer (NSIS) in src-tauri/target/release/bundl
 ```
 
 CI builds the Windows installer on every push and attaches it to the workflow run as `pos-windows-installer`.
+
+### Keyboard rules for new screens
+
+`src/ui/keynav.ts` moves the focus and `src/ui/shortcuts.ts` handles the shortcuts, from one listener for the whole app. A new screen works without a mouse if it follows these:
+- Use real `<Button>`, `<Input>` and `<Select>`. For a clickable table row, spread `rowProps(open)`.
+- Give a frequent button a shortcut with `<Button hotkey="Alt+R">`; it also shows on the button. Alt+N adds, Ctrl+P prints, Ctrl+E exports.
+- Put `data-search` on the list's search box (Ctrl+F) and `data-scan` on a field that receives barcodes, so a scanner's Enter does not save the form.
+- In an `onKeyDown` that uses Enter, call `e.preventDefault()`, or the form also moves on.
 
 ## Several tills
 

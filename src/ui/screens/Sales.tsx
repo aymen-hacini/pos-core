@@ -5,7 +5,7 @@ import { optionName } from "../../core/options";
 import { fmtDay, WarrantyDialog } from "../serials";
 import { formatWeight } from "../../core/weight";
 import { getSale, lineNames, listSales, refundSale, voidSale, type PaymentMethod, type SaleDetail } from "../../core/sales";
-import { attempt, Badge, Button, ConfirmReason, cx, Field, fmtDateTime, Input, Modal, Page, Table, today, useLoad, useMoney } from "../components/kit";
+import { attempt, Badge, Button, ConfirmReason, cx, Field, fmtDateTime, Input, Modal, Page, Table, today, useLoad, useMoney, rowProps } from "../components/kit";
 import { Icon } from "../components/icons";
 import { printSale } from "../print";
 import { getCustomer } from "../../core/customers";
@@ -30,8 +30,8 @@ export function Sales() {
         <div data-tour="sales-dates" className="flex flex-wrap items-center gap-2">
           <Input type="date" className="w-40" value={from} onChange={(e) => setFrom(e.target.value)} />
           <Input type="date" className="w-40" value={to} onChange={(e) => setTo(e.target.value)} />
-          <Input className="w-48" placeholder={t("common.search")} value={q} onChange={(e) => setQ(e.target.value)} />
-          <Button data-tour="warranty-open" onClick={() => setChecking(true)}><Icon name="barcode" className="size-4" /> {t("serials.check")}</Button>
+          <Input data-search className="w-48" placeholder={t("common.search")} value={q} onChange={(e) => setQ(e.target.value)} />
+          <Button hotkey="Alt+G" data-tour="warranty-open" onClick={() => setChecking(true)}><Icon name="barcode" className="size-4" /> {t("serials.check")}</Button>
           <ExportButtons disabled={!sales} base={from === to ? `${t("sales.title")}-${from}` : `${t("sales.title")}-${from}-${to}`} build={async () => {
             const all = await listSales(ctx(), { from, to, search: q, limit: 1_000_000 });
             const status = (s: { kind: string; status: string }) => t(s.kind === "refund" ? "sales.refund" : `sales.${s.status}`);
@@ -52,7 +52,7 @@ export function Sales() {
     >
       <Table head={[t("sales.number"), t("common.date"), t("sales.cashier"), t("sales.customer"), t("sales.status"), t("sales.total")]} empty={t("sales.noSales")} tour="sales-table">
         {sales?.map((s, i) => (
-          <tr key={s.id} data-tour={i === 0 ? "sale-row-0" : undefined} className="cursor-pointer hover:bg-surface" onClick={() => setOpen(s.id)}>
+          <tr key={s.id} data-tour={i === 0 ? "sale-row-0" : undefined} {...rowProps(() => setOpen(s.id))}>
             <td className="num px-3 py-2 font-semibold">{s.number}</td>
             <td className="num px-3 py-2">{fmtDateTime(s.created_at)}</td>
             <td className="px-3 py-2">{s.cashier_name}</td>
@@ -100,10 +100,10 @@ function SaleModal({ id, onClose, onChanged, onOpen }: { id: string; onClose: ()
       footer={
         <>
           {sale.refund_of_id && <Button variant="ghost" onClick={() => onOpen(sale.refund_of_id!)}><Icon name="undo" className="size-4" /> {t("sales.detail")}</Button>}
-          <Button onClick={() => printSale(sale.id, { reprint: true })}><Icon name="print" className="size-4" /> {t("common.reprint")}</Button>
-          {sale.kind === "sale" && <Button onClick={() => void share()}><Icon name="whatsapp" className="size-4" /> {t("whatsapp.send")}</Button>}
-          {isSale && canRefund && shift && <Button variant="secondary" onClick={() => setRefunding(true)}><Icon name="undo" className="size-4" /> {t("sales.refundSale")}</Button>}
-          {voidable && <Button variant="danger" onClick={() => setVoiding(true)}>{t("sales.void")}</Button>}
+          <Button hotkey="Ctrl+P" onClick={() => printSale(sale.id, { reprint: true })}><Icon name="print" className="size-4" /> {t("common.reprint")}</Button>
+          {sale.kind === "sale" && <Button hotkey="Alt+W" onClick={() => void share()}><Icon name="whatsapp" className="size-4" /> {t("whatsapp.send")}</Button>}
+          {isSale && canRefund && shift && <Button hotkey="Alt+R" variant="secondary" onClick={() => setRefunding(true)}><Icon name="undo" className="size-4" /> {t("sales.refundSale")}</Button>}
+          {voidable && <Button hotkey="Alt+V" variant="danger" onClick={() => setVoiding(true)}>{t("sales.void")}</Button>}
         </>
       }
     >
@@ -236,7 +236,7 @@ function RefundDialog({ sale, onClose, onDone }: { sale: SaleDetail; onClose: ()
     >
       <div className="space-y-3">
         <div className="flex justify-end">
-          <Button size="sm" onClick={() => setQty(Object.fromEntries(sale.lines.map((l) => [l.id, l.qty - l.refunded_qty])))}>{t("sales.refundAll")}</Button>
+          <Button hotkey="Alt+A" size="sm" onClick={() => setQty(Object.fromEntries(sale.lines.map((l) => [l.id, l.qty - l.refunded_qty])))}>{t("sales.refundAll")}</Button>
         </div>
         {sale.lines.filter((l) => l.qty - l.refunded_qty > 0).map((l) => {
           const n = lineNames(l.name_snapshot);

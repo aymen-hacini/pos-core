@@ -8,6 +8,7 @@ import {
 import { attempt, Button, cx, Modal, Page, Toggle, useLoad } from "../components/kit";
 import { Icon } from "../components/icons";
 import { printKitchenTicket } from "../print";
+import { useHotkeys } from "../shortcuts";
 import { play } from "../sound";
 import { actor, ctx, useCan } from "../store";
 
@@ -48,12 +49,17 @@ export function Kitchen() {
       reloadDone();
     }
   };
+  // Orders on the board, in reading order: keys 1 to 9 move the matching one to its next step.
+  const board = COLUMNS.flatMap((s) => (orders ?? []).filter((o) => o.status === s)).slice(0, 9);
+  const keyOf = (o: KitchenOrder) => { const i = board.indexOf(o); return i < 0 ? undefined : String(i + 1); };
+  useHotkeys(board.map((o, i) => ({ keys: String(i + 1), run: () => void move(o, nextStatus(o.status)) })));
+
   return (
     <Page
       title={t("kitchen.title")}
       actions={<>
-        <Button size="sm" variant={showDone ? "primary" : "secondary"} onClick={() => setShowDone(!showDone)}>{t("kitchen.done")}</Button>
-        {canSetup && <Button data-tour="kitchen-setup" size="sm" onClick={() => setSetup(true)}><Icon name="settings" className="size-4" /> {t("kitchen.setup")}</Button>}
+        <Button hotkey="Alt+H" size="sm" variant={showDone ? "primary" : "secondary"} onClick={() => setShowDone(!showDone)}>{t("kitchen.done")}</Button>
+        {canSetup && <Button hotkey="Alt+O" data-tour="kitchen-setup" size="sm" onClick={() => setSetup(true)}><Icon name="settings" className="size-4" /> {t("kitchen.setup")}</Button>}
       </>}
     >
       <div data-tour="kitchen-board" className="grid h-full min-h-0 grid-cols-3 gap-3">
@@ -65,7 +71,7 @@ export function Kitchen() {
                 <span>{t(`kitchen.status.${s}`)}</span><span className="num">{list.length}</span>
               </div>
               <div className="min-h-0 flex-1 space-y-2 overflow-y-auto">
-                {list.map((o) => <OrderCard key={o.id} o={o} minutes={minutes(o.created_at)} onMove={move} />)}
+                {list.map((o) => <OrderCard key={o.id} kbd={keyOf(o)} o={o} minutes={minutes(o.created_at)} onMove={move} />)}
                 {list.length === 0 && <p className="px-2 py-6 text-center text-sm text-muted">{t("kitchen.empty")}</p>}
               </div>
             </section>
@@ -85,7 +91,7 @@ export function Kitchen() {
   );
 }
 
-function OrderCard({ o, minutes: m, onMove: move }: { o: KitchenOrder; minutes: number; onMove: (o: KitchenOrder, s: KitchenStatus) => void }) {
+function OrderCard({ o, kbd, minutes: m, onMove: move }: { o: KitchenOrder; kbd?: string; minutes: number; onMove: (o: KitchenOrder, s: KitchenStatus) => void }) {
   const { t, i18n } = useTranslation();
   const lang = i18n.language as "ar" | "fr";
   const name = (x: { name_fr: string; name_ar: string }) => (lang === "ar" ? x.name_ar || x.name_fr : x.name_fr || x.name_ar);
@@ -114,7 +120,7 @@ function OrderCard({ o, minutes: m, onMove: move }: { o: KitchenOrder; minutes: 
         {o.note && <div className="mt-2 rounded-lg bg-amber-50 px-2 py-1 text-sm font-semibold text-amber-900">{o.note}</div>}
         <div className="mt-3 flex gap-1.5">
           {o.status !== "served" && o.status !== "cancelled" && (
-            <Button className="flex-1" variant={o.status === "preparing" ? "success" : "primary"} onClick={() => move(o, nextStatus(o.status))}>
+            <Button kbd={kbd} className="flex-1" variant={o.status === "preparing" ? "success" : "primary"} onClick={() => move(o, nextStatus(o.status))}>
               {t(`kitchen.action.${o.status}`)}
             </Button>
           )}

@@ -80,9 +80,9 @@ function OpenShift({ onClosed }: { onClosed: (shiftId: string) => void }) {
         title={t("shift.movements")}
         actions={
           <>
-            <Button disabled={!canMove} onClick={() => setMoving("in")}><Icon name="plus" className="size-4" /> {t("shift.cashIn")}</Button>
-            <Button disabled={!canMove} onClick={() => setMoving("out")}><Icon name="minus" className="size-4" /> {t("shift.cashOut")}</Button>
-            <Button data-tour="close-shift" variant="danger" disabled={!canClose} onClick={() => setClosing(true)}>{t("shift.close")}</Button>
+            <Button hotkey="Alt+I" disabled={!canMove} onClick={() => setMoving("in")}><Icon name="plus" className="size-4" /> {t("shift.cashIn")}</Button>
+            <Button hotkey="Alt+O" disabled={!canMove} onClick={() => setMoving("out")}><Icon name="minus" className="size-4" /> {t("shift.cashOut")}</Button>
+            <Button hotkey="Alt+F" data-tour="close-shift" variant="danger" disabled={!canClose} onClick={() => setClosing(true)}>{t("shift.close")}</Button>
           </>
         }
       >
@@ -168,7 +168,7 @@ function CloseDialog({ expected, onClose, onDone }: { expected: number | null; o
         <div key={`${c.kind}${c.value}`} className="flex items-center gap-2" dir="ltr">
           <span className="num w-20 font-bold">{c.value}</span>
           <Button size="sm" onClick={() => setCount(i, c.count - 1)}>−</Button>
-          <Input inputMode="numeric" className="num w-20 text-center" value={c.count || ""} placeholder="0" onChange={(e) => setCount(i, Number(e.target.value.replace(/\D/g, "")) || 0)} />
+          <Input autoFocus={i === 0} inputMode="numeric" className="num w-20 text-center" value={c.count || ""} placeholder="0" onChange={(e) => setCount(i, Number(e.target.value.replace(/\D/g, "")) || 0)} />
           <Button size="sm" onClick={() => setCount(i, c.count + 1)}>+</Button>
           <span className="num ms-auto text-sm text-muted">{money(c.value * c.count)}</span>
         </div>
@@ -184,7 +184,7 @@ function CloseDialog({ expected, onClose, onDone }: { expected: number | null; o
       footer={
         <>
           <Button onClick={onClose}>{t("common.cancel")}</Button>
-          <Button variant="danger" size="lg" disabled={busy} onClick={async () => {
+          <Button data-primary variant="danger" size="lg" disabled={busy} onClick={async () => {
             setBusy(true);
             let id = "";
             const ok = await attempt(async () => { id = (await closeShift(ctx(), actor(), { counts })).shiftId; });
@@ -240,7 +240,7 @@ export function ZModal({ shiftId, onClose }: { shiftId: string; onClose: () => v
   if (!z) return null;
   const diff = z.cash.difference;
   return (
-    <Modal wide title={`${t("shift.zReport")} · ${z.shift.business_date}`} onClose={onClose} footer={<Button variant="primary" onClick={() => printZ(shiftId)}><Icon name="print" className="size-4" /> {t("shift.printZ")}</Button>}>
+    <Modal wide title={`${t("shift.zReport")} · ${z.shift.business_date}`} onClose={onClose} footer={<Button hotkey="Ctrl+P" variant="primary" onClick={() => printZ(shiftId)}><Icon name="print" className="size-4" /> {t("shift.printZ")}</Button>}>
       <div className="grid gap-3 md:grid-cols-4">
         <Stat label={`${t("reports.sales")} (${z.summary.saleCount})`} value={money(z.summary.netSales)} />
         <Stat label={`${t("reports.refunds")} (${z.summary.refundCount})`} value={money(z.summary.refundTotal)} />
