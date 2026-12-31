@@ -3,6 +3,8 @@
  * through the same business functions the screens use, so nothing on film is faked.
  */
 
+import { NOW } from "./recorder.mjs";
+
 /** Sets the shop up, logs the owner in and opens the drawer. */
 export const shop = (type, name, o = {}) => (run) => run(async ({ store, ctx, load }, { type, name, o }) => {
   const { setupShop } = await load("core/shop.ts");
@@ -20,6 +22,18 @@ export const shop = (type, name, o = {}) => (run) => run(async ({ store, ctx, lo
   if (o.shift !== false) { await openShift(ctx, me, 5000); await store.usePos.getState().refreshShift(); }
 }, { type, name, o });
 
+/** More products than the starter catalogue has: [category ar, category fr, [[name ar, name fr, price], ...]]. */
+export const products = (list) => (run) => run(async ({ ctx, me, load }, list) => {
+  const { listCategories, saveCategory, saveItem } = await load("core/catalog.ts");
+  for (const [ar, fr, items] of list) {
+    const category_id = (await listCategories(ctx)).find((x) => x.name_ar === ar)?.id ?? await saveCategory(ctx, me, { name_ar: ar, name_fr: fr, color: "#0e7490" });
+    for (const [name_ar, name_fr, price] of items) await saveItem(ctx, me, { name_ar, name_fr, kind: "product", price, category_id, cost: null, barcode: null, color: null, active: true });
+  }
+}, list);
+
+/** A row of a table or list, by its text. */
+export const row = (text) => `tbody tr:has-text("${text}")`;
+
 /** Several seeds, one after the other. */
 export const all = (...fns) => async (run, app) => { for (const f of fns) await f(run, app); };
 
@@ -27,9 +41,10 @@ export const all = (...fns) => async (run, app) => { for (const f of fns) await 
 export const stock = (o = {}) => (run) => run(async ({ ctx, me, load }, o) => {
   const { listItems } = await load("core/catalog.ts");
   const inv = await load("modules/inventory/index.ts");
+  const { models } = await (await load("core/variants.ts")).variantIndex(ctx);
   let n = 0;
   for (const it of await listItems(ctx)) {
-    if (it.kind !== "product") continue;
+    if (it.kind !== "product" || models.has(it.id) || (o.only && !o.only.includes(it.name_fr))) continue;
     const low = (o.low ?? []).includes(it.name_fr), out = (o.out ?? []).includes(it.name_fr);
     await inv.setStockSettings(ctx, me, it.id, { track: true, minQty: o.min ?? 10 });
     if (!out) await inv.restock(ctx, me, { itemId: it.id, qty: low ? 4 : (o.qty ?? 40) + ((n * 7) % 23), unitCost: Math.max(1, Math.round((it.price * (o.ratio ?? 0.78)) / 5) * 5) });
@@ -59,8 +74,10 @@ export const history = (o = {}) => (run) => run(async ({ store, ctx, me, load },
   const { listStaff } = await load("core/staff.ts");
   const live = ctx.clock;
   let seed = 7;
-  const rnd = (n) => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed % n; };
-  const items = (await listItems(ctx)).filter((i) => i.price > 0 && !(o.skip ?? []).includes(i.name_fr));
+  const rnd = (n) => { seed = (seed * 1103515245 + 12345) % 2147483648; return Math.floor(seed / 65536) % n; };
+  const { variantIndex } = await load("core/variants.ts");
+  const { models } = await variantIndex(ctx);
+  const items = (await listItems(ctx)).filter((i) => i.price > 0 && !models.has(i.id) && !(o.skip ?? []).includes(i.name_fr));
   const people = await listCustomers(ctx);
   const team = (await listStaff(ctx)).filter((s) => s.role === "staff");
   const open = await sh.getOpenShift(ctx);
@@ -75,7 +92,7 @@ export const history = (o = {}) => (run) => run(async ({ store, ctx, me, load },
     const step = store.usePos.getState().shop.rounding_step;
     const sub = lines.reduce((s, l) => s + l.price * l.qty, 0), total = Math.round(sub / step) * step;
     const c = people.length && rnd(3) === 0 ? people[rnd(people.length)].id : null;
-    try { await createSale(ctx, me, { lines: lines.map(({ price, ...l }) => l), customerId: c, payments: [{ method: rnd(6) === 0 ? "transfer" : "cash", amount: total, tendered: total }] }); } catch (e) { if (!o.quiet) throw e; }
+    try { await createSale(ctx, me, { lines: lines.map(({ price, ...l }) => l), customerId: c, payments: [{ method: rnd(6) === 0 ? "transfer" : "cash", amount: total, tendered: total }] }); } catch (e) { if (!o.quiet && e.code !== "options_required") throw e; }
   };
   try {
     if (o.days) {
@@ -103,6 +120,6 @@ export const history = (o = {}) => (run) => run(async ({ store, ctx, me, load },
 /** Any other one-off preparation. */
 export const extra = (fn, arg) => (run) => run(fn, arg);
 /** In a dialog: the field with this label, and the button with this text. */
-export const F = (label, tag = "input") => `[role=dialog] label:has-text("${label}") >> ${tag}`;
+export const F = (label, tag = "input") => `[role=dialog] label:has(> span.font-medium:text-matches("^${label.replace(/[()?]/g, "\\\\$&")}")) >> ${tag}`;
 export const B = (text) => `[role=dialog] button:has-text("${text}")`;
-export const day = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
+export const day = (n) => { const d = new Date(NOW); d.setDate(d.getDate() + n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };

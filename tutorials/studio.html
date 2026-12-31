@@ -17,6 +17,8 @@
   #ring { position: absolute; border-radius: 12px; border: 3px solid #17a596; box-shadow: 0 0 0 5px rgb(23 165 150 / .25); opacity: 0; transition: opacity .2s; pointer-events: none; }
   #dim { position: absolute; inset: 0 0 90px 0; pointer-events: none; overflow: hidden; }
   #hole { position: absolute; border-radius: 12px; box-shadow: 0 0 0 9999px rgb(19 35 45 / .5); opacity: 0; transition: opacity .25s; }
+  #second { position: absolute; left: 400px; top: 330px; width: 640px; height: 372px; border: 9px solid #13232d; border-radius: 16px; background: #13232d; overflow: hidden; box-shadow: 0 18px 50px rgb(0 0 0 / .45); opacity: 0; transform: translateY(30px); transition: opacity .4s, transform .4s; pointer-events: none; }
+  #second iframe { width: 1120px; height: 640px; border: 0; transform-origin: 0 0; transform: scale(.5554); position: absolute; left: 0; top: 0; }
   #cur { position: absolute; left: 0; top: 0; pointer-events: none; transition: transform .6s cubic-bezier(.3,.8,.25,1); will-change: transform; }
   #cur svg { display: block; filter: drop-shadow(0 3px 4px rgb(0 0 0 / .35)); transform: translate(-4px,-3px); }
   #cur i { position: absolute; left: -22px; top: -22px; width: 44px; height: 44px; border-radius: 50%; background: #17a596; opacity: 0; }
@@ -31,6 +33,7 @@
 </head>
 <body>
 <iframe id="app"></iframe>
+<div id="second" dir="ltr"></div>
 <div id="dim"><div id="hole"></div></div>
 <div id="ring"></div>
 <div id="bar"><div id="prog"></div><div id="cap"></div></div>
@@ -50,6 +53,7 @@
     caption(t, p) { $("#cap").textContent = t; $("#prog").style.width = p * 100 + "%"; },
     key(k) { const e = $("#key"); e.textContent = k; e.style.opacity = 1; clearTimeout(S.kt); S.kt = setTimeout(() => (e.style.opacity = 0), 1300); },
     card(title, sub, glyph) { const c = $("#card"); c.querySelector(".t").textContent = title; c.querySelector(".s").textContent = sub || ""; if (glyph) c.querySelector("path").setAttribute("d", glyph); c.style.opacity = 1; },
+    second(on) { const e = $("#second"); if (on && !e.firstChild) { const f = document.createElement("iframe"); f.src = "/?screen=2#customer"; e.append(f); } e.style.opacity = on ? 1 : 0; e.style.transform = on ? "none" : ""; },
     uncard() { $("#card").style.opacity = 0; },
   };
   S.move(720, 400, 0);

@@ -1,22 +1,24 @@
-import { all, B, shop, stock } from "../seeds.mjs";
+import { all, stock } from "../seeds.mjs";
 
-export default [
+export default (c) => [
   {
-    id: "01-first-start", edition: "grocery", title: "أول مرة تفتح البرنامج", sub: "وجد المحل تاعك في دقيقة",
+    id: "01-first-start", edition: c.ed, title: "أول مرة تفتح البرنامج", sub: "وجد المحل تاعك في دقيقة",
     steps: [
       { say: "السلام عليكم ومرحبا بيك! أول حاجة، نوجدو المحل تاعك. دقيقة برك." },
       { say: "اختار اللغة: عربية ولا فرونسي. تقدر تبدلها من بعد.", do: async (s) => { await s.point("button:has-text('العربية')"); } },
-      { say: "اكتب اسم المحل، هو اللي يخرج في التيكي.", do: async (s) => { await s.type("label:has-text('اسم المحل') >> input", "سوبيرات البركة"); } },
+      { say: "اكتب اسم المحل، هو اللي يخرج في التيكي.", do: async (s) => { await s.type("label:has-text('اسم المحل') >> input", c.name); } },
       { say: "اكتب اسمك، ودير رمز سري من أربع حتى لست أرقام. عاودو مرتين.", do: async (s) => { await s.type("label:has-text('اسمك') >> input", "كريم"); await s.type("label:has-text('الرمز السري (من') >> input", "1234"); await s.type("label:has-text('تأكيد الرمز') >> input", "1234"); } },
-      { say: "خلي السلعة الواجدة مفعلة، تلقى آلاف المنتجات الجزائرية من قبل.", do: async (s) => { await s.point("label:has(input[type=checkbox]) >> nth=1"); } },
-      { say: "كليكي «ابدأ»، واستنى شوية.", do: async (s) => { await s.click("button:text-is('ابدأ')"); await s.app.getByText("من أنت؟").waitFor({ timeout: 60000 }); } },
+      c.ed === "grocery"
+        ? { say: "خلي السلعة الواجدة مفعلة، تلقى آلاف المنتجات الجزائرية من قبل.", do: async (s) => { await s.point("label:has(input[type=checkbox]) >> nth=1"); } }
+        : { say: "خلي الكتالوج التجريبي مفعل: تلقى أمثلة واجدة، وتبدلهم كيما تحب.", do: async (s) => { await s.point("label:has(input[type=checkbox]) >> nth=0"); } },
+      { say: "كليكي «ابدأ»، واستنى شوية.", do: async (s) => { await s.click("button:text-is('ابدأ')"); await s.app.getByText(/من أنت|أدخل رمزك/).first().waitFor({ timeout: 60000 }); } },
       { say: "دروك اختار اسمك، واكتب الرمز تاعك.", do: async (s) => { await s.click("button:has-text('كريم')"); for (const k of "1234") await s.click(`[dir=ltr] button:text-is('${k}')`, { after: 60, ms: 300 }); await s.wait(500); } },
       { say: "صحا! البرنامج راه واجد. بقا غير تفتح الصندوق وتبدا تبيع.", do: async (s) => { await s.click("@open-shift", { after: 600 }); await s.spot("@open-shift", 200); } },
     ],
   },
   {
-    id: "02-tour", edition: "grocery", title: "دورة في البرنامج", sub: "القائمة، الاختصارات، والقفل",
-    seed: all(shop("grocery", "سوبيرات البركة"), stock()),
+    id: "02-tour", edition: c.ed, title: "دورة في البرنامج", sub: "القائمة، الاختصارات، والقفل",
+    seed: all(c.shop(), stock(c.stock)),
     steps: [
       { say: "يالله نديرو دورة صغيرة في البرنامج، باش تعرف وين تلقى كل حاجة." },
       { say: "القائمة راهي في الجنب. من فوق البيع، ومن تحتو المبيعات، والصندوق، والزبائن.", do: async (s) => { await s.point("@nav-checkout"); await s.point("@nav-sales"); await s.point("@nav-shift"); await s.point("@nav-customers"); } },

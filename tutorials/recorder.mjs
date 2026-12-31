@@ -10,7 +10,11 @@ import { createRequire } from "node:module";
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
+import { clipOf } from "./voice.mjs";
 import { EDITIONS } from "../src/core/editions.ts";
+
+/** Every film happens on the same morning, so a video can be made again and look the same. */
+export const NOW = "2026-11-18T10:20:00+01:00";
 
 const { chromium } = createRequire(import.meta.url)("playwright");
 const HERE = import.meta.dirname;
@@ -20,7 +24,7 @@ const GAP = 350; // silence after each step's voice
 let pace = 1; // pictures-only runs hurry
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms * pace));
 
-export const launch = () => chromium.launch({ args: ["--force-color-profile=srgb"] });
+export const launch = () => chromium.launch({ args: ["--force-color-profile=srgb", "--lang=fr-FR"], env: { ...process.env, LANGUAGE: "fr" } });
 
 /** "@pay" is shorthand for [data-tour="pay"]; anything else is a Playwright selector. */
 const sel = (q) => (q.startsWith("@") ? q.replace(/^@([\w-]+)/, '[data-tour="$1"]') : q);
@@ -81,6 +85,11 @@ class Stage {
   go(screen) { return this.run(({ store }, s) => store.usePos.getState().go(s), screen); }
   nav(screen, o) { return this.click(`@nav-${screen}`, o); }
   close() { return this.click("@modal-close"); }
+  /** A full-screen title in the middle of a film ("the second till"). */
+  async card(title, sub = "", ms = 1500) { await this.page.evaluate(([t, s]) => { S.clear(); S.card(t, s); }, [title, sub]); await sleep(500 + ms); }
+  async uncard() { await this.page.evaluate(() => S.uncard()); await sleep(450); }
+  /** The customer screen, shown in a corner like a second monitor. */
+  async second(on = true) { await this.page.evaluate((v) => S.second(v), on); await sleep(1200); }
 }
 
 export function runInApp(frame, fn, arg) {
@@ -94,20 +103,19 @@ export function runInApp(frame, fn, arg) {
 }
 
 const seconds = (f) => Number(execFileSync("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", f]).toString());
-const clip = (dir, i) => path.join(dir, `${String(i).padStart(2, "0")}.wav`);
 
 /**
  * opts.still: no filming, save one picture at the end of each step (fast check).
- * opts.voice: folder with one folder of clips per video.
+ * opts.voice: folder of clips, one per sentence (see voice.mjs).
  */
 export async function record(browser, video, opts) {
   if (opts.still) pace = 0.3;
-  const work = path.join(opts.work, video.id);
+  const work = path.join(opts.work, video.id.replace("/", "-"));
   rmSync(work, { recursive: true, force: true });
   mkdirSync(path.join(work, "f"), { recursive: true });
-  const voiceDir = path.join(opts.voice, video.id);
   const context = await browser.newContext({ viewport: { width: 1440, height: 810 }, deviceScaleFactor: opts.still ? 1 : 4 / 3, locale: "fr-FR", timezoneId: "Africa/Algiers" });
   const page = await context.newPage();
+  await page.clock.setSystemTime(new Date(NOW));
   const errors = [];
   page.on("pageerror", (e) => errors.push(`page error: ${e.message}`));
   page.on("console", (m) => { if (m.type() === "error" && !/favicon|Failed to load resource/.test(m.text())) errors.push(m.text().slice(0, 300)); });
@@ -128,7 +136,13 @@ export async function record(browser, video, opts) {
   const app = page.frames().find((f) => f !== page.mainFrame());
   await app.waitForFunction(() => document.querySelector("#root")?.children.length && !/^جارٍ التحميل/.test(document.body.innerText.trim()), null, { timeout: 60000 });
   if (video.seed) await video.seed((fn, arg) => runInApp(app, fn, arg), app);
-  await runInApp(app, ({ store }) => { store.usePos.setState({ demo: false }); });
+  // The film shows the desktop app: no "browser demo" banner. Leaving and reopening the first screen shows the seeded data.
+  await runInApp(app, async ({ store }, seeded) => {
+    const s = store.usePos;
+    s.subscribe((v) => { if (v.demo) s.setState({ demo: false }); });
+    s.setState({ demo: false });
+    if (seeded) { s.getState().go("guide"); await new Promise((r) => setTimeout(r, 150)); s.getState().go("checkout"); }
+  }, !!video.seed);
   await page.evaluate(() => document.fonts.ready);
   await sleep(600);
   if (opts.still) await page.screenshot({ path: path.join(work, "s00.png") });
@@ -151,7 +165,7 @@ export async function record(browser, video, opts) {
   const t0 = Date.now() / 1000;
   for (let i = 0; i < video.steps.length; i++) {
     const step = video.steps[i];
-    const c = clip(voiceDir, i);
+    const c = clipOf(opts.voice, step.say);
     const has = existsSync(c);
     const need = (has ? seconds(c) : Math.max(1.6, step.say.length / SPEECH_CPS)) * 1000 + GAP;
     const start = Date.now();
@@ -186,8 +200,8 @@ export async function record(browser, video, opts) {
   txt += `file '${used.at(-1).f}'\n`;
   writeFileSync(path.join(work, "frames.txt"), txt);
   const total = end - t0;
-  const out = path.join(opts.out, `${video.id}.mp4`);
-  mkdirSync(opts.out, { recursive: true });
+  const out = path.join(opts.out, video.file);
+  mkdirSync(path.dirname(out), { recursive: true });
   const voiced = marks.filter((m) => m.clip);
   const args = ["-y", "-v", "error", "-safe", "0", "-f", "concat", "-i", path.join(work, "frames.txt")];
   for (const m of voiced) args.push("-i", m.clip);

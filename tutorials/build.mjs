@@ -1,4 +1,4 @@
-/** node tutorials/build.mjs [--still] [--jobs n] [id...]   (needs `npm run dev` running) */
+/** node tutorials/build.mjs [--still] [--jobs n] [<set>/<name> | <set> | <name>...]   (needs `npm run dev` running) */
 import { mkdirSync } from "node:fs";
 import path from "node:path";
 import { launch, record } from "./recorder.mjs";
@@ -12,7 +12,7 @@ const jobs = Number(val("--jobs", still ? 3 : 1));
 const root = val("--dir", "/tmp/tutorials");
 const opts = { still, work: path.join(root, "work"), voice: path.join(root, "voice"), out: path.join(root, "out") };
 mkdirSync(opts.work, { recursive: true });
-const list = args.length ? VIDEOS.filter((v) => args.some((a) => v.id === a || v.id.startsWith(a + "-"))) : VIDEOS;
+const list = args.length ? VIDEOS.filter((v) => args.some((a) => v.id === a || v.name === a || v.id.startsWith(a + "/"))) : VIDEOS;
 const browser = await launch();
 let failed = 0;
 const queue = [...list];
