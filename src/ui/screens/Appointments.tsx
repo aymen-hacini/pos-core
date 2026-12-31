@@ -49,11 +49,8 @@ export function Appointments() {
   useEffect(() => { const id = setInterval(() => setNow(new Date()), 60_000); return () => clearInterval(id); }, []);
   const scroller = useRef<HTMLDivElement>(null);
 
+  const columns: (Staff | null)[] = servicesOn && staff?.length ? staff : [null];
   const list = appts ?? [];
-  // Bookings for "first available", or for someone who left the team, get their own column.
-  const loose = (a: Appointment) => !staff?.some((s) => s.id === a.staff_id);
-  const byStaff = servicesOn && !!staff?.length;
-  const columns: (Staff | null)[] = byStaff ? [...staff, ...(list.some(loose) ? [null] : [])] : [null];
   const start = Math.min(OPEN, ...list.map((a) => Math.floor(minuteOfDay(a.start_at) / 60) * 60));
   const end = Math.max(CLOSE, ...list.map((a) => Math.ceil((minuteOfDay(a.start_at) + a.duration_min) / 60) * 60));
   const hours = Array.from({ length: (end - start) / 60 }, (_, i) => start + i * 60);
@@ -102,7 +99,7 @@ export function Appointments() {
           <div className="w-14 shrink-0" />
           {columns.map((s, i) => (
             <div key={s?.id ?? i} className="flex min-w-[150px] flex-1 items-center gap-2 border-s border-line px-3 py-2 font-semibold">
-              {s ? <><span className="size-3 rounded-full" style={{ background: s.color }} />{s.name}</> : <span className="text-muted">{t(byStaff ? "queue.anyone" : "appointments.allBookings")}</span>}
+              {s ? <><span className="size-3 rounded-full" style={{ background: s.color }} />{s.name}</> : <span className="text-muted">{t("appointments.allBookings")}</span>}
             </div>
           ))}
         </div>
@@ -125,7 +122,7 @@ export function Appointments() {
                 setEdit({ staff_id: s?.id ?? null, start_at: `${day}T${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`, duration_min: 30 });
               }}
             >
-              {list.filter((a) => (s ? a.staff_id === s.id : !byStaff || loose(a))).map((a) => {
+              {list.filter((a) => (s ? a.staff_id === s.id : true)).map((a) => {
                 const top = (minuteOfDay(a.start_at) - start) * PX_PER_MIN;
                 const h = Math.max(22, a.duration_min * PX_PER_MIN - 2);
                 const color = s?.color ?? staff?.find((x) => x.id === a.staff_id)?.color ?? "#0e8a7e";
