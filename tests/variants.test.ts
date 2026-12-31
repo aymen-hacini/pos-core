@@ -66,6 +66,7 @@ describe("sizes and colours", () => {
   it("parses typed lists", () => {
     expect(parseList("S, M ,L,, M")).toEqual(["S", "M", "L"]);
     expect(parseList("Noir;Bleu marine")).toEqual(["Noir", "Bleu marine"]);
+    expect(parseList("أسود، أبيض؛ أزرق سماوي")).toEqual(["أسود", "أبيض", "أزرق سماوي"]);
   });
 });
 

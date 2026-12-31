@@ -301,7 +301,7 @@ function Campaigns() {
 function LoyaltySettings() {
   const { t } = useTranslation();
   const money = useMoney();
-  const [saved] = useLoad(() => loyaltyConfig(ctx().db), []);
+  const [saved, reload] = useLoad(() => loyaltyConfig(ctx().db), []);
   const [v, setV] = useState<LoyaltyConfig | null>(null);
   const c = v ?? saved;
   if (!c) return null;
@@ -311,7 +311,7 @@ function LoyaltySettings() {
     : t("loyalty.exampleVisit", { visits: Math.ceil(c.redeemPoints / Math.max(1, c.perVisit)), min: money(c.minTicket), value: money(c.redeemValue) });
   return (
     <div className="grid gap-5 lg:grid-cols-2">
-      <Card tour="loyalty-settings" title={t("loyalty.title")} actions={<Button size="sm" variant="primary" disabled={!v} onClick={async () => { if (await attempt(() => setLoyaltyConfig(ctx(), actor(), c), t("common.saved"))) setV(null); }}>{t("common.save")}</Button>}>
+      <Card tour="loyalty-settings" title={t("loyalty.title")} actions={<Button size="sm" variant="primary" disabled={!v} onClick={async () => { if (await attempt(() => setLoyaltyConfig(ctx(), actor(), c), t("common.saved"))) { reload(); setV(null); } }}>{t("common.save")}</Button>}>
         <div className="space-y-4">
           <div className="grid grid-cols-2 gap-2">
             {(["amount", "visit"] as const).map((m) => (
