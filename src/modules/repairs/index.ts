@@ -76,10 +76,19 @@ CREATE TRIGGER repair_event_append_only_u BEFORE UPDATE ON repair_event BEGIN SE
 CREATE TRIGGER repair_event_append_only_d BEFORE DELETE ON repair_event BEGIN SELECT RAISE(ABORT, 'repair history is append-only'); END;
 `;
 
+/** The sale was a mistake: the repair goes back to ready, so it can be charged again. */
+async function afterSaleVoided({ tx, saleId, staffId, now }: { tx: Db; saleId: string; staffId: string; now: string }): Promise<void> {
+  for (const t of await tx.select<{ id: string }>("SELECT id FROM repair_ticket WHERE sale_id = ? AND status = 'delivered'", [saleId])) {
+    await tx.execute("UPDATE repair_ticket SET status = 'ready', sale_id = NULL, closed_at = NULL, updated_at = ? WHERE id = ?", [now, t.id]);
+    await event(tx, t.id, "ready", "", staffId, now);
+  }
+}
+
 export const repairsModule: ModuleManifest = {
   key: REPAIRS_KEY,
   migrations: [{ id: "repairs/0001", sql: SCHEMA }],
   permissions: [{ action: REPAIRS_MANAGE, roles: ["manager", "cashier", "staff"] }],
+  checkout: { afterSaleVoided },
 };
 
 export interface RepairTicket {

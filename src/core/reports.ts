@@ -216,7 +216,7 @@ export async function periodReport(ctx: PosContext, from: string, to: string): P
     to,
     summary: await salesSummary(db, scope),
     payments: await byPaymentMethod(db, scope),
-    credit: await creditSummary(db, "substr(l.created_at, 1, 10) BETWEEN ? AND ?", [from, to]),
+    credit: await creditSummary(db, "date(l.created_at, 'localtime') BETWEEN ? AND ?", [from, to]),
     creditOutstanding: await creditOutstanding(db),
     byDay: await byDay(db, from, to),
     byItem: await byItem(db, scope, 100),

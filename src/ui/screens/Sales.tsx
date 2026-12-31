@@ -18,7 +18,8 @@ export function Sales() {
   const [from, setFrom] = useState(today());
   const [to, setTo] = useState(today());
   const [q, setQ] = useState("");
-  const [sales, reload] = useLoad(() => listSales(ctx(), { from, to, search: q }), [from, to, q]);
+  const [limit, setLimit] = useState(300);
+  const [sales, reload] = useLoad(() => listSales(ctx(), { from, to, search: q, limit }), [from, to, q, limit]);
   const [open, setOpen] = useState<string | null>(null);
   const [checking, setChecking] = useState(false);
 
@@ -61,6 +62,7 @@ export function Sales() {
           </tr>
         ))}
       </Table>
+      {sales?.length === limit && <Button className="mt-3" onClick={() => setLimit(limit + 300)}>{t("common.showMore")}</Button>}
       {checking && <WarrantyDialog onClose={() => setChecking(false)} onOpenSale={(id) => { setChecking(false); setOpen(id); }} />}
       {open && <SaleModal id={open} onClose={() => setOpen(null)} onChanged={reload} onOpen={setOpen} />}
     </Page>

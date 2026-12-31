@@ -76,8 +76,7 @@ fn db_backup(state: Db<'_>, net: NetS<'_>, app: tauri::AppHandle, dir: Option<St
     if net.remote().is_some() {
         return Err(DbError { message: "client_no_backup".into() }); // the main till keeps the data and the backups
     }
-    let g = state.lock()?;
-    let dest = db::backup(&g.conn, &dir, &stamp, keep_days.unwrap_or(30))?;
+    let dest = db::backup(&state.path, &dir, &stamp, keep_days.unwrap_or(30))?;
     Ok(dest.to_string_lossy().into_owned())
 }
 

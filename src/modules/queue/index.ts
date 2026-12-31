@@ -122,6 +122,9 @@ export async function startServing(ctx: PosContext, actor: Actor, id: string, st
     const t = await getTicket(tx, id);
     assert(t, "not_found");
     assert(t.status === "waiting", "ticket_not_waiting");
+    // A ticket nobody closed on an earlier day must not block this barber forever.
+    const stale = await tx.select<{ id: string }>("SELECT id FROM queue_ticket WHERE staff_id = ? AND status = 'serving' AND business_date < ?", [staffId, localDate(ctx.clock.now())]);
+    for (const s of stale) await closeTicket(tx, s.id, "done", now);
     const busy = await one<{ number: number }>(tx, "SELECT number FROM queue_ticket WHERE staff_id = ? AND status = 'serving'", [staffId]);
     assert(!busy, "staff_busy", undefined, { number: busy?.number });
     await tx.execute("UPDATE queue_ticket SET status = 'serving', staff_id = ?, started_at = ? WHERE id = ?", [staffId, now, id]);
@@ -137,15 +140,20 @@ export async function finishTicket(ctx: PosContext, actor: Actor, id: string, ou
     const t = await getTicket(tx, id);
     assert(t, "not_found");
     assert(t.status === "waiting" || t.status === "serving", "ticket_closed");
-    await tx.execute("UPDATE queue_ticket SET status = ?, finished_at = ? WHERE id = ?", [outcome, now, id]);
-    // An appointment that came through the queue follows its ticket.
-    if (t.appointment_id) {
-      await tx.execute(
-        "UPDATE appointment SET status = ?, updated_at = ? WHERE id = ? AND status = 'arrived'",
-        [outcome === "done" ? "done" : "no_show", now, t.appointment_id],
-      );
-    }
+    await closeTicket(tx, id, outcome, now);
   });
+}
+
+async function closeTicket(tx: Db, id: string, outcome: "done" | "left", now: string): Promise<void> {
+  await tx.execute("UPDATE queue_ticket SET status = ?, finished_at = ? WHERE id = ?", [outcome, now, id]);
+  const t = await getTicket(tx, id);
+  // An appointment that came through the queue follows its ticket.
+  if (t?.appointment_id) {
+    await tx.execute(
+      "UPDATE appointment SET status = ?, updated_at = ? WHERE id = ? AND status = 'arrived'",
+      [outcome === "done" ? "done" : "no_show", now, t.appointment_id],
+    );
+  }
 }
 
 /** Back to waiting (served by mistake, or the barber was called away). */

@@ -101,7 +101,8 @@ const matches = (t: Partial<Target> | undefined, l: EngineLine) => {
   return items.includes(l.itemId) || (!!l.categoryId && cats.includes(l.categoryId));
 };
 
-interface Unit { line: EngineLine; price: number; used: boolean }
+/** Units of one line not yet taken by an offer. Counted, not listed: a quantity typed by mistake can be huge. */
+interface Stack { line: EngineLine; price: number; left: number }
 
 /** Days between two MM-DD dates, either way round the year. */
 function daysApart(a: string, b: string): number {
@@ -114,8 +115,8 @@ export const promoLabel = (p: Pick<Promo, "name_fr" | "name_ar">) => (p.name_fr 
 
 export function applyPromotions(promos: Promo[], lines: EngineLine[], ctx: EngineContext): PromoHit[] {
   const live = promos.filter((p) => isLive(p, ctx.now));
-  // One entry per unit; weighed lines are a single unit at the line's price.
-  const units: Unit[] = lines.filter((l) => !l.manual && l.unitPrice > 0).flatMap((l) => Array.from({ length: Math.max(0, l.qty) }, () => ({ line: l, price: l.unitPrice, used: false })));
+  // Weighed lines are a single unit at the line's price.
+  const stacks: Stack[] = lines.filter((l) => !l.manual && l.unitPrice > 0 && l.qty > 0).map((l) => ({ line: l, price: l.unitPrice, left: l.qty }));
   const hits = new Map<string, PromoHit>();
   const hit = (p: Promo, lineIndex: number | null, amount: number) => {
     if (amount <= 0) return;
@@ -124,30 +125,46 @@ export function applyPromotions(promos: Promo[], lines: EngineLine[], ctx: Engin
     h.amount += amount;
     hits.set(key, h);
   };
-  const free = (pred: (u: Unit) => boolean) => units.filter((u) => !u.used && pred(u)).sort((a, b) => b.price - a.price);
+  /** What is left of the matching lines, dearest first. */
+  const free = (pred: (l: EngineLine) => boolean) => stacks.filter((s) => s.left > 0 && pred(s.line)).sort((a, b) => b.price - a.price);
+  /** `count` units off the front of the pool, as runs of units of one line. */
+  const take = (pool: Stack[], count: number) => {
+    const runs: { stack: Stack; n: number }[] = [];
+    for (const stack of pool) {
+      if (count <= 0) break;
+      const n = Math.min(stack.left, count);
+      if (n > 0) runs.push({ stack, n });
+      count -= n;
+    }
+    return runs;
+  };
 
   // 1. Menus and bundles: one of each group for a set price, as many times as the cart allows.
   for (const p of live.filter((x) => x.kind === "bundle")) {
     const groups = p.rule.groups ?? [];
     if (!groups.length || p.rule.price === undefined) continue;
+    const pools = groups.map((g) => free((l) => !l.weighed && matches(g, l)));
     for (;;) {
-      const picked: Unit[] = [];
-      for (const g of groups) {
-        const u = free((x) => !x.line.weighed && matches(g, x.line) && !picked.includes(x))[0];
-        if (!u) break;
-        picked.push(u);
+      const picked: Stack[] = [];
+      const taken = (s: Stack) => picked.filter((x) => x === s).length;
+      for (const pool of pools) {
+        const s = pool.find((x) => x.left > taken(x));
+        if (!s) break;
+        picked.push(s);
       }
       if (picked.length < groups.length) break;
-      const full = picked.reduce((n, u) => n + u.price, 0);
+      const full = picked.reduce((n, s) => n + s.price, 0);
       const saving = full - p.rule.price;
       if (saving <= 0) break;
-      for (const u of picked) u.used = true;
+      // The same menu again and again until one of its lines runs out.
+      const times = Math.min(...picked.map((s) => Math.floor(s.left / taken(s))));
+      for (const s of picked) s.left -= times;
       // Shared over the menu's lines in proportion to their price; the last takes the rounding.
-      let left = saving;
-      picked.forEach((u, i) => {
-        const part = i === picked.length - 1 ? left : Math.round((saving * u.price) / full);
-        left -= part;
-        hit(p, u.line.index, part);
+      let rest = saving;
+      picked.forEach((s, i) => {
+        const part = i === picked.length - 1 ? rest : Math.round((saving * s.price) / full);
+        rest -= part;
+        hit(p, s.line.index, part * times);
       });
     }
   }
@@ -158,12 +175,19 @@ export function applyPromotions(promos: Promo[], lines: EngineLine[], ctx: Engin
     const get = p.rule.get ?? 0;
     if (buy < 1 || get < 1) continue;
     const pct = Math.min(100, Math.max(1, p.rule.getPercent ?? 100));
-    const pool = free((u) => !u.line.weighed && matches(p.rule, u.line));
     const size = buy + get;
-    for (let i = 0; i + size <= pool.length; i += size) {
-      const chunk = pool.slice(i, i + size);
-      for (const u of chunk) u.used = true;
-      for (const u of chunk.slice(buy)) hit(p, u.line.index, Math.round((u.price * pct) / 100));
+    const pool = free((l) => !l.weighed && matches(p.rule, l));
+    let units = pool.reduce((n, s) => n + s.left, 0);
+    while (units >= size) {
+      const first = pool.find((s) => s.left > 0)!;
+      // Whole groups inside one line go together; a group over several lines is worked out on its own.
+      const times = Math.max(1, Math.floor(first.left / size));
+      for (const r of take(pool, buy)) r.stack.left -= r.n * times;
+      for (const r of take(pool, get)) {
+        r.stack.left -= r.n * times;
+        hit(p, r.stack.line.index, Math.round((r.stack.price * pct) / 100) * r.n * times);
+      }
+      units -= size * times;
     }
   }
 
@@ -171,11 +195,11 @@ export function applyPromotions(promos: Promo[], lines: EngineLine[], ctx: Engin
   for (const p of live.filter((x) => x.kind === "percent" || x.kind === "amount")) {
     const value = p.rule.value ?? 0;
     if (value <= 0) continue;
-    const pool = free((u) => matches(p.rule, u.line));
-    if (pool.length < (p.rule.minQty ?? 1)) continue;
-    for (const u of pool) {
-      u.used = true;
-      hit(p, u.line.index, p.kind === "percent" ? Math.round((u.price * Math.min(100, value)) / 100) : Math.min(u.price, value));
+    const pool = free((l) => matches(p.rule, l));
+    if (pool.reduce((n, s) => n + s.left, 0) < (p.rule.minQty ?? 1)) continue;
+    for (const s of pool) {
+      hit(p, s.line.index, (p.kind === "percent" ? Math.round((s.price * Math.min(100, value)) / 100) : Math.min(s.price, value)) * s.left);
+      s.left = 0;
     }
   }
 

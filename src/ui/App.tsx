@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState } from "react";
+import { Component, useEffect, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
+import { i18n } from "../i18n";
 import { openBrowserDb } from "../adapters/browser-db";
 import { backupNow, isTauri, openTauriDb } from "../adapters/tauri-db";
 import { netLeave, netSetDevice, netStatus, TILL_NAME_KEY, type NetStatus } from "../adapters/tauri-net";
@@ -237,6 +238,22 @@ function NavButton({ screen, index }: { screen: Screen; index?: number }) {
   );
 }
 
+/** An error in one screen shows a message there; the menu and the other screens keep working. */
+class ScreenBoundary extends Component<{ children: ReactNode }, { error: unknown }> {
+  state = { error: null as unknown };
+  static getDerivedStateFromError(error: unknown) { return { error }; }
+  render() {
+    if (!this.state.error) return this.props.children;
+    return (
+      <div role="alert" className="flex h-full flex-col items-center justify-center gap-3 p-8 text-center">
+        <h2 className="text-2xl font-bold">{i18n.t("errors.generic")}</h2>
+        <p className="max-w-lg text-sm text-muted" dir="auto">{errorText(this.state.error)}</p>
+        <Button variant="primary" size="lg" onClick={() => this.setState({ error: null })}>{i18n.t("network.retry")}</Button>
+      </div>
+    );
+  }
+}
+
 function Shell() {
   const { t } = useTranslation();
   const screen = usePos((s) => s.screen);
@@ -272,27 +289,29 @@ function Shell() {
       <main className="flex min-w-0 flex-1 flex-col">
         {demo && <div className="bg-brass-soft px-4 py-1 text-center text-xs text-brass">{t("app.demo")}</div>}
         <div key={screen} className="min-h-0 flex-1 animate-fade">
-          {screen === "checkout" && <Checkout />}
-          {screen === "tables" && <Tables />}
-          {screen === "queue" && <Queue />}
-          {screen === "appointments" && <Appointments />}
-          {screen === "sales" && <Sales />}
-          {screen === "shift" && <ShiftScreen />}
-          {screen === "customers" && <Customers />}
-          {screen === "marketing" && <Marketing />}
-          {screen === "catalog" && <Catalog />}
-          {screen === "inventory" && <Inventory />}
-          {screen === "suppliers" && <Suppliers />}
-          {screen === "repairs" && <Repairs />}
-          {screen === "quotes" && <Quotes />}
-          {screen === "kitchen" && <Kitchen />}
-          {screen === "preorders" && <Preorders />}
-          {screen === "staff" && <StaffScreen />}
-          {screen === "reports" && <Reports />}
-          {screen === "taxes" && <Taxes />}
-          {screen === "settings" && <Settings />}
-          {screen === "audit" && <Audit />}
-          {screen === "guide" && <Guide />}
+          <ScreenBoundary>
+            {screen === "checkout" && <Checkout />}
+            {screen === "tables" && <Tables />}
+            {screen === "queue" && <Queue />}
+            {screen === "appointments" && <Appointments />}
+            {screen === "sales" && <Sales />}
+            {screen === "shift" && <ShiftScreen />}
+            {screen === "customers" && <Customers />}
+            {screen === "marketing" && <Marketing />}
+            {screen === "catalog" && <Catalog />}
+            {screen === "inventory" && <Inventory />}
+            {screen === "suppliers" && <Suppliers />}
+            {screen === "repairs" && <Repairs />}
+            {screen === "quotes" && <Quotes />}
+            {screen === "kitchen" && <Kitchen />}
+            {screen === "preorders" && <Preorders />}
+            {screen === "staff" && <StaffScreen />}
+            {screen === "reports" && <Reports />}
+            {screen === "taxes" && <Taxes />}
+            {screen === "settings" && <Settings />}
+            {screen === "audit" && <Audit />}
+            {screen === "guide" && <Guide />}
+          </ScreenBoundary>
         </div>
       </main>
       {help && (

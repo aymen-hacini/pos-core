@@ -534,3 +534,15 @@ BEGIN SELECT RAISE(ABORT, 'sale_line_cost is append-only'); END;
 CREATE TRIGGER sale_line_cost_append_only_d BEFORE DELETE ON sale_line_cost
 BEGIN SELECT RAISE(ABORT, 'sale_line_cost is append-only'); END;
 `;
+
+/**
+ * Indexes for a shop with years of sales. Without them the profit view, the
+ * sales list and a refund each read a whole ledger, and get slower every day.
+ */
+export const CORE_SCHEMA_V9 = /* sql */ `
+CREATE INDEX sale_created ON sale(created_at);
+CREATE INDEX sale_day_device ON sale(business_date, device_id);
+CREATE INDEX sale_discount_line ON sale_discount(line_id, amount) WHERE line_id IS NOT NULL;
+CREATE INDEX customer_ledger_sale ON customer_ledger(sale_id) WHERE sale_id IS NOT NULL;
+CREATE INDEX shift_opened ON shift(opened_at);
+`;

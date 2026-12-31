@@ -136,7 +136,11 @@ async function afterSaleVoided({ tx, saleId, staffId, now }: { tx: Db; saleId: s
 
 export const expiryModule: ModuleManifest = {
   key: EXPIRY_KEY,
-  migrations: [{ id: "expiry/0001", sql: SCHEMA }],
+  migrations: [
+    { id: "expiry/0001", sql: SCHEMA },
+    // What is left of a lot is added up on every sale: keep the quantities in the index.
+    { id: "expiry/0002", sql: "CREATE INDEX stock_lot_move_qty ON stock_lot_move(lot_id, qty);" },
+  ],
   checkout: { afterSaleSaved, afterRefundSaved, afterSaleVoided },
 };
 

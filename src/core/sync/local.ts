@@ -174,7 +174,11 @@ export interface OutboxBatch {
 export async function readOutbox(db: Db, limit = 500): Promise<OutboxBatch> {
   const tables = new Map((await syncedTables(db)).map((t) => [t.name, t]));
   const keys = await db.select<{ entity: string; entity_id: string; upto: number }>(
-    `SELECT entity, entity_id, MAX(rowid) AS upto FROM sync_outbox GROUP BY entity, entity_id ORDER BY upto LIMIT ?`,
+    // The last change of each row, found by walking the outbox from its start: grouping
+    // the whole outbox again for every batch holds up the till during a shop's first upload.
+    `SELECT entity, entity_id, rowid AS upto FROM sync_outbox o
+     WHERE NOT EXISTS (SELECT 1 FROM sync_outbox n WHERE n.entity = o.entity AND n.entity_id = o.entity_id AND n.rowid > o.rowid)
+     ORDER BY rowid LIMIT ?`,
     [limit],
   );
   const changes: RowChange[] = [];

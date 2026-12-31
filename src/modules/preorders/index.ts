@@ -53,10 +53,16 @@ CREATE TABLE preorder_line (
 CREATE INDEX preorder_line_order ON preorder_line(preorder_id, position);
 `;
 
+/** The sale was a mistake: the order goes back to ready, so it can be charged again. */
+async function afterSaleVoided({ tx, saleId, now }: { tx: Db; saleId: string; staffId: string; now: string }): Promise<void> {
+  await tx.execute("UPDATE preorder SET status = 'ready', sale_id = NULL, updated_at = ? WHERE sale_id = ? AND status = 'picked_up'", [now, saleId]);
+}
+
 export const preordersModule: ModuleManifest = {
   key: PREORDERS_KEY,
   migrations: [{ id: "preorders/0001", sql: SCHEMA }],
   permissions: [{ action: PREORDERS_MANAGE, roles: ["manager", "cashier", "staff"] }],
+  checkout: { afterSaleVoided },
 };
 
 export type PreorderStatus = "open" | "ready" | "picked_up" | "cancelled";

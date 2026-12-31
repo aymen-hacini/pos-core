@@ -112,9 +112,16 @@ async function afterSaleVoided({ tx, saleId, staffId, now }: { tx: Db; saleId: s
   }
 }
 
+/** Refunds look a movement up by its sale line; the stock screens add up one item's movements. */
+const INDEXES = /* sql */ `
+CREATE INDEX stock_movement_line ON stock_movement(sale_line_id) WHERE sale_line_id IS NOT NULL;
+CREATE INDEX stock_movement_qty ON stock_movement(item_id, qty_delta);
+CREATE INDEX stock_movement_by_hand ON stock_movement(created_at) WHERE kind IN ('adjust','count');
+`;
+
 export const inventoryModule: ModuleManifest = {
   key: INVENTORY_KEY,
-  migrations: [{ id: "inventory/0001", sql: SCHEMA }, { id: "inventory/0002", sql: REORDER_SCHEMA }],
+  migrations: [{ id: "inventory/0001", sql: SCHEMA }, { id: "inventory/0002", sql: REORDER_SCHEMA }, { id: "inventory/0003", sql: INDEXES }],
   permissions: [{ action: INVENTORY_MANAGE, roles: ["manager"] }],
   checkout: { afterSaleSaved, afterRefundSaved, afterSaleVoided },
 };

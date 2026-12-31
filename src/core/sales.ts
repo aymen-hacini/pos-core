@@ -481,11 +481,13 @@ export async function refundSale(ctx: PosContext, actor: Actor, input: RefundInp
     if (fullyRefunded) {
       // Make cumulative refunds equal the original total exactly.
       discount = -(orig.discount + prev!.discount);
-      const needTotal = -orig.total - prev!.total;
+      const needTotal = Math.min(0, -orig.total - prev!.total);
       rounding = needTotal - (subtotal - discount);
     } else {
       discount = orig.subtotal > 0 ? -Math.round((orig.discount * -subtotal) / orig.subtotal) : 0;
-      rounding = 0;
+      // A ticket rounded down was paid less than its lines add up to: never give back more than is left of it.
+      const left = Math.max(0, orig.total + prev!.total);
+      rounding = Math.max(0, -left - (subtotal - discount));
     }
     const total = subtotal - discount + rounding;
     assert(total <= 0, "invalid_refund_total");

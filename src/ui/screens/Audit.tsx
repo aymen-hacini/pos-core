@@ -23,8 +23,8 @@ export function Audit() {
           <tr key={r.id}>
             <td className="num whitespace-nowrap px-3 py-2">{fmtDateTime(r.created_at)}</td>
             <td className="px-3 py-2">{r.staff_name ?? "—"}</td>
-            <td className="num px-3 py-2 font-semibold">{r.action}</td>
-            <td className="px-3 py-2">{r.entity}</td>
+            <td className="px-3 py-2 font-semibold">{t(`audit.actions.${r.action.replace(".", "_")}`, { defaultValue: r.action })}</td>
+            <td className="px-3 py-2">{t(`audit.entities.${r.entity}`, { defaultValue: r.entity })}</td>
             <td className="px-3 py-2 text-xs text-muted">{brief(r.before_json)}{r.before_json && r.after_json ? " → " : ""}{brief(r.after_json)}</td>
           </tr>
         ))}

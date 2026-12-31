@@ -27,7 +27,7 @@ Offline-first point of sale for Algerian shops: one shared core plus vertical mo
 - **Several tills in one shop:** the main till shares its data on the shop network (no internet needed); another till pairs with a 6-digit code shown on the main till and then works on the same products, customers and sales, with its own drawer, shift and sale numbers (B-…, C-…). See [Several tills](#several-tills).
 - **Updates:** Settings › Updates checks GitHub Releases and installs a signed update (the app restarts). Nothing is forced; offline shops never see a prompt.
 - **Barbershop module:** barber on every service line, commission rules (percent or fixed), earnings report.
-- **Trust:** PIN login, role permissions, audit log, history that cannot be edited (enforced by database triggers), hourly local backups kept 30 days.
+- **Trust:** PIN login, role permissions, audit log, history that cannot be edited (enforced by database triggers), hourly local backups (all of the last 2 days, then the last of each day for 30 days).
 
 ## Stack
 
@@ -70,6 +70,7 @@ Requirements: Node 22.13+, Rust stable, and on Windows the WebView2 runtime (pre
 ```bash
 npm install
 npm test            # core logic and receipt tests
+npm run stress      # 50,000 orders in every edition (about 25 min; one edition: npm run stress -- --project cafe)
 npm run dev         # UI in a browser (demo mode: SQLite in WebAssembly, saved in the browser)
 npm run tauri dev   # desktop app
 npm run tauri build # Windows installer (NSIS) in src-tauri/target/release/bundle/nsis

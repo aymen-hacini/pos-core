@@ -195,7 +195,7 @@ function Permissions() {
       <Table head={["", ...roles.map((r) => t(`staff.roles.${r}`))]}>
         {MATRIX_ACTIONS.map((a) => (
           <tr key={a}>
-            <td className="num px-3 py-2 text-muted">{a}</td>
+            <td className="px-3 py-2">{t(`staff.can.${a.replace(".", "_")}`)}</td>
             {roles.map((r) => (
               <td key={r} className="px-3 py-2">
                 <input type="checkbox" className="size-5 accent-brand-600" checked={Boolean(matrix?.[`${r}|${a}`])} onChange={async (e) => { await attempt(() => setPermission(ctx().db, r, a, e.target.checked)); reload(); }} />
