@@ -95,7 +95,7 @@ function QuoteModal({ id, onClose, onChanged }: { id: string; onClose: () => voi
           ))}
         </Table>
         <div className="flex flex-col items-end gap-0.5 text-sm">
-          {d.discount > 0 && <span className="text-muted">{t("checkout.discount")} −{money(d.discount)}</span>}
+          {d.discount > 0 && <span className="text-muted">{t("checkout.discount")} <span className="num">−{money(d.discount)}</span></span>}
           <span className="num text-2xl font-bold">{money(d.total)}</span>
         </div>
       </div>

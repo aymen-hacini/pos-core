@@ -2,6 +2,7 @@
  * Plain-text receipt for WhatsApp: the same content as the paper ticket,
  * short enough to read on a phone. *bold* is WhatsApp's own markup.
  */
+import { isolateNumbers } from "../core/bidi";
 import { formatDzd } from "../core/money";
 import type { SaleDetail } from "../core/sales";
 import { lineNames } from "../core/sales";
@@ -32,5 +33,5 @@ export function saleText(shop: Pick<Shop, "name" | "phone" | "receipt_footer">, 
   if (extra.balance) out.push(`${w.balance} : ${m(extra.balance)}`);
   out.push("", shop.receipt_footer || w.thanks);
   if (shop.phone) out.push(shop.phone);
-  return out.join("\n");
+  return isolateNumbers(out.join("\n"));
 }

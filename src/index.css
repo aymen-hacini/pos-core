@@ -43,13 +43,19 @@
   @keyframes ripple { from { transform: scale(.3); opacity: .55; } to { transform: scale(2.4); opacity: 0; } }
 }
 
-html, body, #root { height: 100%; }
+/* The window itself never scrolls: each screen and the menu scroll on their own. */
+html, body, #root { height: 100%; overflow: hidden; }
 body {
   @apply bg-surface text-ink antialiased select-none;
   font-feature-settings: "tnum";
 }
 input, textarea, select { @apply select-text; }
-.num { font-variant-numeric: tabular-nums; direction: ltr; unicode-bidi: isolate; }
+
+/* Numbers read left to right in both languages, but line up with the text around them. */
+@layer components {
+  .num { font-variant-numeric: tabular-nums; direction: ltr; unicode-bidi: isolate; text-align: -webkit-match-parent; }
+}
+
 
 :focus-visible { outline: 2px solid var(--color-brand-500); outline-offset: 2px; }
 button:focus:not(:focus-visible) { outline: none; }

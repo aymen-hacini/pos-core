@@ -30,8 +30,8 @@ describe("money helpers", () => {
     expect(quickCashOptions(2000)).toEqual([2000]);
   });
   it("formats dinars with Latin or Arabic digits", () => {
-    expect(formatDzd(12500)).toBe("12 500 DA");
-    expect(formatDzd(1500, "arabic", "دج")).toBe("١ ٥٠٠ دج");
+    expect(formatDzd(12500)).toBe("12\u00a0500 DA");
+    expect(formatDzd(1500, "arabic", "دج")).toBe("\u2066١\u00a0٥٠٠\u2069 دج");
   });
 });
 

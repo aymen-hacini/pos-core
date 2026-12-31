@@ -1,3 +1,4 @@
+import { isolateLtr } from "./bidi";
 import { assertInt, PosError } from "./util";
 
 /** Amounts are integer dinars everywhere. */
@@ -56,10 +57,13 @@ export function quickCashOptions(due: Dzd): Dzd[] {
   return [...opts].filter((v) => v >= due).sort((a, b) => a - b).slice(0, 5);
 }
 
+/** Thousands are joined by no-break spaces: a plain space flips the groups in Arabic text ("200 3" for 3 200). */
 export function formatDzd(amount: Dzd, numerals: "latin" | "arabic" = "latin", suffix = "DA"): string {
-  const s = Math.abs(amount).toString().replace(/\B(?=(\d{3})+(?!\d))/g, " ");
+  const s = Math.abs(amount).toString().replace(/\B(?=(\d{3})+(?!\d))/g, "\u00a0");
   const signed = (amount < 0 ? "-" : "") + s;
-  const digits = numerals === "arabic" ? toArabicDigits(signed) : signed;
+  const text = numerals === "arabic" ? toArabicDigits(signed) : signed;
+  // Arabic text would move a minus sign, and Arabic digits, to the other side of what is next to them.
+  const digits = amount < 0 || numerals === "arabic" ? isolateLtr(text) : text;
   return suffix ? `${digits} ${suffix}` : digits;
 }
 

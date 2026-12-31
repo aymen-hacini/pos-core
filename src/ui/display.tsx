@@ -207,7 +207,7 @@ export function CustomerDisplay() {
           <div>
             <div className="text-6xl font-bold">{t("thanks")}</div>
             {s.lastSale.change > 0 && <div className="mt-8"><div className="text-3xl text-white/70">{t("change")}</div><div className="num text-9xl font-bold text-brass">{money(s.lastSale.change)}</div></div>}
-            {s.lastSale.points > 0 && <div className="mt-8 text-4xl font-semibold text-amber-300">★ +{s.lastSale.points} {t("points")}</div>}
+            {s.lastSale.points > 0 && <div className="mt-8 text-4xl font-semibold text-amber-300">★ <span className="num">+{s.lastSale.points}</span> {t("points")}</div>}
           </div>
         </div>
       )}

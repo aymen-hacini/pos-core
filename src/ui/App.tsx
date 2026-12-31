@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { openBrowserDb } from "../adapters/browser-db";
 import { backupNow, isTauri, openTauriDb } from "../adapters/tauri-db";
@@ -216,13 +216,17 @@ function NavButton({ screen, index }: { screen: Screen; index?: number }) {
   const { t } = useTranslation();
   const current = usePos((s) => s.screen);
   const active = current === screen;
+  const ref = useRef<HTMLButtonElement>(null);
+  // Screens opened by a shortcut or a lesson: show their button in a scrolled menu.
+  useEffect(() => { if (active) ref.current?.scrollIntoView({ block: "nearest" }); }, [active]);
   return (
     <button
+      ref={ref}
       data-tour={`nav-${screen}`}
       onClick={() => { play("tap"); usePos.getState().go(screen); }}
       title={index !== undefined ? `Ctrl+${index + 1}` : undefined}
       className={cx(
-        "relative flex w-full flex-col items-center gap-1 rounded-xl px-1 py-2 text-[11px] font-semibold transition-colors",
+        "relative flex w-full shrink-0 flex-col items-center gap-1 rounded-xl px-1 py-2 text-[11px] font-semibold transition-colors",
         active ? "bg-white/10 text-white" : "text-slate-400 hover:bg-white/5 hover:text-slate-200",
       )}
     >
@@ -252,11 +256,14 @@ function Shell() {
 
   return (
     <div className="flex h-full">
-      <nav className="flex w-[84px] shrink-0 flex-col gap-0.5 bg-ink p-2">
-        {allowed.map((s, i) => <NavButton key={s} screen={s} index={i} />)}
-        <div className="my-1 h-px bg-white/10" />
-        <NavButton screen="guide" />
-        <div className="mt-auto space-y-0.5">
+      <nav className="flex w-[84px] shrink-0 flex-col bg-ink">
+        {/* A long menu scrolls by itself; the page beside it stays put. */}
+        <div className="flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto overscroll-contain p-2">
+          {allowed.map((s, i) => <NavButton key={s} screen={s} index={i} />)}
+          <div className="my-1 h-px shrink-0 bg-white/10" />
+          <NavButton screen="guide" />
+        </div>
+        <div className="shrink-0 space-y-0.5 border-t border-white/10 px-2 py-1.5">
           <SideIcon tour="nav-shortcuts" icon="keyboard" label={t("shortcuts.short")} onClick={() => setHelp(true)} />
           <SideIcon tour="nav-sound" icon={sound ? "sound" : "mute"} label={sound ? t("sound.on") : t("sound.off")} onClick={() => setSoundEnabled(!sound)} />
           <SideIcon icon="lock" label={user.name} onClick={() => usePos.getState().logout()} title={t("nav.lock")} />
