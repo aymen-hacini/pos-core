@@ -48,8 +48,8 @@ export function Lock() {
   });
 
   return (
-    <div className="flex h-full items-center justify-center bg-gradient-to-br from-slate-900 to-brand-800 p-6">
-      <div className="w-full max-w-3xl">
+    <div className="flex h-full overflow-y-auto bg-gradient-to-br from-slate-900 to-brand-800 p-6">
+      <div className="m-auto w-full max-w-3xl">
         <h1 className="mb-1 text-center text-3xl font-bold text-white">{shop.name}</h1>
         <p className="mb-6 text-center text-slate-300">{picked ? t("lock.enterPin") : t("lock.title")}</p>
         <div className="grid gap-6 rounded-2xl bg-white/95 p-6 shadow-2xl md:grid-cols-2">

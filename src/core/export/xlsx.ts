@@ -3,6 +3,7 @@
  * few OOXML parts Excel, LibreOffice and Google Sheets need. Enough for reports:
  * several sheets, bold header row, number cells, money/qty formats, column widths, RTL.
  */
+import { stripBidi } from "../bidi";
 import type { ExportDoc, ExportTable } from "./doc";
 
 const enc = new TextEncoder();
@@ -77,7 +78,7 @@ export function zip(files: { name: string; data: Uint8Array }[]): Uint8Array<Arr
 }
 
 const esc = (s: string) =>
-  s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!)
+  stripBidi(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!)
     // XML 1.0 forbids most control characters
     .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, "");
 

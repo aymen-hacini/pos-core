@@ -180,7 +180,7 @@ function RepairModal({ id, onClose, onChanged }: { id: string; onClose: () => vo
   const shown = lines ?? r.lines.map((l) => ({ itemId: l.item_id, qty: l.qty, price: l.price }));
   const total = shown.reduce((s, l) => s + l.qty * l.price, 0);
   const changed = () => { reload(); onChanged(); };
-  const matches = pick.trim() ? (items ?? []).filter((i) => itemName(i, lang).toLowerCase().includes(pick.trim().toLowerCase())).slice(0, 6) : [];
+  const matches = pick.trim() ? (items ?? []).filter((i) => `${i.name_ar} ${i.name_fr}`.toLowerCase().includes(pick.trim().toLowerCase())).slice(0, 6) : [];
 
   const charge = async (detail: RepairDetail) => {
     if (lines && !(await attempt(() => setRepairLines(ctx(), actor(), detail.id, lines)))) return;

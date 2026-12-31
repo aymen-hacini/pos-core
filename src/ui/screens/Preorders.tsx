@@ -132,7 +132,7 @@ function PreorderDialog({ edit, onClose, onSaved }: { edit?: Preorder; onClose: 
   const [lines, setLines] = useState<Line[] | null>(null);
   const shown: Line[] = lines ?? (edit && items ? edit.lines.flatMap((l) => (byId.get(l.item_id) ? [{ item: byId.get(l.item_id)!, itemId: l.item_id, qty: l.qty, unitPrice: l.unit_price }] : [])) : []);
   const total = shown.reduce((s, l) => s + l.qty * l.unitPrice, 0);
-  const matches = pick.trim() ? (items ?? []).filter((i) => itemName(i, lang).toLowerCase().includes(pick.trim().toLowerCase())).slice(0, 6) : [];
+  const matches = pick.trim() ? (items ?? []).filter((i) => `${i.name_ar} ${i.name_fr}`.toLowerCase().includes(pick.trim().toLowerCase())).slice(0, 6) : [];
   const ok = shown.length > 0 && (edit || phone.trim() || name.trim()) && pickupOn;
   const add = (it: Item) => {
     play("add");

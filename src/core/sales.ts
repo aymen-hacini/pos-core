@@ -1,4 +1,5 @@
 import { audit } from "./audit";
+import { isolateNumbers } from "./bidi";
 import type { PosContext } from "./context";
 import type { Db } from "./db/types";
 import { one, scalar } from "./db/types";
@@ -152,7 +153,7 @@ function snapshotName(item: ItemRow): string {
 /** Splits "Coupe homme | حلاقة رجالية" back into its two names. */
 export function lineNames(snapshot: string): { fr: string; ar: string } {
   const [fr, ar] = snapshot.split(" | ");
-  return { fr: fr ?? snapshot, ar: ar ?? fr ?? snapshot };
+  return { fr: fr ?? snapshot, ar: isolateNumbers(ar ?? fr ?? snapshot) };
 }
 
 export interface SaleTotals {

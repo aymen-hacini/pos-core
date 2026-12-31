@@ -62,7 +62,7 @@ describe("receipt layout", () => {
     await closeShift(ctx, owner, { counts: [{ value: 1000, kind: "note", count: 1 }, { value: 200, kind: "note", count: 1 }, { value: 100, kind: "coin", count: 1 }] });
     const z = await zReport(ctx, shift.id);
     const blocks = zReportReceipt((await getShop(ctx))!, z, { lang: "fr", bilingual: false, numerals: "latin", labels: fr.receipt as ReceiptLabels });
-    expect(blocks).toContainEqual(expect.objectContaining({ left: fr.receipt.expectedCash, right: "1 350 DA" }));
-    expect(blocks).toContainEqual(expect.objectContaining({ left: fr.receipt.difference, right: "-50 DA" }));
+    expect(blocks).toContainEqual(expect.objectContaining({ left: fr.receipt.expectedCash, right: "1\u00a0350 DA" }));
+    expect(blocks).toContainEqual(expect.objectContaining({ left: fr.receipt.difference, right: "\u2066-50\u2069 DA" }));
   });
 });

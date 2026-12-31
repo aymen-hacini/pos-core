@@ -523,7 +523,7 @@ export function Checkout() {
                 >
                   <div className="flex items-start gap-2">
                     <button data-tour={idx === 0 ? "line-edit" : undefined} className="min-w-0 flex-1 text-start" onClick={() => { play("tap"); setEditing(l); }}>
-                      <div className="truncate font-semibold">{lang === "ar" ? l.name_ar : l.name_fr}</div>
+                      <div className="truncate font-semibold">{itemName(l, lang)}</div>
                       {l.options?.length ? <div className="text-xs leading-snug text-brand-700">{optionsLine(l.options, lang)}</div> : null}
                       {l.serial && <div className="num text-xs text-brand-700" dir="ltr">{t("serials.sn")} {l.serial}</div>}
                       {l.itemId && expiries?.get(l.itemId) && expiries.get(l.itemId)! < today() && <div data-tour="expired-line" className="text-xs font-semibold text-rose-700">{t("expiry.expiredLine", { date: fmtDay(expiries.get(l.itemId)!, lang) })}</div>}
@@ -796,7 +796,7 @@ function SaleDone({ sale }: { sale: { id: string; number: string; change: number
           <div className="num text-5xl font-bold tracking-tight text-brass">{money(shown)}</div>
         </div>
       )}
-      {sale.points > 0 && <div className="mt-2 text-sm font-semibold text-amber-800">★ +{sale.points} {t("loyalty.pts")}</div>}
+      {sale.points > 0 && <div className="mt-2 text-sm font-semibold text-amber-800">★ <span className="num">+{sale.points}</span> {t("loyalty.pts")}</div>}
       <div className="mt-3 flex justify-center gap-1">
         <Button size="sm" variant="ghost" onClick={() => printSale(sale.id, { reprint: true })}>{t("common.reprint")}</Button>
         <Button data-tour="wa-receipt" size="sm" variant="ghost" onClick={() => setWa(true)}><Icon name="whatsapp" className="size-4" /> WhatsApp</Button>
