@@ -7,7 +7,8 @@
  * each step's voice clip at the moment that step started.
  */
 import { createRequire } from "node:module";
-import { execFileSync } from "node:child_process";
+import { execFile, execFileSync } from "node:child_process";
+import { promisify } from "node:util";
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { clipOf } from "./voice.mjs";
@@ -213,7 +214,8 @@ export async function record(browser, video, opts) {
   } else { args.push("-f", "lavfi", "-i", "anullsrc=r=48000:cl=mono"); }
   args.push("-filter_complex", v + a, "-map", "[v]", "-map", voiced.length ? "[a]" : "1:a", "-t", total.toFixed(2),
     "-c:v", "libx264", "-preset", "medium", "-crf", "21", "-tune", "animation", "-g", "150", "-c:a", "aac", "-b:a", "128k", "-ac", "1", "-movflags", "+faststart", out);
-  execFileSync("ffmpeg", args, { stdio: "inherit" });
+  // Low priority: another film may be recording at the same time.
+  await promisify(execFile)("nice", ["-n", "15", "ffmpeg", "-nostdin", ...args]);
   rmSync(path.join(work, "f"), { recursive: true, force: true });
   return { errors, out, seconds: total, fps: used.length / total, voiced: voiced.length };
 }

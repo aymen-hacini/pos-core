@@ -35,6 +35,7 @@ let odd = 0;
 steps.forEach((s, k) => {
   const from = Math.max(0, pts[cuts[k]].end - 0.06), to = Math.min(total, pts[cuts[k + 1]].start + 0.12);
   const speed = (s.say.length + 4) * rate / (to - from);
+  if (process.argv[3]) console.log(`${s.i} ${from.toFixed(2)}-${to.toFixed(2)} x${speed.toFixed(2)} before ${k ? pts[cuts[k]].d.toFixed(2) : "-"} ${s.say.slice(0, 40)}`);
   if (speed > 1.6 || speed < 0.62) { odd++; console.log(`  check ${s.i}: ${(to - from).toFixed(1)}s for "${s.say.slice(0, 50)}"`); }
   execFileSync("ffmpeg", ["-y", "-v", "error", "-i", take, "-ss", from.toFixed(3), "-to", to.toFixed(3), "-af", "afade=t=in:d=0.02", "-ar", "48000", clipOf(voice, s.say)]);
 });
