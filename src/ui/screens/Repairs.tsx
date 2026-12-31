@@ -184,6 +184,7 @@ function RepairModal({ id, onClose, onChanged }: { id: string; onClose: () => vo
 
   const charge = async (detail: RepairDetail) => {
     if (lines && !(await attempt(() => setRepairLines(ctx(), actor(), detail.id, lines)))) return;
+    if (shown.some((l) => !byId.has(l.itemId))) return usePos.getState().toast("error", t("errors.item_unavailable"));
     const c = await getCustomer(ctx(), detail.customer_id);
     const cartLines = shown.map((l) => {
       const it = byId.get(l.itemId)!;

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { itemName } from "../../core/catalog";
 import { formatWeight, parseWeightInput } from "../../core/weight";
@@ -46,6 +46,8 @@ function QtyInput({ row, value, onChange, onEnter, autoFocus }: { row: { weighed
   );
 }
 
+const PAGE = 200;
+
 export function Inventory() {
   const { t, i18n } = useTranslation();
   const lang = i18n.language as "ar" | "fr";
@@ -53,6 +55,9 @@ export function Inventory() {
   const canManage = useCan("inventory.manage");
   const [q, setQ] = useState("");
   const [filter, setFilter] = useState<Filter>("tracked");
+  // Thousands of rows with five buttons each take seconds to draw: show the first ones, more on demand.
+  const [limit, setLimit] = useState(PAGE);
+  useEffect(() => setLimit(PAGE), [q, filter]);
   const [rows, reload] = useLoad(() => listStock(ctx(), { search: q }), [q]);
   const [value, reloadValue] = useLoad(() => stockValue(ctx()), []);
   const [open, setOpen] = useState<{ row: StockRow; action: Action } | null>(null);
@@ -128,7 +133,7 @@ export function Inventory() {
         head={[t("common.name"), t("inventory.onHand"), t("inventory.minQty"), t("common.status"), t("common.cost"), t("inventory.lastMove"), ""]}
         empty={filter === "tracked" ? t("inventory.emptyTracked") : t("inventory.empty")}
       >
-        {shown.map((r) => {
+        {shown.slice(0, limit).map((r) => {
           const status = stockStatus(r);
           return (
             <tr key={r.item_id} className="hover:bg-surface">
@@ -160,6 +165,11 @@ export function Inventory() {
           );
         })}
       </Table>}
+      {filter !== "expiry" && shown.length > limit && (
+        <div className="mt-3 text-center">
+          <Button size="sm" onClick={() => setLimit(limit + PAGE)}>{t("starter.more", { shown: limit, total: shown.length })}</Button>
+        </div>
+      )}
 
       {reorder && <ReorderDialog onClose={() => setReorder(false)} />}
       {open?.action === "restock" && <RestockDialog row={open.row} onClose={() => setOpen(null)} onDone={done} />}

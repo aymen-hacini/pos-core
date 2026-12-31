@@ -70,6 +70,7 @@ Requirements: Node 22.13+, Rust stable, and on Windows the WebView2 runtime (pre
 ```bash
 npm install
 npm test            # core logic and receipt tests
+npm run stress      # 50,000 orders in every edition (about 25 min; one edition: npm run stress -- --project cafe)
 npm run dev         # UI in a browser (demo mode: SQLite in WebAssembly, saved in the browser)
 npm run tauri dev   # desktop app
 npm run tauri build # Windows installer (NSIS) in src-tauri/target/release/bundle/nsis
