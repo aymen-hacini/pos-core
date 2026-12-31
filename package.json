@@ -10,6 +10,7 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
+    "stress": "vitest run --config vitest.stress.config.ts",
     "tauri": "tauri"
   },
   "engines": {

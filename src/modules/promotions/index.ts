@@ -77,10 +77,10 @@ export async function listPromotions(db: Db, opts: { all?: boolean } = {}): Prom
   return rows.map(toPromo);
 }
 
-/** Coupons used up (max uses reached, voided sales not counted). */
-async function usedUp(db: Db, promos: Promo[]): Promise<Set<string>> {
+/** Which of the coupons on this ticket are used up (max uses reached, voided sales not counted). */
+async function usedUp(db: Db, promos: Promo[], coupons: string[]): Promise<Set<string>> {
   const out = new Set<string>();
-  for (const p of promos.filter((x) => x.kind === "coupon" && x.max_uses)) {
+  for (const p of promos.filter((x) => x.kind === "coupon" && x.max_uses && x.code && coupons.includes(x.code.toUpperCase()))) {
     const n = (await one<{ n: number }>(db,
       `SELECT COUNT(DISTINCT d.sale_id) AS n FROM sale_discount d JOIN sale s ON s.id = d.sale_id WHERE d.source = 'promo' AND d.ref = ? AND s.status <> 'voided'`, [p.id]))!.n;
     if (n >= p.max_uses!) out.add(p.id);
@@ -95,7 +95,7 @@ async function adjustments({ tx, now, input, lines }: AdjustContext): Promise<Sa
     if (coupons.length) throw new PosError("coupon_unknown", undefined, { code: coupons[0] });
     return [];
   }
-  const spent = await usedUp(tx, promos);
+  const spent = await usedUp(tx, promos, coupons);
   for (const c of coupons) {
     const p = promos.find((x) => x.code?.toUpperCase() === c);
     if (p && spent.has(p.id)) throw new PosError("coupon_used_up", undefined, { code: c });
@@ -105,8 +105,9 @@ async function adjustments({ tx, now, input, lines }: AdjustContext): Promise<Sa
   if (input.customerId && promos.some((p) => p.kind === "birthday")) {
     birthday = (await one<{ birthday: string | null }>(tx, "SELECT birthday FROM customer_profile WHERE customer_id = ?", [input.customerId]))?.birthday ?? null;
     const since = new Date(now.getTime() - 300 * 86400_000).toISOString();
+    // CROSS JOIN keeps SQLite on this customer's sales instead of every discount ever given.
     for (const r of await tx.select<{ ref: string }>(
-      `SELECT DISTINCT d.ref FROM sale_discount d JOIN sale s ON s.id = d.sale_id
+      `SELECT DISTINCT d.ref FROM sale s CROSS JOIN sale_discount d ON d.sale_id = s.id
        WHERE d.source = 'promo' AND s.customer_id = ? AND s.status <> 'voided' AND s.created_at >= ?`, [input.customerId, since])) birthdayUsed.add(r.ref);
   }
   try {

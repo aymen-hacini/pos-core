@@ -107,6 +107,8 @@ CREATE TABLE purchase_due (
   due_on TEXT NOT NULL CHECK (due_on GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]')
 );`,
     },
+    // The reorder list looks for the last supplier of every product.
+    { id: "suppliers/0004", sql: "CREATE INDEX purchase_line_item ON purchase_line(item_id);" },
   ],
   permissions: [{ action: SUPPLIERS_MANAGE, roles: ["manager"] }],
 };

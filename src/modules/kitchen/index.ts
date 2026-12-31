@@ -158,7 +158,11 @@ const SELECT = `SELECT o.id, o.number, o.label, o.note, o.status, s.name AS staf
 
 /** Orders still in the kitchen (new, preparing, ready), the oldest first. */
 export async function activeKitchenOrders(ctx: PosContext): Promise<KitchenOrder[]> {
-  const rows = await ctx.db.select<Omit<KitchenOrder, "lines">>(`${SELECT} WHERE o.status IN ('new','preparing','ready') ORDER BY o.created_at LIMIT 200`);
+  // Orders nobody marked served go away after a day, or they would fill the screen and hide the new ones.
+  const rows = await ctx.db.select<Omit<KitchenOrder, "lines">>(
+    `${SELECT} WHERE o.status IN ('new','preparing','ready') AND o.created_at >= ? ORDER BY o.created_at LIMIT 200`,
+    [new Date(ctx.clock.now().getTime() - 24 * 3600_000).toISOString()],
+  );
   return withLines(ctx.db, rows);
 }
 

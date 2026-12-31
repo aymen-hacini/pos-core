@@ -905,7 +905,8 @@ function PayDialog({ total, customer, onClose, onPaid }: {
     if (list.reduce((s, x) => s + x.amount, 0) === total) void finish(list);
     else { play("add"); setPayments(list); }
   };
-  const submit = () => addPayment(method === "cash" ? (given ?? remaining) : (given ?? remaining));
+  // A free ticket (everything discounted) has nothing to pay: Enter closes it like the button does.
+  const submit = () => (total === 0 && !busy ? void finish([]) : addPayment(given ?? remaining));
 
   const keys: Parameters<typeof useHotkeys>[0] = [
     { keys: "F5", run: () => addPayment(remaining) },

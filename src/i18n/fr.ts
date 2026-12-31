@@ -14,7 +14,7 @@ export const fr = {
     name: "Nom", nameAr: "Nom (arabe)", nameFr: "Nom (français)", phone: "Téléphone", price: "Prix", cost: "Coût",
     amount: "Montant", reason: "Motif", note: "Note", date: "Date", from: "Du", to: "Au", total: "Total", qty: "Qté",
     active: "Actif", inactive: "Inactif", color: "Couleur", category: "Catégorie", print: "Imprimer", reprint: "Réimprimer",
-    status: "Statut", actions: "Actions", today: "Aujourd'hui", optional: "facultatif", saved: "Enregistré",
+    showMore: "Afficher plus", status: "Statut", actions: "Actions", today: "Aujourd'hui", optional: "facultatif", saved: "Enregistré",
   },
   nav: {
     suppliers: "Fournisseurs", repairs: "Réparations", quotes: "Devis", kitchen: "Cuisine", preorders: "Commandes", guide: "Guide", checkout: "Caisse", sales: "Ventes", shift: "Caisse du jour", customers: "Clients", marketing: "Marketing", catalog: "Catalogue", inventory: "Stock", taxes: "Impôts",
@@ -298,7 +298,7 @@ export const fr = {
     devicePath: "Port (ex. COM3)", paper: "Largeur du papier", cut: "Couper le papier", drawer: "Ouvrir le tiroir-caisse",
     autoPrint: "Imprimer automatiquement après chaque vente", testPrint: "Imprimer un test", modules: "Modules",
     backup: "Sauvegarde", backupDir: "Dossier de sauvegarde (clé USB ou 2ᵉ disque)", backupNow: "Sauvegarder maintenant",
-    backupDone: "Sauvegarde créée : {{path}}", backupHint: "Sauvegarde automatique toutes les heures et à la fermeture de caisse, 30 jours conservés.",
+    backupDone: "Sauvegarde créée : {{path}}", backupHint: "Sauvegarde automatique toutes les heures et à la fermeture de caisse, 30 jours conservés (après 2 jours, la dernière de chaque jour).",
     moduleNames: { suppliers: "Fournisseurs (livraisons, dettes fournisseurs)", queue: "File d'attente (tickets numérotés, temps d'attente)", appointments: "Rendez-vous (planning par employé)", barcode: "Codes-barres (scanner pour ajouter, créer et réapprovisionner)", tabs: "Plusieurs paniers ouverts (servir 2 ou 3 clients à la fois)", tables: "Tables (libres, occupées, réservées)", services: "Services et équipe (commissions)", inventory: "Stock (entrées, inventaire, alertes)", repairs: "Réparations (fiches, acomptes, suivi atelier)", expiry: "Dates de péremption et lots (premier périmé, premier vendu)", quotes: "Devis et factures proforma (A4, à encaisser plus tard)", kitchen: "Tickets cuisine (écran cuisine, commandes numérotées)", preorders: "Commandes à l'avance (acompte, liste de production)", taxes: "Impôts et cotisations (IFU, CASNOS, échéancier)", promotions: "Promotions et campagnes (happy hour, menus, 2+1, coupons, WhatsApp)", loyalty: "Fidélité (points sur le numéro du client)" },
     resetDemo: "Effacer les données de démo",
   },

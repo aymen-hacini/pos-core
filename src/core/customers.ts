@@ -32,15 +32,24 @@ const SELECT = `SELECT c.id, c.name, c.phone, c.credit_limit, c.notes,
   COALESCE((SELECT SUM(amount) FROM customer_ledger l WHERE l.customer_id = c.id), 0) AS balance
   FROM customer c`;
 
-export function listCustomers(ctx: PosContext, opts: { search?: string; withDebtOnly?: boolean } = {}): Promise<Customer[]> {
-  const where = ["c.deleted_at IS NULL"];
-  const params: string[] = [];
-  if (opts.search?.trim()) {
-    where.push("(c.name LIKE ? OR c.phone LIKE ?)");
-    params.push(`%${opts.search.trim()}%`, `%${opts.search.trim().replace(/\s/g, "")}%`);
-  }
-  const sql = `SELECT * FROM (${SELECT} WHERE ${where.join(" AND ")}) ${opts.withDebtOnly ? "WHERE balance > 0" : ""} ORDER BY name LIMIT 500`;
-  return ctx.db.select<Customer>(sql, params);
+function customerFilter(search?: string): { where: string; params: string[] } {
+  const q = search?.trim();
+  return q
+    ? { where: "c.deleted_at IS NULL AND (c.name LIKE ? OR c.phone LIKE ?)", params: [`%${q}%`, `%${q.replace(/\s/g, "")}%`] }
+    : { where: "c.deleted_at IS NULL", params: [] };
+}
+
+/** By name, the first `limit` (500 unless said otherwise). */
+export function listCustomers(ctx: PosContext, opts: { search?: string; withDebtOnly?: boolean; limit?: number } = {}): Promise<Customer[]> {
+  const { where, params } = customerFilter(opts.search);
+  const sql = `SELECT * FROM (${SELECT} WHERE ${where}) ${opts.withDebtOnly ? "WHERE balance > 0" : ""} ORDER BY name LIMIT ?`;
+  return ctx.db.select<Customer>(sql, [...params, opts.limit ?? 500]);
+}
+
+/** What all the customers matching the search owe together, however many they are. */
+export function totalDebt(ctx: PosContext, search?: string): Promise<number> {
+  const { where, params } = customerFilter(search);
+  return scalar<number>(ctx.db, `SELECT COALESCE(SUM(balance), 0) FROM (${SELECT} WHERE ${where}) WHERE balance > 0`, params);
 }
 
 export async function getCustomer(ctx: PosContext, id: string): Promise<Customer | undefined> {

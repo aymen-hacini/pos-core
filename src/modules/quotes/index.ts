@@ -62,10 +62,16 @@ CREATE TABLE quote_line (
 CREATE INDEX quote_line_quote ON quote_line(quote_id, position);
 `;
 
+/** The sale was a mistake: the quote goes back to open, so it can be charged again. */
+async function afterSaleVoided({ tx, saleId, now }: { tx: Db; saleId: string; staffId: string; now: string }): Promise<void> {
+  await tx.execute("UPDATE quote SET status = 'open', sale_id = NULL, updated_at = ? WHERE sale_id = ? AND status = 'converted'", [now, saleId]);
+}
+
 export const quotesModule: ModuleManifest = {
   key: QUOTES_KEY,
   migrations: [{ id: "quotes/0001", sql: SCHEMA }],
   permissions: [{ action: QUOTES_MANAGE, roles: ["manager", "cashier"] }],
+  checkout: { afterSaleVoided },
 };
 
 export type QuoteKind = "quote" | "proforma";

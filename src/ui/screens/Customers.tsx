@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { getCustomer, ledger, listCustomers, recordAdjustment, recordRepayment, saveCustomer, type Customer } from "../../core/customers";
+import { getCustomer, ledger, listCustomers, recordAdjustment, recordRepayment, saveCustomer, totalDebt, type Customer } from "../../core/customers";
 import { attempt, Badge, Button, cx, Field, fmtDateTime, Input, Modal, MoneyInput, Page, Stat, Table, Toggle, useLoad, useMoney } from "../components/kit";
 import { Icon } from "../components/icons";
 import { printStatement } from "../print";
@@ -16,12 +16,13 @@ export function Customers() {
   const canManage = useCan("customer.manage");
   const [q, setQ] = useState("");
   const [debtOnly, setDebtOnly] = useState(false);
-  const [list, reload] = useLoad(() => listCustomers(ctx(), { search: q, withDebtOnly: debtOnly }), [q, debtOnly]);
+  const [limit, setLimit] = useState(500);
+  const [list, reload] = useLoad(() => listCustomers(ctx(), { search: q, withDebtOnly: debtOnly, limit }), [q, debtOnly, limit]);
+  const [debt] = useLoad(() => totalDebt(ctx(), q), [list]);
   const loyaltyOn = usePos((s) => s.modules.has(LOYALTY_KEY));
   const [points] = useLoad(() => (loyaltyOn ? pointsMap(ctx().db) : Promise.resolve(new Map<string, number>())), [list, loyaltyOn]);
   const [open, setOpen] = useState<string | null>(null);
   const [editing, setEditing] = useState<Partial<Customer> | null>(null);
-  const totalDebt = (list ?? []).reduce((s, c) => s + Math.max(0, c.balance), 0);
 
   return (
     <Page
@@ -29,20 +30,23 @@ export function Customers() {
       actions={
         <>
           <Input className="w-56" placeholder={t("common.search")} value={q} onChange={(e) => setQ(e.target.value)} />
-          <ExportButtons disabled={!list} base={t("customers.title")} build={() => ({
+          <ExportButtons disabled={!list} base={t("customers.title")} build={async () => {
+            const all = await listCustomers(ctx(), { search: q, withDebtOnly: debtOnly, limit: 1_000_000 });
+            return {
             title: t("customers.title"), dir: i18n.language === "ar" ? "rtl" : "ltr", subtitle: exportSubtitle(debtOnly ? t("customers.withDebt") : undefined),
             tables: [{
               title: t("customers.title"), head: [t("common.name"), t("common.phone"), t("customers.creditLimit"), t("customers.balance")], kinds: ["text", "text", "money", "money"],
-              rows: (list ?? []).map((c) => [c.name, c.phone, c.credit_limit, c.balance]),
-              total: ["", "", null, (list ?? []).reduce((s, c) => s + Math.max(0, c.balance), 0)],
+              rows: all.map((c) => [c.name, c.phone, c.credit_limit, c.balance]),
+              total: ["", "", null, all.reduce((s, c) => s + Math.max(0, c.balance), 0)],
             }],
-          })} />
+            };
+          }} />
           <span data-tour="debt-filter"><Toggle checked={debtOnly} onChange={setDebtOnly} label={t("customers.withDebt")} /></span>
           <Button data-tour="customer-add" variant="primary" disabled={!canManage} onClick={() => setEditing({})}><Icon name="plus" className="size-4" /> {t("customers.new")}</Button>
         </>
       }
     >
-      {debtOnly && <div className="mb-4 max-w-xs"><Stat label={t("reports.creditOutstanding")} value={money(totalDebt)} /></div>}
+      {debtOnly && <div className="mb-4 max-w-xs"><Stat label={t("reports.creditOutstanding")} value={money(debt ?? 0)} /></div>}
       <Table head={[t("common.name"), t("common.phone"), ...(loyaltyOn ? [t("loyalty.balance")] : []), t("customers.creditLimit"), t("customers.balance")]} empty={t("customers.noCustomers")} tour="customers-table">
         {list?.map((c) => (
           <tr key={c.id} className="cursor-pointer hover:bg-surface" onClick={() => setOpen(c.id)}>
@@ -54,6 +58,7 @@ export function Customers() {
           </tr>
         ))}
       </Table>
+      {list?.length === limit && <Button className="mt-3" onClick={() => setLimit(limit + 500)}>{t("common.showMore")}</Button>}
       {open && <CustomerModal id={open} onClose={() => { setOpen(null); reload(); }} onEdit={(c) => setEditing(c)} />}
       {editing && <CustomerEditor value={editing} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); reload(); }} />}
     </Page>
