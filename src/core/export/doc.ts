@@ -3,6 +3,8 @@
  * an .xlsx workbook (one sheet per table) and a printable HTML page (saved as PDF
  * by the system print dialog, which shapes Arabic text correctly).
  */
+import { ARABIC, isolateNumbers } from "../bidi";
+
 export type Cell = string | number | null;
 export type ColumnKind = "text" | "money" | "int";
 
@@ -40,14 +42,14 @@ export function fileName(base: string, ext: string): string {
   return `${clean || "export"}.${ext}`;
 }
 
-const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
+const esc = (s: string) => isolateNumbers(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 
 /** Self-contained printable HTML (A4, repeated table headers, no external assets). */
 export function renderHtml(doc: ExportDoc, money: (n: number) => string, lang: string): string {
   const fmt = (v: Cell, kind: ColumnKind | undefined) =>
     v === null || v === "" ? "" : typeof v === "number" && kind === "money" ? money(v) : typeof v === "number" ? v.toLocaleString(lang === "ar" ? "ar-DZ" : "fr-DZ") : String(v);
-  // Numbers keep their order inside Arabic pages ("9 500 DA", not "500 9").
-  const cell = (v: Cell, k?: ColumnKind) => (typeof v === "number" ? `<bdi dir="ltr">${esc(fmt(v, k))}</bdi>` : esc(fmt(v, k)));
+  // Numbers and phones keep their order inside Arabic pages ("9 500 DA", not "500 9").
+  const cell = (v: Cell, k?: ColumnKind) => (typeof v === "number" || (v && !ARABIC.test(v)) ? `<bdi dir="ltr">${esc(fmt(v, k))}</bdi>` : esc(fmt(v, k)));
   const num = (k?: ColumnKind) => (k === "money" || k === "int" ? ' class="n"' : "");
   const tables = doc.tables.map((t) => `
 <section>

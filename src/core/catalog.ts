@@ -1,4 +1,5 @@
 import { audit } from "./audit";
+import { isolateNumbers } from "./bidi";
 import type { PosContext } from "./context";
 import { one } from "./db/types";
 import { ACTIONS, requirePermission, type Actor } from "./permissions";
@@ -175,5 +176,5 @@ export async function deleteItem(ctx: PosContext, actor: Actor, id: string): Pro
 }
 
 export function itemName(item: { name_ar: string; name_fr: string }, lang: "ar" | "fr"): string {
-  return lang === "ar" ? item.name_ar || item.name_fr : item.name_fr || item.name_ar;
+  return isolateNumbers(lang === "ar" ? item.name_ar || item.name_fr : item.name_fr || item.name_ar);
 }

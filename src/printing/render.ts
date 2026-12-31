@@ -1,3 +1,4 @@
+import { isolateNumbers } from "../core/bidi";
 import type { Block } from "./receipt";
 import { toMono, type MonoBitmap } from "./escpos";
 
@@ -23,7 +24,8 @@ export function renderBlocks(blocks: Block[], width: number, baseDir: "rtl" | "l
   const font = (size: number, bold?: boolean) => `${bold ? "700" : "400"} ${size}px ${FONT}`;
   const wrap = (text: string, size: number, bold: boolean | undefined, max: number): string[] => {
     ctx.font = font(size, bold);
-    const words = text.split(/\s+/);
+    // Not on no-break spaces: they hold the thousands of an amount together.
+    const words = text.split(/[^\S\u00a0]+/);
     const out: string[] = [];
     let cur = "";
     for (const w of words) {
@@ -68,7 +70,7 @@ export function renderBlocks(blocks: Block[], width: number, baseDir: "rtl" | "l
             ctx.font = font(size, b.bold);
             ctx.direction = isRtl(t) ? "rtl" : "ltr";
             ctx.textAlign = textAlignFor(align);
-            ctx.fillText(t, xFor(align), y + size * 1.1);
+            ctx.fillText(isolateNumbers(t), xFor(align), y + size * 1.1);
           },
         });
       }
@@ -86,11 +88,11 @@ export function renderBlocks(blocks: Block[], width: number, baseDir: "rtl" | "l
           ctx.font = font(size, b.bold);
           ctx.direction = isRtl(t) ? "rtl" : "ltr";
           ctx.textAlign = textAlignFor("start");
-          ctx.fillText(t, xFor("start"), y + size * 1.1);
+          ctx.fillText(isolateNumbers(t), xFor("start"), y + size * 1.1);
           if (i === 0) {
             ctx.direction = "ltr";
             ctx.textAlign = textAlignFor("end");
-            ctx.fillText(b.right, xFor("end"), y + size * 1.1);
+            ctx.fillText(isolateNumbers(b.right), xFor("end"), y + size * 1.1);
           }
         },
       });

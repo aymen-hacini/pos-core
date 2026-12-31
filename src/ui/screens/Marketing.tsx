@@ -47,7 +47,7 @@ const KINDS: PromoKind[] = ["percent", "amount", "bxgy", "bundle", "coupon", "bi
 function useNames() {
   const { i18n } = useTranslation();
   const lang = i18n.language as "ar" | "fr";
-  return (p: { name_fr: string; name_ar: string }) => (lang === "ar" ? p.name_ar || p.name_fr : p.name_fr || p.name_ar);
+  return (p: { name_fr: string; name_ar: string }) => itemName(p, lang);
 }
 
 function Offers() {

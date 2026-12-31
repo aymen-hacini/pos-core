@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { backupNow, isTauri } from "../../adapters/tauri-db";
+import { isolateNumbers } from "../../core/bidi";
 import { DENOMINATIONS, sumDenominations, type DenominationCount } from "../../core/money";
 import { zReport, type ZReport } from "../../core/reports";
 import { addCashMovement, cashBreakdown, closeShift, listCashMovements, listShifts, openShift } from "../../core/shifts";
@@ -91,7 +92,7 @@ function OpenShift({ onClosed }: { onClosed: (shiftId: string) => void }) {
           <ul className="divide-y divide-line">
             {moves.map((m) => (
               <li key={m.id} className="flex justify-between py-2">
-                <span>{fmtTime(m.created_at)} · {m.reason} · <span className="text-muted">{m.staff_name}</span></span>
+                <span>{fmtTime(m.created_at)} · {isolateNumbers(m.reason)} · <span className="text-muted">{m.staff_name}</span></span>
                 <span className={cx("num font-semibold", m.kind === "out" ? "text-rose-700" : "text-emerald-700")}>{m.kind === "out" ? "−" : "+"}{money(m.amount)}</span>
               </li>
             ))}

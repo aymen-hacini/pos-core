@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
+import { isolateNumbers } from "../core/bidi";
 import { itemName, type Item } from "../core/catalog";
 import { deleteOptionGroup, saveOptionGroup, type OptionGroup, type OptionGroupInput } from "../core/options";
 import { attempt, Badge, Button, cx, Field, Input, Modal, MoneyInput, useMoney } from "./components/kit";
@@ -142,7 +143,7 @@ export function OptionGroupsDialog({ groups, onClose, onChanged }: { groups: Opt
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-2 font-semibold">{itemName(g, lang)} <Badge>{ruleText(t, g)}</Badge></div>
                   <div className="truncate text-sm text-muted">
-                    {g.choices.map((c) => itemName(c, lang) + (c.price ? ` +${money(c.price)}` : "")).join(" · ")}
+                    {g.choices.map((c) => itemName(c, lang) + (c.price ? isolateNumbers(` +${money(c.price)}`) : "")).join(" · ")}
                   </div>
                 </div>
                 <Icon name="edit" className="mt-1 size-4 text-muted" />

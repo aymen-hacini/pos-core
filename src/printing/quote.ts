@@ -2,6 +2,7 @@
  * A4 quote / pro forma invoice, as a self-contained HTML page printed through
  * the system dialog (which also offers "Save as PDF" and shapes Arabic text).
  */
+import { isolateNumbers } from "../core/bidi";
 import type { Shop } from "../core/shop";
 import { amountInWords, type QuoteDetail } from "../modules/quotes";
 
@@ -30,7 +31,7 @@ export interface QuoteLabels {
   validity: string;
 }
 
-const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
+const esc = (s: string) => isolateNumbers(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 const day = (iso: string) => { const [y, m, d] = iso.slice(0, 10).split("-"); return `${d}/${m}/${y}`; };
 // Numbers with spaced thousands and the currency stay in order inside Arabic text.
 const ltr = (s: string) => `<bdi dir="ltr">${esc(s)}</bdi>`;
